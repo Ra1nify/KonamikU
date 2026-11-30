@@ -13,11 +13,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.AppLocale
-import org.cf0x.konamiku.notification.LiveUpdateManager
 import org.cf0x.konamiku.system.PmmConfigProvider
 import org.cf0x.konamiku.system.UpdateManager
 import org.cf0x.konamiku.util.applyLocale
 import org.cf0x.konamiku.xposed.KonamikuModule
+import org.cf0x.konamiku.xposed.NfcHookReceiver
 import org.cf0x.konamiku.xposed.XposedActivationState
 import org.cf0x.konamiku.xposed.XposedState
 
@@ -56,23 +56,12 @@ class KonamikuApp : Application(), XposedServiceHelper.OnServiceListener {
             }
         }
 
-        // A process restart is not a normal lifecycle event - it means the app
-        // was killed, crashed, or updated. Runtime state does not survive that:
-        // the HCE-F routing the previous process registered is gone with it, so
-        // keeping `activeCardId` would show a card as active while nothing is
-        // registered, and the reader would silently time out.
-        //
-        // Every runtime-only value is therefore reset here rather than resumed:
-        // the active card, the Xposed activation snapshot, and the scheduled
-        // update check are all re-derived from persisted configuration.
+        // Runtime snapshots reset here; the persisted active card does NOT.
+        // HCE-F routing lives in com.android.nfc and survives our process being
+        // killed, so clearing activeCardId would show a stopped card while the
+        // system still routes to it. It also raced with intent-driven
+        // auto-activation on the next frame.
         XposedState.reset()
-        // These two writes must finish before MainActivity/auto-activation can
-        // run, otherwise the startup clear can overwrite an intent-driven
-        // activation in the other coroutine and leave the notification stale.
-        runCatching {
-            runBlocking { dataStore.saveActiveCardId(null) }
-            LiveUpdateManager.cancel(this)
-        }
         appScope.launch {
             val interval = dataStore.updateInterval.first()
             UpdateManager.schedule(this@KonamikuApp, interval)
@@ -127,20 +116,6 @@ class KonamikuApp : Application(), XposedServiceHelper.OnServiceListener {
             XposedState.frameworkVersion = service.frameworkVersion
         }.onFailure { Log.w(TAG, "Cannot read framework identity: ${it.message}") }
 
-        runCatching {
-            // Restore the last reported state so the panel is correct before
-            // the next ping arrives. Older builds wrote only the boolean, so
-            // both forms are honoured.
-            val prefs = getSharedPreferences("KonamikU_xposed", MODE_PRIVATE)
-            XposedState.pmmState = when {
-                prefs.contains("pmmtool_state") ->
-                    KonamikuModule.PmmState.fromCode(prefs.getInt("pmmtool_state", 0))
-                prefs.getBoolean("pmmtool_active", false) ->
-                    KonamikuModule.PmmState.INSTALLED
-                else -> KonamikuModule.PmmState.NOT_ATTEMPTED
-            }
-        }
-
         val hooked = runCatching<Boolean> {
             service.getRunningTargets().any { it.processName == "com.android.nfc" }
         }.getOrDefault(false)
@@ -151,9 +126,13 @@ class KonamikuApp : Application(), XposedServiceHelper.OnServiceListener {
         // NfcHookReceiver only trusts its ping once this is set.
         if (hooked) {
             XposedState.markFrameworkConfirmed()
-            // The module may have pinged before the framework bind completed;
-            // apply that queued state now instead of losing it forever.
+            // A ping may have arrived before the bind completed. Apply it and
+            // persist it so another app-process restart does not lose the state.
             XposedState.flushPendingPmmState()
+            NfcHookReceiver.persist(this, XposedState.pmmState)
+        } else {
+            // Never show a stale "PMm installed" alongside NEEDS_RESTART.
+            XposedState.pmmState = KonamikuModule.PmmState.NOT_ATTEMPTED
         }
 
         Log.i(TAG, "Bound: state=${XposedState.activationState} hooked=$hooked")

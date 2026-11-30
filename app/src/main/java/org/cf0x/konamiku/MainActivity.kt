@@ -16,8 +16,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.materialkolor.PaletteStyle
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.cf0x.konamiku.data.AppDataStore
@@ -33,6 +35,8 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var dataStore: AppDataStore
     private var nfcAdapter: NfcAdapter? = null
+    /** Serializes pause/resume emulation handling so an old stop cannot land after a new start. */
+    private var lifecycleJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Installed before super.onCreate: it swaps in Theme.Konamiku via
@@ -106,7 +110,9 @@ class MainActivity : ComponentActivity() {
         // "background emulation" is on. Restore it from the already-registered
         // NFCID2/System Code rather than leaving a card that looks active but
         // never answers.
-        lifecycleScope.launch {
+        lifecycleJob?.cancel()
+        lifecycleJob = lifecycleScope.launch {
+            if (lifecycle.currentState != Lifecycle.State.RESUMED) return@launch
             if (dataStore.activeCardId.first() == null) return@launch
             runCatching {
                 nfcAdapter?.let { adapter ->
@@ -141,7 +147,9 @@ class MainActivity : ComponentActivity() {
         // app switch, and a DataStore first read parses a file - doing that
         // synchronously was a recurring source of jank and, with anything else
         // blocking the looper at the same time, ANR risk.
-        lifecycleScope.launch {
+        lifecycleJob?.cancel()
+        lifecycleJob = lifecycleScope.launch {
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
             val backgroundEmu = dataStore.backgroundEmulation.first()
             if (!backgroundEmu) {
                 stopEmulation()

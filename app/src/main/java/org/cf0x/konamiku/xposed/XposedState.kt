@@ -26,8 +26,8 @@ object XposedState {
     /**
      * Set once the Xposed framework itself reports our module as loaded into
      * com.android.nfc (see KonamikuApp.onServiceBind). The broadcast-based ping
-     * from the NFC process is only honoured after this is true, because that
-     * broadcast cannot be authenticated — any app could send it.
+     * from the NFC process is only honoured after this is true; the ping itself
+     * carries a nonce only the NFC process can read.
      */
     @Volatile
     var frameworkConfirmed: Boolean = false

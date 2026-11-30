@@ -58,7 +58,12 @@ fun updateHceRegistration(context: Context, idm: String, mode: EmuMode, host: Ac
             Log.d(TAG, "No Activity available; leaving the service enabled")
         }
 
-        EmuCard.invalidateCard()
+        // Only swap the card cache when the system actually accepted the new
+        // IDm/System Code; otherwise the reader selects one IDm while EmuCard
+        // answers with another.
+        if (idmOk && sysOk) {
+            EmuCard.invalidateCard()
+        }
         idmOk && sysOk
     }.onFailure {
         Log.w(TAG, "updateHceRegistration failed: ${it.message}")

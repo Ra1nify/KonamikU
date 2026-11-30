@@ -63,6 +63,7 @@ object UpdateInstaller {
             ).apply {
                 // PackageInstaller rejects sessions without a size hint on some
                 // OEM builds; the APK length is the exact payload size.
+                setSize(apk.length())
                 setAppPackageName(context.packageName)
             }
 

@@ -11,8 +11,13 @@ object NfcHookProber {
     private const val TAG = "KonamikU-Prober"
 
     /**
-     * Probes if the NFC hook (isValidSystemCode) is active by attempting to register
-     * a system code that would normally be rejected (or just calling the method).
+     * Probes whether the isValidSystemCode hook is live by asking the NFC
+     * process to validate a code stock Android always rejects ("FFFF").
+     *
+     * registerSystemCodeForService() stores a single dynamic System Code per
+     * service, so testing with FFFF would overwrite the user's real 88B4
+     * registration and unregister() would then delete it entirely. Save the
+     * current code first and restore it after the probe.
      */
     fun probe(context: Context): Boolean {
         val adapter = NfcAdapter.getDefaultAdapter(context) ?: return false
@@ -20,20 +25,21 @@ object NfcHookProber {
             ?: return false
         val component = ComponentName(context, EmuCard::class.java)
 
-        // Use a system code that Android would always reject without our hook.
-        // "88B4" can succeed on stock Android (it's a normal valid code), giving a
-        // false positive on non-hooked devices. "FFFF" is guaranteed to be rejected
-        // by isValidSystemCode on stock ROMs, so it only succeeds when our hook
-        // makes isValidSystemCode always return true.
+        val previousCode = runCatching { emulation.getSystemCodeForService(component) }
+            .getOrNull()
+
         return runCatching {
             val ok = emulation.registerSystemCodeForService(component, "FFFF")
-            if (ok) {
-                runCatching {
-                    emulation.unregisterSystemCodeForService(component)
-                }.onFailure { e ->
-                    Log.w(TAG, "Failed to unregister probe code: ${e.message}")
+            // Restore the real registration regardless of the probe result.
+            // A rejected FFFF leaves the original untouched; an accepted one
+            // must be removed and the original code written back.
+            runCatching {
+                emulation.unregisterSystemCodeForService(component)
+                if (!previousCode.isNullOrBlank() && !previousCode.equals("NULL", true)) {
+                    emulation.registerSystemCodeForService(component, previousCode)
+                    Log.i(TAG, "Restored System Code $previousCode after probe")
                 }
-            }
+            }.onFailure { e -> Log.w(TAG, "Failed to restore System Code: ${e.message}") }
             ok
         }.getOrDefault(false)
     }

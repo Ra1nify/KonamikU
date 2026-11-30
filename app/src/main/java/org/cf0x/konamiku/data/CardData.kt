@@ -61,32 +61,43 @@ class JsonManager(private val context: Context) {
         prettyPrint        = true
         ignoreUnknownKeys  = true
     }
-    suspend fun loadCards(): List<NfcCard> = FILE_LOCK.withLock { loadCardsInternal() }
+    /** UI read: a damaged file shows as empty but is never modified here. */
+    suspend fun loadCards(): List<NfcCard> = FILE_LOCK.withLock {
+        loadCardsInternal().getOrDefault(emptyList())
+    }
 
     /**
      * Read-modify-write under one lock. Import/merge used to call loadCards()
      * and saveCards() separately, so a concurrent add/delete made between the
      * two calls was silently overwritten by the stale snapshot.
+     *
+     * If the file cannot be parsed the write is aborted: transforming an empty
+     * snapshot and saving it would overwrite the damaged file with a valid but
+     * empty list, turning a recoverable read error into permanent data loss.
      */
     suspend fun updateCards(transform: (List<NfcCard>) -> List<NfcCard>) = FILE_LOCK.withLock {
-        saveCardsInternal(transform(loadCardsInternal()))
+        val result = loadCardsInternal()
+        if (result.isFailure) {
+            Log.w(TAG, "updateCards aborted: cards.json could not be parsed")
+            return@withLock
+        }
+        saveCardsInternal(transform(result.getOrThrow()))
     }
 
-    private suspend fun loadCardsInternal(): List<NfcCard> =
+    private suspend fun loadCardsInternal(): Result<List<NfcCard>> =
         withContext(Dispatchers.IO) {
-            if (jsonFile.exists()) {
-                runCatching {
-                    jsonConfig.decodeFromString<List<NfcCard>>(jsonFile.readText())
-                }.getOrElse { e ->
-                    // Do NOT overwrite the file here. A parse failure usually
-                    // means the content is damaged, and writing an empty list
-                    // back would turn a recoverable read error into permanent
-                    // data loss. Return empty in memory only.
-                    Log.e(TAG, "Failed to parse cards.json, keeping file intact: ${e.message}")
+            if (!jsonFile.exists()) {
+                return@withContext runCatching {
+                    saveCardsInternal(emptyList())
                     emptyList()
                 }
-            } else {
-                emptyList<NfcCard>().also { saveCardsInternal(it) }
+            }
+            runCatching {
+                jsonConfig.decodeFromString<List<NfcCard>>(jsonFile.readText())
+            }.onFailure { e ->
+                // Keep the damaged file intact so the user (or a future build
+                // with a compatible parser) can still recover the data.
+                Log.e(TAG, "Failed to parse cards.json, keeping file intact: ${e.message}")
             }
         }
 

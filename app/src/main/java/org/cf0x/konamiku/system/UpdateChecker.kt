@@ -73,7 +73,10 @@ object UpdateChecker {
             return@withContext UpdateState(errorKind = Failure.INVALID)
         }
 
-        val currentCode = BuildConfig.VERSION_CODE.toLong()
+        // Use the logical (date-based) release code, not the APK versionCode:
+        // debug builds use epoch seconds so LSPosed reloads the module, which
+        // would otherwise make every published update look older than ours.
+        val currentCode = BuildConfig.LOGICAL_VERSION_CODE
 
         // Always fetch changelog (for display even when up-to-date)
         val clUrl = if (info.latest_changelog.isNotBlank()) info.latest_changelog

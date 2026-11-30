@@ -3,6 +3,7 @@ package org.cf0x.konamiku.xposed
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import org.cf0x.konamiku.system.PmmConfigProvider
 import org.cf0x.konamiku.util.KonamikuLog as Log
 
 /**
@@ -10,14 +11,11 @@ import org.cf0x.konamiku.util.KonamikuLog as Log
  *
  * The sender is the module running inside `com.android.nfc`, which has a
  * different uid and signing certificate than us, so the manifest cannot
- * restrict who delivers this action. Instead of trying to authenticate the
- * sender (impossible without a shared secret), this receiver treats the ping
- * as *advisory*:
+ * restrict who delivers this action. Two guards make it trustworthy:
  *
- *  - it always records the pmms state that the module reported, and
- *  - it only promotes [XposedActivationState] to ACTIVE when the Xposed
- *    framework itself reports our module as loaded for com.android.nfc,
- *    which is authoritative and cannot be faked by a third-party app.
+ *  - a nonce the module can only read through our UID-restricted provider, and
+ *  - the Xposed framework's own confirmation that our module is loaded for
+ *    com.android.nfc, which is authoritative and cannot be faked.
  */
 class NfcHookReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -33,6 +31,14 @@ class NfcHookReceiver : BroadcastReceiver() {
             KonamikuModule.PmmState.NOT_ATTEMPTED
         }
         Log.i("KonamikU", "NFC hook ping — pmm=$state")
+
+        // The module reads this nonce from our provider, whose query is limited
+        // to the NFC process UID. A third-party app cannot obtain it, so a
+        // matching token proves the ping came from our module.
+        if (intent.getStringExtra("token") != PmmConfigProvider.NONCE) {
+            Log.w("KonamikU", "Ignoring unauthenticated hook ping")
+            return
+        }
 
         // This action cannot be authenticated (the sender is com.android.nfc,
         // a different uid and certificate), so the ping is only honoured once
@@ -50,15 +56,19 @@ class NfcHookReceiver : BroadcastReceiver() {
         XposedState.pmmState = state
         XposedState.activationState = XposedActivationState.ACTIVE
 
-        context.getSharedPreferences("KonamikU_xposed", Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean("pmmtool_active", state == KonamikuModule.PmmState.INSTALLED)
-            .putInt("pmmtool_state", state.code)
-            .apply()
+        persist(context, state)
     }
 
     companion object {
         const val ACTION_NFC_HOOKED = "org.cf0x.konamiku.ACTION_NFC_HOOKED"
         const val EXTRA_PMM_STATE = "pmmtool_state"
+
+        fun persist(context: Context, state: KonamikuModule.PmmState) {
+            context.getSharedPreferences("KonamikU_xposed", Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean("pmmtool_active", state == KonamikuModule.PmmState.INSTALLED)
+                .putInt("pmmtool_state", state.code)
+                .apply()
+        }
     }
 }

@@ -30,13 +30,20 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 @Suppress("DEPRECATION")
                 val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                 Log.i(UpdateInstaller.TAG, "Install needs user action")
-                confirm?.let {
+                if (confirm == null) {
+                    Log.e(UpdateInstaller.TAG, "Installer asked for confirmation but sent no intent")
+                    UpdateDownloadService.publishInstallFailure(context, message)
+                } else {
                     runCatching {
                         context.startActivity(
-                            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                     }.onFailure { e ->
                         Log.e(UpdateInstaller.TAG, "Cannot launch confirm intent: ${e.message}")
+                        // Without this the user sees nothing: the download
+                        // service is already IDLE and no dialog/notification
+                        // explains why the install did not proceed.
+                        UpdateDownloadService.publishInstallFailure(context, message)
                     }
                 }
             }

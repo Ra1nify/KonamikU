@@ -22,6 +22,17 @@ val localProps = Properties().apply {
 val vMajor = localProps.getProperty("ver.major")?.trim().orEmpty().ifBlank { "0" }
 val vMinor = localProps.getProperty("ver.minor")?.trim().orEmpty().ifBlank { "0" }
 
+// Release signing must never use the debug keystore: a debug-signed release
+// APK is not trustworthy and cannot be verified on update. Properties are
+// optional so local builds without a keystore still work (with a warning).
+val releaseStoreFile = localProps.getProperty("release.storeFile")?.trim().orEmpty()
+val releaseStorePassword = localProps.getProperty("release.storePassword")?.trim().orEmpty()
+val releaseKeyAlias = localProps.getProperty("release.keyAlias")?.trim().orEmpty()
+val releaseKeyPassword = localProps.getProperty("release.keyPassword")?.trim().orEmpty()
+val hasReleaseSigning = listOf(
+    releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword
+).all { it.isNotBlank() }
+
 val dateTag = SimpleDateFormat("yyMM").format(Date())
 val dateDotTag = SimpleDateFormat("yy.MM").format(Date())
 
@@ -41,6 +52,18 @@ println("[Konamiku Version] release=$releaseVersionName($releaseVersionCode) | "
 
 android {
     namespace  = "org.cf0x.konamiku"
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = project.file(releaseStoreFile)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     compileSdk = 37
 
     defaultConfig {
@@ -49,6 +72,12 @@ android {
         targetSdk     = 37
         versionCode = releaseVersionCode
         versionName = releaseVersionName
+
+        // Debug builds override the APK versionCode with epoch seconds so
+        // LSPosed reloads the module on every install. The update checker must
+        // still compare against the real release version, otherwise every
+        // published update (~26xxxx) looks older than the debug build.
+        buildConfigField("long", "LOGICAL_VERSION_CODE", "${releaseVersionCode}L")
 
         ndk {
             abiFilters.add("arm64-v8a")
@@ -63,7 +92,13 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.warn("release.storeFile not set in local.properties; " +
+                            "release build will use the DEBUG key (NOT for distribution)")
+                signingConfigs.getByName("debug")
+            }
         }
     }
 

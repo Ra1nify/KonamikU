@@ -186,12 +186,14 @@ class AppDataStore(private val context: Context) {
     suspend fun saveLogLevel(level: org.cf0x.konamiku.util.LogLevel) {
         context.dataStore.edit { it[Keys.LOG_LEVEL] = level.code }
         org.cf0x.konamiku.system.PmmConfigProvider.writeLogLevel(context, level.code)
-        // The Xposed module lives in com.android.nfc and cannot read our
-        // SharedPreferences, so tell it to refresh its own logger instance.
+        org.cf0x.konamiku.util.KonamikuLog.setLevel(level)
+        // The module runs in com.android.nfc, not in our package. An explicit
+        // package of our own app never reaches its dynamically registered
+        // receiver; address com.android.nfc instead.
         runCatching {
             context.sendBroadcast(
                 android.content.Intent("org.cf0x.konamiku.ACTION_LOG_LEVEL_CHANGED")
-                    .setPackage(context.packageName)
+                    .setPackage("com.android.nfc")
                     .putExtra("level", level.code)
             )
         }
@@ -209,6 +211,14 @@ class AppDataStore(private val context: Context) {
         // the provider from com.android.nfc, including after our process was
         // killed and restarted, where a process-local static would reset true.
         org.cf0x.konamiku.system.PmmConfigProvider.writePersisted(context, v)
+        // The module only re-reads the switch on card registration or process
+        // start. Tell it immediately so the native patch flag follows the UI.
+        runCatching {
+            context.sendBroadcast(
+                android.content.Intent("org.cf0x.konamiku.ACTION_PMM_CONFIG_CHANGED")
+                    .setPackage("com.android.nfc")
+            )
+        }
     }
 
     suspend fun saveDevModeForceEmu(v: Boolean) =

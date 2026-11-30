@@ -4,6 +4,7 @@ import org.cf0x.konamiku.util.KonamikuLog as Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import org.cf0x.konamiku.data.AppDataStore
+import org.cf0x.konamiku.data.UpdateFailure
 
 /**
  * WorkManager worker that delegates to [UpdateManager.performCheck].
@@ -24,12 +25,25 @@ class UpdateCheckWorker(
         Log.i(TAG, "Worker triggered — delegating to UpdateManager")
         val dataStore = AppDataStore(applicationContext)
         return try {
-            UpdateManager.performCheck(
+            val state = UpdateManager.performCheck(
                 context = applicationContext,
                 dataStore = dataStore,
                 showNotification = true
             )
-            Result.success()
+            when (state.errorKind) {
+                null -> Result.success()
+                // Transient: the mirror may come back or stop rate-limiting.
+                UpdateFailure.NETWORK, UpdateFailure.BLOCKED, UpdateFailure.HTTP -> {
+                    Log.w(TAG, "Transient check failure, retrying: ${state.errorKind}")
+                    Result.retry()
+                }
+                // Permanent: retrying a broken URL or malformed update.json
+                // just burns battery and data on every scheduled run.
+                else -> {
+                    Log.w(TAG, "Permanent check failure: ${state.errorKind}")
+                    Result.failure()
+                }
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Check failed: ${e.message}")
             Result.retry()

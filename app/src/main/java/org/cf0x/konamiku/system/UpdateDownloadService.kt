@@ -81,6 +81,16 @@ class UpdateDownloadService : Service() {
         val state = MutableStateFlow(State())
 
         /**
+         * Cancel signal shared by the static [cancel] entry point (used by the
+         * settings UI) and the in-service [ACTION_CANCEL] handler. A plain
+         * stopService() cannot interrupt a blocking read, so the flag must be
+         * set *before* the service is torn down or the download can finish and
+         * install the APK after the user cancelled.
+         */
+        @Volatile
+        private var cancelRequested = false
+
+        /**
          * True while an Activity is visible. Failures are surfaced by the
          * in-app dialog when this is set, so the notification is only posted
          * when the user is elsewhere and would otherwise miss them.
@@ -109,6 +119,10 @@ class UpdateDownloadService : Service() {
         }
 
         fun cancel(context: Context) {
+            cancelRequested = true
+            // Reset immediately so the progress dialog cannot linger while the
+            // blocking read unwinds (or the service is already being destroyed).
+            state.update { State() }
             context.stopService(Intent(context, UpdateDownloadService::class.java))
         }
 
@@ -172,18 +186,13 @@ class UpdateDownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
 
-    /** Set by ACTION_CANCEL so an in-flight blocking read cannot re-publish
-     * progress or a failure after the UI has already been reset. */
-    @Volatile
-    private var cancelled = false
-
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_CANCEL -> {
                 Log.i(TAG, "Cancelled by user")
-                cancelled = true
+                cancelRequested = true
                 job?.cancel()
                 // Reset first: the settings screen renders its progress dialog
                 // from this state and cannot dismiss it itself, so a cancel that
@@ -203,7 +212,7 @@ class UpdateDownloadService : Service() {
                     return START_NOT_STICKY
                 }
                 startForegroundCompat(getString(R.string.update_downloading, 0))
-                cancelled = false
+                cancelRequested = false
                 job?.cancel()
                 job = scope.launch { run(url, fallback, version) }
             }
@@ -214,12 +223,18 @@ class UpdateDownloadService : Service() {
     private suspend fun run(url: String, fallbackUrl: String, version: String) {
         val dest = File(cacheDir, "update-${version.ifBlank { "latest" }}.apk")
         runCatching { if (dest.exists()) dest.delete() }
-        if (cancelled) return
+        if (cancelRequested) return
 
         // Failure reasons stay on the stack: a second tap on "retry" starts a
         // new coroutine while the old one may still be unwinding, and a shared
         // field would let the two clobber each other's result.
         var failure = download(url, dest)
+        // A cancel may land while a blocking read is unwinding. Bail out before
+        // any fallback attempt or install can start.
+        if (cancelRequested) {
+            runCatching { dest.delete() }
+            return
+        }
         if (failure != null && fallbackUrl.isNotBlank() && fallbackUrl != url) {
             // Mirror unreachable (or truncated): retry once against the
             // direct GitHub link before surfacing the failure.
@@ -245,7 +260,7 @@ class UpdateDownloadService : Service() {
         // Publish INSTALLING before handing over: the settings screen shows a
         // different dialog for this phase, and the notification alone was not
         // enough to drive it.
-        if (cancelled) return
+        if (cancelRequested) return
         updateProgress(getString(R.string.update_installing), 0, true)
         state.update { it.copy(phase = Phase.INSTALLING, percent = 100) }
 
@@ -264,7 +279,7 @@ class UpdateDownloadService : Service() {
 
     /** Publishes a terminal failure and drops the foreground notification. */
     private fun fail(kind: FailureKind, url: String, dest: File) {
-        if (cancelled) return
+        if (cancelRequested) return
         runCatching { dest.delete() }
         state.update {
             it.copy(
@@ -319,6 +334,15 @@ class UpdateDownloadService : Service() {
                 dest.outputStream().use { out ->
                     val buffer = ByteArray(BUFFER_SIZE)
                     while (true) {
+                        // The cancel signal can arrive while we are blocked in
+                        // input.read() on a previous iteration. Recheck before
+                        // every read so a cancelled transfer stops at the next
+                        // chunk instead of finishing and being installed.
+                        if (cancelRequested) {
+                            Log.i(TAG, "Download cancelled mid-transfer")
+                            runCatching { dest.delete() }
+                            break
+                        }
                         val now = System.currentTimeMillis()
                         if (now - lastProgressAt > STALL_TIMEOUT_MS) {
                             Log.e(
@@ -353,7 +377,9 @@ class UpdateDownloadService : Service() {
                                 percent,
                                 false
                             )
-                            state.update { it.copy(phase = Phase.DOWNLOADING, percent = percent) }
+                            if (!cancelRequested) {
+                                state.update { it.copy(phase = Phase.DOWNLOADING, percent = percent) }
+                            }
                         }
                     }
                 }
@@ -376,6 +402,10 @@ class UpdateDownloadService : Service() {
     }
 
     private fun startForegroundCompat(text: String) {
+        // A foreground service notification cannot be posted to a channel that
+        // does not exist yet; create it before startForeground on a fresh
+        // install (previously only the failure path created the channel).
+        ensureChannel(this)
         val notification = buildNotification(text, 0, true)
         ServiceCompat.startForeground(
             this,
@@ -386,7 +416,7 @@ class UpdateDownloadService : Service() {
     }
 
     private fun updateProgress(text: String, percent: Int, indeterminate: Boolean) {
-        if (cancelled) return
+        if (cancelRequested) return
         val nm = NotificationManagerCompat.from(this)
         runCatching { nm.notify(NOTIF_ID, buildNotification(text, percent, indeterminate)) }
     }

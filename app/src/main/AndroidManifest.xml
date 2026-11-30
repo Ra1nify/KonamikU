@@ -103,8 +103,9 @@
         <!--
           Receives the "hook is live" ping from the Xposed module, which runs
           inside com.android.nfc. It cannot be exported=false (different
-          process, different uid), so the receiver validates the sender's
-          signature against our own in onReceive.
+          process, different uid). The receiver authenticates the ping with a
+          nonce read from our provider, whose query is restricted to the NFC
+          process UID.
         -->
         <receiver
             android:name=".xposed.NfcHookReceiver"

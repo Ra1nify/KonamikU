@@ -16,6 +16,7 @@ class KonamikuModule : XposedModule() {
 
     companion object {
         const val ACTION_LOG_LEVEL_CHANGED = "org.cf0x.konamiku.ACTION_LOG_LEVEL_CHANGED"
+        const val ACTION_PMM_CONFIG_CHANGED = "org.cf0x.konamiku.ACTION_PMM_CONFIG_CHANGED"
     }
 
     override fun onModuleLoaded(param: ModuleLoadedParam) {
@@ -23,12 +24,6 @@ class KonamikuModule : XposedModule() {
     }
 
     override fun onPackageLoaded(param: PackageLoadedParam) {
-        // Diagnostics for the 88B4 local-validation problem on Android 17:
-        // if this line appears, the module can also hook our app process.
-        if (param.packageName == "org.cf0x.konamiku") {
-            Log.critical("KonamikU", "Module loaded in app process: pid=${android.os.Process.myPid()}")
-            hookAppProcessValidation(param)
-        }
         if (param.packageName == "com.android.nfc") {
             refreshLogLevel()
             Log.i("KonamikU", "NFC process found: pid=${android.os.Process.myPid()}")
@@ -75,39 +70,58 @@ class KonamikuModule : XposedModule() {
     private var pmmUserEnabled: Boolean? = null
 
     @Volatile
-    private var logReceiverRegistered = false
+    private var configReceiverRegistered = false
 
-    private fun registerLogLevelReceiver(ctx: Context?) {
+    private fun registerConfigReceivers(ctx: Context?) {
         val context = ctx ?: return
-        if (logReceiverRegistered) return
+        if (configReceiverRegistered) return
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
-                refreshLogLevel(intent.getIntExtra("level", 0))
+                when (intent.action) {
+                    ACTION_LOG_LEVEL_CHANGED -> refreshLogLevel(intent.getIntExtra("level", 0))
+                    ACTION_PMM_CONFIG_CHANGED -> refreshPmmEnabled()
+                }
             }
         }
         runCatching {
-            val filter = IntentFilter(ACTION_LOG_LEVEL_CHANGED)
+            val filter = IntentFilter(ACTION_LOG_LEVEL_CHANGED).apply {
+                addAction(ACTION_PMM_CONFIG_CHANGED)
+            }
             if (Build.VERSION.SDK_INT >= 33) {
                 context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
             } else {
                 context.registerReceiver(receiver, filter)
             }
-            logReceiverRegistered = true
-            Log.i("KonamikU", "Log-level receiver registered")
+            configReceiverRegistered = true
+            Log.i("KonamikU", "Config receivers registered")
         }.onFailure {
-            Log.w("KonamikU", "Cannot register log-level receiver: ${it.message}")
+            Log.w("KonamikU", "Cannot register config receivers: ${it.message}")
+        }
+    }
+
+    /** Re-read the user's PMm switch and mirror it into the native patch flag. */
+    private fun refreshPmmEnabled() {
+        if (!pmmInjected) return
+        val enabled = isPmmEnabled()
+        pmmUserEnabled = enabled
+        runCatching { nativeSetPmmEnabled(enabled) }
+            .onFailure { Log.w("KonamikU", "nativeSetPmmEnabled failed: ${it.message}") }
+        if (!enabled && pmmState != PmmState.NOT_ATTEMPTED) {
+            pmmState = PmmState.NOT_ATTEMPTED
+            sendHookedBroadcast(nfcContext(), false)
         }
     }
 
     /**
      * Queries the main app's [PmmConfigProvider] for the PMm Tool enabled state.
      * Called on each card activation (via isValidSystemCode hook).
-     * Defaults to `true` if the provider is not yet available.
+     * Fails closed: if the provider is unreachable we do not patch the NFC
+     * stack, rather than silently enabling PMm against the user's setting.
      */
     private fun isPmmEnabled(): Boolean = runCatching {
         val ctx = Class.forName("android.app.ActivityThread")
             .getDeclaredMethod("currentApplication").invoke(null) as? Context
-            ?: return@runCatching true
+            ?: return@runCatching false
         val cursor = ctx.contentResolver.query(
             Uri.parse("content://org.cf0x.konamiku.pmmconfig/pmm_enabled"),
             null, null, null, null
@@ -117,35 +131,23 @@ class KonamikuModule : XposedModule() {
                 return@runCatching it.getInt(0) == 1
             }
         }
-        true
-    }.getOrDefault(true)
+        false
+    }.getOrDefault(false)
+
+    /** Read the broadcast token from our provider; only com.android.nfc can read it. */
+    private fun readNonce(): String? = runCatching {
+        val ctx = nfcContext() ?: return@runCatching null
+        ctx.contentResolver.query(
+            Uri.parse("content://org.cf0x.konamiku.pmmconfig/nonce"),
+            null, null, null, null
+        )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    }.getOrNull()
 
     /** @return the Context of the current process (com.android.nfc) */
     private fun nfcContext(): Context? = runCatching {
         Class.forName("android.app.ActivityThread")
             .getDeclaredMethod("currentApplication").invoke(null) as? Context
     }.getOrNull()
-
-    /**
-     * Android 17 validates the System Code inside the caller's process in
-     * NfcFCardEmulation.registerSystemCodeForService(), before any binder call
-     * reaches com.android.nfc. Our NFC-process hook cannot affect that local
-     * check, so 88B4 was rejected here. Hook the same method in our app process
-     * as well; the module must be in the LSPosed scope for our package.
-     */
-    private fun hookAppProcessValidation(param: PackageLoadedParam) {
-        runCatching {
-            val cls = Class.forName(
-                "android.nfc.cardemulation.NfcFCardEmulation",
-                false,
-                param.defaultClassLoader
-            )
-            hook(cls.getDeclaredMethod("isValidSystemCode", String::class.java)).intercept { true }
-            Log.critical("KonamikU", "isValidSystemCode hooked in the app process")
-        }.onFailure { e ->
-            Log.critical("KonamikU", "App-process validation hook failed: ${e.message}")
-        }
-    }
 
     private fun hookNfcValidation(param: PackageLoadedParam) {
         runCatching {
@@ -193,13 +195,12 @@ class KonamikuModule : XposedModule() {
                 val cls = param.defaultClassLoader.loadClass(className)
                 hook(cls.getDeclaredMethod("onCreate")).intercept { chain ->
                     val res = chain.proceed()
-                    ensurePmm(param)
                     // NfcService is not a Context; fall back to the process
-                    // Application so the state ping is never silently dropped.
-                    sendHookedBroadcast(
-                        nfcContext() ?: chain.thisObject as? Context,
-                        pmmState == PmmState.INSTALLED
-                    )
+                    // Application so receivers and the state ping work.
+                    val ctx = nfcContext() ?: chain.thisObject as? Context
+                    registerConfigReceivers(ctx)
+                    ensurePmm(param)
+                    sendHookedBroadcast(ctx, pmmState == PmmState.INSTALLED)
                     res
                 }
                 true
@@ -221,7 +222,7 @@ class KonamikuModule : XposedModule() {
             hook(android.app.Application::class.java.getDeclaredMethod("onCreate")).intercept { chain ->
                 val res = chain.proceed()
                 val ctx = nfcContext() ?: chain.thisObject as? Context
-                registerLogLevelReceiver(ctx)
+                registerConfigReceivers(ctx)
                 ensurePmm(param)
                 sendHookedBroadcast(ctx, pmmState == PmmState.INSTALLED)
                 res
@@ -319,12 +320,18 @@ class KonamikuModule : XposedModule() {
             Log.w("KonamikU", "Cannot send hook broadcast: no Context in NFC process")
             return
         }
-        Log.i("KonamikU", "Sending hook broadcast: state=$pmmState ok=$pmmOk")
+        val token = readNonce()
+        if (token == null) {
+            Log.w("KonamikU", "No broadcast token available; skipping state ping")
+            return
+        }
+        Log.i("KonamikU", "Sending authenticated hook broadcast: state=$pmmState ok=$pmmOk")
         ctx.sendBroadcast(
             android.content.Intent("org.cf0x.konamiku.ACTION_NFC_HOOKED")
                 .setPackage("org.cf0x.konamiku")
                 .putExtra("pmmtool_active", pmmOk)
                 .putExtra("pmmtool_state", pmmState.code)
+                .putExtra("token", token)
         )
     }
 

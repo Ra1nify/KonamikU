@@ -35,6 +35,8 @@ object UpdateManager {
 
     private const val TAG = "KonamikU-UpdateMgr"
     private const val UNIQUE_WORK_NAME = "konamiku_update_check"
+    private const val SCHEDULE_PREFS = "konamiku_update_schedule"
+    private const val KEY_SCHEDULED_INTERVAL = "interval"
     const val NOTIF_ID_UPDATE = 2001
 
     /** Repo that hosts update.json on the `info` branch (fallback when unset). */
@@ -119,14 +121,23 @@ object UpdateManager {
     /**
      * Schedule periodic auto-update checks via WorkManager.
      * Pass [UpdateInterval.OFF] to cancel any existing schedule.
+     *
+     * WorkManager's UPDATE policy resets the pending delay, so rescheduling on
+     * every app start used to postpone the check indefinitely. KEEP alone would
+     * ignore a real interval change from Settings. Track the last scheduled
+     * interval synchronously and replace the work only when it actually changed.
      */
     fun schedule(context: Context, interval: UpdateInterval) {
         val wm = WorkManager.getInstance(context)
+        val prefs = context.getSharedPreferences(SCHEDULE_PREFS, Context.MODE_PRIVATE)
         if (interval == UpdateInterval.OFF) {
             Log.i(TAG, "Update check disabled — cancelling periodic work")
             wm.cancelUniqueWork(UNIQUE_WORK_NAME)
+            prefs.edit().remove(KEY_SCHEDULED_INTERVAL).apply()
             return
         }
+
+        val intervalChanged = prefs.getString(KEY_SCHEDULED_INTERVAL, null) != interval.name
 
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
@@ -140,10 +151,13 @@ object UpdateManager {
 
         wm.enqueueUniquePeriodicWork(
             UNIQUE_WORK_NAME,
-            ExistingPeriodicWorkPolicy.UPDATE,
+            if (intervalChanged) ExistingPeriodicWorkPolicy.UPDATE
+            else ExistingPeriodicWorkPolicy.KEEP,
             request
         )
-        Log.i(TAG, "Scheduled update check every ${interval.millis}ms (${interval.name})")
+        prefs.edit().putString(KEY_SCHEDULED_INTERVAL, interval.name).apply()
+        Log.i(TAG, "Scheduled update check every ${interval.millis}ms (${interval.name}), " +
+                "replaced=$intervalChanged")
     }
 
     /** Cancel any scheduled periodic update check. */

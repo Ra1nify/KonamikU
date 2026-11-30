@@ -2,11 +2,17 @@ package org.cf0x.konamiku.util
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.nfc.NfcAdapter
 import org.cf0x.konamiku.util.KonamikuLog as Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import org.cf0x.konamiku.data.AppDataStore
+import org.cf0x.konamiku.data.JsonManager
+import org.cf0x.konamiku.nfc.resolveActiveIdm
+import org.cf0x.konamiku.notification.NfcActionActivity
 
 object NfcRestart {
 
@@ -152,8 +158,16 @@ object NfcRestart {
         //    finished" from "the app can talk to the service again". One retry
         //    covers the case where the first call lands while the rebind is
         //    still in flight.
-        val proxyOk = canReachNfcFService(context) || canReachNfcFService(context)
-        Log.i(TAG, "HCE-F proxy reachable after restart: $proxyOk")
+        val dataStore = AppDataStore(context)
+        val activeId = dataStore.activeCardId.first()
+        val expectedIdm = if (activeId == null) null else {
+            JsonManager(context).loadCards().find { it.id == activeId }
+                ?.let { resolveActiveIdm(it.idm, it.emuMode) }
+        }
+        val proxyOk = canReachNfcFService(context, expectedIdm)
+        delay(500)
+        val proxyOkRetry = proxyOk || canReachNfcFService(context, expectedIdm)
+        Log.i(TAG, "HCE-F proxy reachable after restart: $proxyOkRetry (expectedIdm=$expectedIdm)")
 
         // 7. Capture new PID
         val newPid = getPid()
@@ -161,12 +175,26 @@ object NfcRestart {
 
         // 8. Build and return result
         val result = when {
-            oldPid == null                     -> Result.WasDead(newPid, proxyOk)
-            newPid != null && newPid == oldPid -> Result.KillFailed(oldPid, proxyOk)
-            newPid == null                     -> Result.Killed(oldPid, null, proxyOk)
-            else                               -> Result.Restarted(oldPid, newPid, proxyOk)
+            oldPid == null                     -> Result.WasDead(newPid, proxyOkRetry)
+            newPid != null && newPid == oldPid -> Result.KillFailed(oldPid, proxyOkRetry)
+            newPid == null                     -> Result.Killed(oldPid, null, proxyOkRetry)
+            else                               -> Result.Restarted(oldPid, newPid, proxyOkRetry)
         }
         onStep(Step.DONE, oldPid, newPid)
+
+        // The NFCID2/System Code registrations lived in the killed process.
+        // Re-register the active card through an Activity so enableService()
+        // has a foreground host, instead of leaving a "still active" card with
+        // no route at all.
+        if (result !is Result.KillFailed && activeId != null) {
+            runCatching {
+                context.startActivity(
+                    Intent(context, NfcActionActivity::class.java)
+                        .setAction(NfcActionActivity.ACTION_RESTORE_REGISTRATION)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }.onFailure { Log.w(TAG, "Cannot restore HCE-F registration: ${it.message}") }
+        }
         result
     }
 
@@ -252,16 +280,19 @@ object NfcRestart {
      * restored NFC service. This issues one cheap call and reports whether it
      * came back without throwing.
      */
-    fun canReachNfcFService(context: Context): Boolean = runCatching {
+    fun canReachNfcFService(context: Context, expectedIdm: String? = null): Boolean = runCatching {
         val adapter = NfcAdapter.getDefaultAdapter(context) ?: return false
         val emulation = android.nfc.cardemulation.NfcFCardEmulation.getInstance(adapter)
             ?: return false
-        // getNfcid2ForService() is a public, side-effect-free binder call.
-        // A dead proxy throws here; a live one returns null when no IDm is
-        // registered yet, which is still proof that the service answered.
+        // A dead proxy throws here. A live one must return the IDm we expect:
+        // after an NFC restart the binder is reachable but the registration is
+        // gone (null), which must NOT be reported as "reachable".
         val component = ComponentName(context, org.cf0x.konamiku.nfc.EmuCard::class.java)
-        emulation.getNfcid2ForService(component)
-        true
+        val actualIdm = emulation.getNfcid2ForService(component)
+        // No expected IDm means "just check the binder answered"; a null
+        // return here is normal when no card has been registered yet.
+        if (expectedIdm == null) true
+        else actualIdm?.equals(expectedIdm, ignoreCase = true) == true
     }.onFailure {
         Log.w(TAG, "HCE-F proxy still unreachable after cache clear: ${it.message}")
     }.getOrDefault(false)

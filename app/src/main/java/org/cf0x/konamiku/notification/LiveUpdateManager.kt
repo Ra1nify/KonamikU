@@ -12,10 +12,13 @@ import android.os.Build
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.cf0x.konamiku.MainActivity
 import org.cf0x.konamiku.R
+import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.EmuMode
+import org.cf0x.konamiku.data.JsonManager
 import org.cf0x.konamiku.notification.NotificationActionReceiver
 import java.lang.reflect.Method
 
@@ -66,12 +69,21 @@ object LiveUpdateManager {
         notify(context, cardName, context.getString(modeTextRes), progress)
     }
 
-    fun pulse(context: Context, cardName: String, emuMode: EmuMode, scope: CoroutineScope) {
+    /**
+     * Shows the simulated-scan pulse, then restores the *current* active card.
+     * Reading the card after the delay avoids a stale 2-second-old snapshot
+     * resurrecting an old card/mode notification after the user switched cards.
+     */
+    fun pulse(context: Context, cardName: String, scope: CoroutineScope) {
         notify(context, cardName, context.getString(R.string.notif_progress_simulated), 100)
         pulseJob?.cancel()
         pulseJob = scope.launch {
             delay(2000) // Pulse duration
-            postActive(context, cardName, emuMode)
+            val dataStore = AppDataStore(context)
+            val activeId = dataStore.activeCardId.first() ?: return@launch
+            val card = JsonManager(context).loadCards().find { it.id == activeId }
+                ?: return@launch
+            postActive(context, card.name, card.emuMode)
         }
     }
 
