@@ -2,7 +2,7 @@ package org.cf0x.konamiku.util
 
 import android.annotation.SuppressLint
 import android.os.Build
-import android.util.Log
+import org.cf0x.konamiku.util.KonamikuLog as Log
 
 /**
  * Read-only access to Android system properties via reflection.

@@ -47,6 +47,18 @@
     <string name="status_unavailable">Unavailable</string>
     <string name="status_injected">Injected</string>
     <string name="status_not_injected">Not injected</string>
+    <string name="status_pmm_installed">Injected</string>
+    <string name="status_pmm_waiting">Waiting for NFC stack</string>
+    <string name="status_pmm_no_symbol">Symbol not found</string>
+    <string name="status_pmm_hook_failed">Hook rejected</string>
+    <string name="status_pmm_idle">Not loaded</string>
+    <string name="status_pmm_jni_unavailable">JNI not bound</string>
+    <string name="status_pmm_jni_unavailable_hint">libpmm.so could not be bound in the NFC process. Check the Xposed scope and logcat.</string>
+    <string name="status_hcef_runtime">HCE-F service</string>
+    <string name="status_pmm_waiting_hint">Tap a card once to finish setup.</string>
+    <string name="status_pmm_no_symbol_hint">This device\'s NFC stack does not export the target symbol; the hook cannot be installed here.</string>
+    <string name="status_pmm_hook_failed_hint">The symbol was found but the patch was refused. A ROM update may have changed the function.</string>
+    <string name="status_pmm_idle_hint">Disabled in settings.</string>
     <string name="status_rf_on">Enabled</string>
     <string name="status_rf_off">Disabled</string>
 
@@ -218,8 +230,18 @@
     <string name="toast_nfc_pid_restarted">com.android.nfc pid %s restarted</string>
     <string name="toast_nfc_service_refreshed">nfc refreshed</string>
 
-    <string name="restart_app_dialog_msg">The app needs to restart for the module to work properly. This process will be optimized in a future update.</string>
+    <string name="restart_app_dialog_msg">The NFC service was restarted, but this app can no longer reach it.</string>
     <string name="restart_app_dialog_confirm">Restart App</string>
+    <string name="restart_app_dialog_title">Restart needed</string>
+
+    <string name="setting_log_level">Log level</string>
+    <string name="setting_log_level_desc">Off by default to save power. Raise it only while investigating.</string>
+    <string name="setting_log_none">None</string>
+    <string name="setting_log_error">Error</string>
+    <string name="setting_log_warning">Warning</string>
+    <string name="setting_log_info">Info</string>
+    <string name="setting_log_debug">Debug</string>
+    <string name="setting_log_verbose">Verbose</string>
 
     <string name="setting_pmm_title">PMm Tool</string>
     <string name="setting_pmm_desc">Replaces PMm parameters. Required for certain card readers.</string>

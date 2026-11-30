@@ -1,4 +1,5 @@
 package org.cf0x.konamiku
+import org.cf0x.konamiku.util.KonamikuLog as Log
 
 import android.content.ComponentName
 import android.content.Intent
@@ -15,14 +16,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.lifecycleScope
 import com.materialkolor.PaletteStyle
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.AppLocale
 import org.cf0x.konamiku.data.ColorSource
 import org.cf0x.konamiku.data.ThemeMode
 import org.cf0x.konamiku.notification.LiveUpdateManager
+import org.cf0x.konamiku.system.UpdateDownloadService
 import org.cf0x.konamiku.ui.layout.MainLayout
 import org.cf0x.konamiku.ui.theme.KonamikuTheme
 
@@ -94,13 +97,36 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Update failures prefer the in-app dialog; the notification is only
+        // used as a fallback while no Activity is visible.
+        UpdateDownloadService.setUiVisible(true)
+
+        // Returning from the background: the platform disables the HCE-F
+        // foreground service when the app leaves the foreground, even when
+        // "background emulation" is on. Restore it from the already-registered
+        // NFCID2/System Code rather than leaving a card that looks active but
+        // never answers.
+        lifecycleScope.launch {
+            if (dataStore.activeCardId.first() == null) return@launch
+            runCatching {
+                nfcAdapter?.let { adapter ->
+                    NfcFCardEmulation.getInstance(adapter)?.enableService(
+                        this@MainActivity,
+                        ComponentName(this@MainActivity, org.cf0x.konamiku.nfc.EmuCard::class.java)
+                    )
+                }
+            }.onFailure { Log.w("KonamikU", "Re-enable HCE-F on resume failed: ${it.message}") }
+        }
+
         if (Build.VERSION.SDK_INT >= 33) {
             runCatching {
                 val lm = getSystemService(android.app.LocaleManager::class.java) ?: return@runCatching
                 val sysTags = lm.applicationLocales.toLanguageTags()
                 if (sysTags.isNotBlank()) {
                     val matched = AppLocale.fromSystemTag(sysTags)
-                    if (matched != null) runBlocking { dataStore.saveAppLocale(matched) }
+                    // DataStore writes hit the disk; keep them off the main
+                    // thread. Nothing here needs the result synchronously.
+                    if (matched != null) lifecycleScope.launch { dataStore.saveAppLocale(matched) }
                 }
             }
         }
@@ -108,16 +134,26 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
-        // 每次 onPause 实时读取开关值，确保用户刚改的设置即时生效
-        if (!runBlocking { dataStore.backgroundEmulation.first() }) {
-            stopEmulation()
+        UpdateDownloadService.setUiVisible(false)
+
+        // Both reads below need the value before deciding, so they stay in one
+        // coroutine instead of blocking the main thread. onPause runs on every
+        // app switch, and a DataStore first read parses a file - doing that
+        // synchronously was a recurring source of jank and, with anything else
+        // blocking the looper at the same time, ANR risk.
+        lifecycleScope.launch {
+            val backgroundEmu = dataStore.backgroundEmulation.first()
+            if (!backgroundEmu) {
+                stopEmulation()
+            }
         }
+
         runCatching { nfcAdapter?.disableReaderMode(this) }
     }
 
     /** 同 MainScreen.deactivateCard()：断路由 + 清激活状态 + 取消通知 */
-    private fun stopEmulation() {
-        val activeId = runBlocking { dataStore.activeCardId.first() } ?: return
+    private suspend fun stopEmulation() {
+        val activeId = dataStore.activeCardId.first() ?: return
 
         // 1. 禁用 HCE-F 路由
         runCatching {
@@ -125,7 +161,7 @@ class MainActivity : ComponentActivity() {
         }
 
         // 2. 清除激活状态（MainScreen 会响应并更新 UI）
-        runBlocking { dataStore.saveActiveCardId(null) }
+        dataStore.saveActiveCardId(null)
 
         // 3. 取消通知栏
         LiveUpdateManager.cancel(this)

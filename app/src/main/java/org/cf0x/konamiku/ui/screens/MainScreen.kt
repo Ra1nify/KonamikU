@@ -1,4 +1,5 @@
 package org.cf0x.konamiku.ui.screens
+import org.cf0x.konamiku.util.KonamikuLog as Log
 
 import android.Manifest
 import android.app.Activity
@@ -159,7 +160,12 @@ fun MainScreen(dataStore: AppDataStore, statusViewModel: StatusViewModel) {
         if (activeCardId != null && expandedId == null) expandedId = activeCardId
     }
 
-    LaunchedEffect(emuMode, activeCardId) {
+    // Restore the foreground notification for an already-active card.
+    // `cards` and `isLoading` must be keys: on a cold start activeCardId is
+    // restored from DataStore before the card list finishes loading, so the
+    // lookup below would miss and this effect would never re-run.
+    LaunchedEffect(emuMode, activeCardId, cards, backgroundEmu, isLoading) {
+        if (isLoading) return@LaunchedEffect
         if (activeCardId != null) {
             val card = cards.find { it.id == activeCardId } ?: return@LaunchedEffect
             if (backgroundEmu) {
@@ -179,7 +185,7 @@ fun MainScreen(dataStore: AppDataStore, statusViewModel: StatusViewModel) {
 
             val mode   = card.emuMode
             val activeIdm = resolveActiveIdm(card.idm, mode)
-            android.util.Log.i("KonamikU", "Activating card: ${card.name} [IDm: $activeIdm] (mode: $mode)")
+            Log.i("KonamikU", "Activating card: ${card.name} [IDm: $activeIdm] (mode: $mode)")
             val activity = context as? ComponentActivity
             if (activity == null) {
                 dataStore.saveActiveCardId(card.id)
@@ -188,31 +194,57 @@ fun MainScreen(dataStore: AppDataStore, statusViewModel: StatusViewModel) {
                 }
                 return@launch
             }
-            runCatching {
-                val emulation = freshEmulation() ?: throw IllegalStateException("NFC not available")
+            suspend fun registerOnce(): Boolean = try {
+                val emulation = freshEmulation()
+                Log.critical("KonamikU", "registerOnce: emulation=$emulation")
+                if (emulation == null) return false
 
                 // Align with aicemu sequence: disable -> setIDm -> registerSys -> enable
                 emulation.disableService(activity)
+                Log.critical("KonamikU", "registerOnce: disableService ok")
 
-                val resultIdm = emulation.setNfcid2ForService(serviceComponent, activeIdm)
-                val resultSys = emulation.registerSystemCodeForService(serviceComponent, SYSTEM_CODE_FELICA)
-
-                if (!resultIdm || !resultSys) {
-                    android.util.Log.w("KonamikU", "NFC setup partial failure: IDm=$resultIdm, Sys=$resultSys. Retrying...")
+                var idmOk = emulation.setNfcid2ForService(serviceComponent, activeIdm)
+                var sysOk = emulation.registerSystemCodeForService(serviceComponent, SYSTEM_CODE_FELICA)
+                Log.critical("KonamikU", "registerOnce: idmOk=$idmOk sysOk=$sysOk")
+                if (!idmOk || !sysOk) {
                     delay(300)
-                    emulation.setNfcid2ForService(serviceComponent, activeIdm)
-                    emulation.registerSystemCodeForService(serviceComponent, SYSTEM_CODE_FELICA)
+                    idmOk = emulation.setNfcid2ForService(serviceComponent, activeIdm)
+                    sysOk = emulation.registerSystemCodeForService(serviceComponent, SYSTEM_CODE_FELICA)
+                    Log.critical("KonamikU", "registerOnce retry: idmOk=$idmOk sysOk=$sysOk")
                 }
 
                 emulation.enableService(activity, serviceComponent)
-            }.onFailure { e ->
-                android.util.Log.e("KonamikU", "NFC registration failed: ${e.message}")
-                if (e is android.os.DeadObjectException || e.message?.contains("Failed to reach") == true) {
-                    android.util.Log.i("KonamikU", "Attempting binder recovery...")
-                    org.cf0x.konamiku.util.NfcRestart.clearNfcFCache()
-                }
+                Log.critical("KonamikU", "registerOnce: enableService ok")
+                idmOk && sysOk
+            } catch (e: Exception) {
+                Log.critical("KonamikU", "registerOnce failed: ${e.javaClass.simpleName}: ${e.message}")
+                false
+            }
+
+            Log.i(
+                "KonamikU",
+                "activate: calling disable/setNfcid2/registerSystemCode/enable; " +
+                    "watching for isValidSystemCode in the NFC process"
+            )
+            var registered = registerOnce()
+            Log.i("KonamikU", "activate: registration result=$registered")
+            if (!registered) {
+                // A dead binder only means the cached proxies are stale; the
+                // framework rebinds them on the next call. Clear the caches and
+                // retry the whole registration before giving up.
+                org.cf0x.konamiku.util.NfcRestart.clearNfcFCache()
+                delay(300)
+                registered = registerOnce()
+            }
+            if (!registered) {
+                Log.e("KonamikU", "NFC registration failed; card not marked active")
+                return@launch
             }
             dataStore.saveActiveCardId(card.id)
+            // The HCE-F service instance outlives this screen, so tell it the
+            // active card changed; otherwise it keeps answering with the old
+            // IDm and block data.
+            EmuCard.invalidateCard()
             if (backgroundEmu) {
                 LiveUpdateManager.postActive(context, card.name, mode)
             }
@@ -226,6 +258,7 @@ fun MainScreen(dataStore: AppDataStore, statusViewModel: StatusViewModel) {
                 freshEmulation()?.disableService(activity)
             }
             dataStore.saveActiveCardId(null)
+            EmuCard.invalidateCard()
             LiveUpdateManager.cancel(context)
         }
     }
@@ -330,16 +363,24 @@ fun MainScreen(dataStore: AppDataStore, statusViewModel: StatusViewModel) {
                                             }
                                             val updated = card.copy(emuMode = next)
                                             cards = cards.map { if (it.id == card.id) updated else it }
-                                            withContext(Dispatchers.IO) { jsonManager.saveCards(cards) }
+                                            withContext(Dispatchers.IO) {
+                                                jsonManager.updateCards { list ->
+                                                    list.map { if (it.id == card.id) updated else it }
+                                                }
+                                            }
+                                            // Keep the global mirror in sync for the tile and
+                                            // lock-down logic; per-card mode stays authoritative.
+                                            dataStore.saveEmuMode(next)
                                             if (isActive) activateCard(updated)
                                         }
                                     },
                                     onDeleteConfirmed = {
                                         if (isActive) deactivateCard()
-                                        cards = cards.filterNot { it.id == card.id }
-                                        if (expandedId == card.id) expandedId = null
+                                        val cardId = card.id
+                                        cards = cards.filterNot { it.id == cardId }
+                                        if (expandedId == cardId) expandedId = null
                                         scope.launch(Dispatchers.IO) {
-                                            jsonManager.saveCards(cards)
+                                            jsonManager.updateCards { list -> list.filterNot { it.id == cardId } }
                                         }
                                     }
                                 )
@@ -355,7 +396,7 @@ fun MainScreen(dataStore: AppDataStore, statusViewModel: StatusViewModel) {
                             val newCard = NfcCard(UUID.randomUUID().toString(), name, idm)
                             cards += newCard
                             scope.launch(Dispatchers.IO) {
-                                jsonManager.saveCards(cards)
+                                jsonManager.updateCards { it + newCard }
                             }
                             showDialog = false
                         }

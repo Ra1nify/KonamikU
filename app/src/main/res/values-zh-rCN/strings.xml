@@ -46,7 +46,18 @@
     <string name="status_unavailable">不可用</string>
     <string name="status_injected">已注入</string>
     <string name="status_not_injected">未注入</string>
-    <string name="status_rf_on">已开启</string>
+        <string name="status_pmm_installed">已注入</string>
+    <string name="status_pmm_waiting">等待 NFC 协议栈</string>
+    <string name="status_pmm_no_symbol">未找到符号</string>
+    <string name="status_pmm_hook_failed">Hook 被拒绝</string>
+    <string name="status_pmm_idle">未加载</string>
+    <string name="status_pmm_jni_unavailable">JNI 未绑定</string>
+    <string name="status_pmm_jni_unavailable_hint">libpmm.so 未能在 NFC 进程中绑定，请检查模块作用域和日志。</string>
+    <string name="status_pmm_waiting_hint">刷一次卡即可完成初始化。</string>
+    <string name="status_pmm_no_symbol_hint">本机 NFC 协议栈不导出目标符号，无法安装 hook。</string>
+    <string name="status_pmm_hook_failed_hint">符号已找到但补丁被拒绝，ROM 更新可能改动了该函数。</string>
+    <string name="status_pmm_idle_hint">已在设置中关闭。</string>
+<string name="status_rf_on">已开启</string>
     <string name="status_rf_off">已关闭</string>
 
     <string name="status_hidden_api">隐藏 API</string>
@@ -204,8 +215,18 @@
     <string name="toast_nfc_pid_restarted">com.android.nfc 进程 %s 已重启</string>
     <string name="toast_nfc_service_refreshed">NFC 已刷新</string>
 
-    <string name="restart_app_dialog_msg">现在需要重启软件以让模块正常工作。这一流程将在后续更新被优化。</string>
+    <string name="restart_app_dialog_msg">NFC 服务已重启，但本应用无法再连接到它。</string>
     <string name="restart_app_dialog_confirm">重启软件</string>
+    <string name="restart_app_dialog_title">需要重启</string>
+
+    <string name="setting_log_level">日志等级</string>
+    <string name="setting_log_level_desc">默认关闭以节省电量，排查问题时再调高。</string>
+    <string name="setting_log_none">不记录</string>
+    <string name="setting_log_error">错误</string>
+    <string name="setting_log_warning">警告</string>
+    <string name="setting_log_info">信息</string>
+    <string name="setting_log_debug">调试</string>
+    <string name="setting_log_verbose">详细</string>
 
     <string name="setting_pmm_title">PMm 工具</string>
     <string name="setting_pmm_desc">替换PMm参数，对于某些读卡器是必需项</string>

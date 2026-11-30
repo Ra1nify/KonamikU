@@ -100,6 +100,8 @@ import org.cf0x.konamiku.system.UpdateChecker
 import org.cf0x.konamiku.system.UpdateInstaller
 import org.cf0x.konamiku.system.UpdateDownloadService
 import org.cf0x.konamiku.system.UpdateManager
+import org.cf0x.konamiku.ui.components.RestartAppDialog
+import org.cf0x.konamiku.util.restartApp
 import org.cf0x.konamiku.ui.components.ColorPickerWheel
 import org.cf0x.konamiku.ui.components.SegmentSwitch
 import org.cf0x.konamiku.util.NfcRestart
@@ -122,6 +124,8 @@ fun SettingScreen(dataStore: AppDataStore) {
     // replaces them with the persisted values before anything is shown.
     var devModeForce by remember { mutableStateOf(false) }
     var pmmEnabled by remember { mutableStateOf(true) }
+    val logLevel by dataStore.logLevel.collectAsState(initial = org.cf0x.konamiku.util.LogLevel.NONE)
+    var logLevelExpanded by remember { mutableStateOf(false) }
     var backgroundEmu by remember { mutableStateOf(false) }
     var showPmmRestartDialog by remember { mutableStateOf(false) }
     var pendingPmmValue by remember { mutableStateOf(false) }
@@ -273,6 +277,19 @@ fun SettingScreen(dataStore: AppDataStore) {
             )
         }
 
+        // --- Group 8b: Logging ---
+        SettingGroup {
+            LogLevelItem(
+                level = logLevel,
+                expanded = logLevelExpanded,
+                onExpandChange = { logLevelExpanded = it },
+                onSelect = { v ->
+                    logLevelExpanded = false
+                    scope.launch { dataStore.saveLogLevel(v) }
+                }
+            )
+        }
+
         // --- Group 9: Debug ---
         SettingGroup {
             DebugSection(
@@ -307,7 +324,7 @@ fun SettingScreen(dataStore: AppDataStore) {
                     pmmEnabled = pendingPmmValue
                     scope.launch {
                         dataStore.savePmmEnabled(pendingPmmValue)
-                        NfcRestart.restart(context) { step, oldPid, newPid ->
+                        val result = NfcRestart.restart(context) { step, oldPid, newPid ->
                             withContext(Dispatchers.Main) {
                                 when (step) {
                                     NfcRestart.Step.KILL_PROCESS -> {
@@ -325,11 +342,33 @@ fun SettingScreen(dataStore: AppDataStore) {
                                         if (newPid != null && newPid != oldPid && oldPid != null) {
                                             Toast.makeText(context, context.getString(R.string.toast_nfc_pid_restarted, newPid.toString()), Toast.LENGTH_SHORT).show()
                                         }
-                                        showNfcRestartCompleteDialog = true
                                     }
                                     else -> {}
                                 }
                             }
+                        }
+
+                        if (result is NfcRestart.Result.KillFailed) {
+                            // The old NFC process is still alive with the old
+                            // hook flag; claiming the toggle succeeded would
+                            // leave the UI and the actual patch out of sync.
+                            dataStore.savePmmEnabled(!pendingPmmValue)
+                            pmmEnabled = !pendingPmmValue
+                            withContext(Dispatchers.Main) {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.toast_nfc_restart_failed, result.pid.toString()),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                            return@launch
+                        }
+
+                        // Restarting the app is only needed when dropping the
+                        // binder caches did not restore the proxy; asking every
+                        // time made an in-process rebind look impossible.
+                        if (!result.proxyReachable) {
+                            showNfcRestartCompleteDialog = true
                         }
                     }
                 }) {
@@ -346,24 +385,92 @@ fun SettingScreen(dataStore: AppDataStore) {
 
     // Restart-app dialog shown after NFC restart completes
     if (showNfcRestartCompleteDialog) {
-        AlertDialog(
-            onDismissRequest = {},
-            title   = { Text(stringResource(R.string.restart_app_dialog_confirm)) },
-            text    = { Text(stringResource(R.string.restart_app_dialog_msg)) },
-            confirmButton = {
-                Button(onClick = {
-                    showNfcRestartCompleteDialog = false
-                    runCatching {
-                        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-                        intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                        context.startActivity(intent)
-                        Runtime.getRuntime().exit(0)
-                    }
-                }) {
-                    Text(stringResource(R.string.restart_app_dialog_confirm))
-                }
+        RestartAppDialog(
+            onConfirm = {
+                showNfcRestartCompleteDialog = false
+                context.restartApp()
             }
         )
+    }
+}
+
+@Composable
+private fun LogLevelItem(
+    level: org.cf0x.konamiku.util.LogLevel,
+    expanded: Boolean,
+    onExpandChange: (Boolean) -> Unit,
+    onSelect: (org.cf0x.konamiku.util.LogLevel) -> Unit
+) {
+    val options = listOf(
+        org.cf0x.konamiku.util.LogLevel.NONE to R.string.setting_log_none,
+        org.cf0x.konamiku.util.LogLevel.ERROR to R.string.setting_log_error,
+        org.cf0x.konamiku.util.LogLevel.WARNING to R.string.setting_log_warning,
+        org.cf0x.konamiku.util.LogLevel.INFO to R.string.setting_log_info,
+        org.cf0x.konamiku.util.LogLevel.DEBUG to R.string.setting_log_debug,
+        org.cf0x.konamiku.util.LogLevel.VERBOSE to R.string.setting_log_verbose
+    )
+    val currentLabel = options.firstOrNull { it.first == level }?.second
+        ?: R.string.setting_log_none
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onExpandChange(!expanded) }
+            .padding(vertical = 12.dp, horizontal = 16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Build,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.setting_log_level), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = stringResource(currentLabel),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline
+                )
+            }
+            Icon(
+                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            Column(modifier = Modifier.padding(top = 8.dp)) {
+                Text(
+                    text = stringResource(R.string.setting_log_level_desc),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                options.forEach { (value, labelRes) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(value) }
+                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        RadioButton(selected = level == value, onClick = { onSelect(value) })
+                        Text(stringResource(labelRes), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1537,12 +1644,17 @@ private fun ExportImportSection(context: android.content.Context) {
                     return@launch
                 }
 
-                // Load existing cards and merge (skip duplicates by IDm, case-insensitive)
-                val existingCards = withContext(Dispatchers.IO) { jsonManager.loadCards() }
-                val existingIdms = existingCards.map { it.idm.uppercase() }.toSet()
-
-                val newCards = validCards.filter { it.idm.uppercase() !in existingIdms }.map {
-                    it.copy(id = UUID.randomUUID().toString())
+                // Merge into the stored list under one lock: reading and writing
+                // separately used to overwrite cards added/deleted meanwhile.
+                var newCards: List<org.cf0x.konamiku.data.NfcCard> = emptyList()
+                withContext(Dispatchers.IO) {
+                    jsonManager.updateCards { existingCards ->
+                        val existingIdms = existingCards.map { it.idm.uppercase() }.toSet()
+                        newCards = validCards.filter { it.idm.uppercase() !in existingIdms }.map {
+                            it.copy(id = UUID.randomUUID().toString())
+                        }
+                        existingCards + newCards
+                    }
                 }
                 val duplicateCount = validCards.size - newCards.size
 
@@ -1557,9 +1669,6 @@ private fun ExportImportSection(context: android.content.Context) {
                     withContext(Dispatchers.Main) { toast(msg.ifBlank { context.getString(R.string.toast_import_fail_parse) }) }
                     return@launch
                 }
-
-                val merged = existingCards + newCards
-                withContext(Dispatchers.IO) { jsonManager.saveCards(merged) }
 
                 // Notify MainScreen to refresh
                 CardListRefreshEvent.value = System.currentTimeMillis()

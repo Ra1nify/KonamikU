@@ -5,7 +5,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import android.util.Log
+import org.cf0x.konamiku.util.KonamikuLog as Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,6 +38,7 @@ class KonamikuTileService : TileService() {
             if (activeId != null) {
                 // Already active → deactivate
                 dataStore.saveActiveCardId(null)
+                EmuCard.invalidateCard()
                 LiveUpdateManager.cancel(applicationContext)
                 updateTileState()
                 return@launch

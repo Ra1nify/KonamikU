@@ -3,8 +3,8 @@ package org.cf0x.konamiku.ui.viewmodels
 import android.app.Application
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.nfc.NfcAdapter
+import org.cf0x.konamiku.util.KonamikuLog as Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -23,6 +23,7 @@ import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.notification.LiveUpdateManager
 import org.cf0x.konamiku.system.StatusDetector
 import org.cf0x.konamiku.util.NfcRestart
+import org.cf0x.konamiku.util.restartApp
 import org.cf0x.konamiku.xposed.XposedActivationState
 import org.cf0x.konamiku.xposed.XposedState
 
@@ -34,6 +35,10 @@ sealed class PendingAction {
 }
 
 class StatusViewModel(application: Application) : AndroidViewModel(application) {
+
+    private companion object {
+        private const val TAG = "KonamikU-StatusVM"
+    }
 
     private val context: Context get() = getApplication<Application>().applicationContext
     private val dataStore = AppDataStore(context)
@@ -145,18 +150,13 @@ class StatusViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /**
-     * Restart the entire app process: launch the main activity with a fresh
-     * task stack, then kill the current process.
+     * Restart the entire app process. The mechanics live in
+     * [org.cf0x.konamiku.util.restartApp] because the settings screen reaches
+     * the same situation through its own NFC-restart flow.
      */
     fun restartApp() {
         _showRestartDialog.value = false
-        runCatching {
-            val intent = context.packageManager
-                .getLaunchIntentForPackage(context.packageName)
-            intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            context.startActivity(intent)
-            Runtime.getRuntime().exit(0)
-        }
+        context.restartApp()
     }
 
     // ── Execution methods ──
@@ -184,7 +184,7 @@ class StatusViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun executeNfcRestart() {
         viewModelScope.launch {
-            NfcRestart.restart(context) { step, oldPid, newPid ->
+            val result = NfcRestart.restart(context) { step, oldPid, newPid ->
                 when (step) {
                     NfcRestart.Step.KILL_PROCESS -> {
                         if (oldPid != null) {
@@ -201,7 +201,6 @@ class StatusViewModel(application: Application) : AndroidViewModel(application) 
                         if (newPid != null && newPid != oldPid && oldPid != null) {
                             _toastEvent.emit(str(R.string.toast_nfc_pid_restarted, newPid.toString()))
                         }
-                        _showRestartDialog.value = true
                         refreshNfc()
                         runCatching {
                             android.service.quicksettings.TileService.requestListeningState(
@@ -212,6 +211,15 @@ class StatusViewModel(application: Application) : AndroidViewModel(application) 
                     }
                     else -> { /* CAPTURE_PID, DISABLE_NFC, NFC_READY, CHECK_PID — no toast needed */ }
                 }
+            }
+
+            // Only ask for an app restart when the proxy probe failed. Dropping
+            // the binder caches is normally enough to rebind in-process, and
+            // prompting unconditionally was the reason every NFC restart ended
+            // with a restart prompt.
+            if (!result.proxyReachable) {
+                Log.w(TAG, "HCE-F proxy unreachable after restart ($result) — asking for app restart")
+                _showRestartDialog.value = true
             }
         }
     }
@@ -231,13 +239,15 @@ class StatusViewModel(application: Application) : AndroidViewModel(application) 
                 XposedState.activationStateFlow,
                 XposedState.pmmActiveFlow,
                 XposedState.frameworkNameFlow,
-                XposedState.frameworkVersionFlow
-            ) { state, pmm, name, version ->
+                XposedState.frameworkVersionFlow,
+                XposedState.pmmStateFlow
+            ) { state, pmm, name, version, pmmState ->
                 StatusDetector.XposedStatus(
                     active       = state == XposedActivationState.ACTIVE,
                     needsRestart = state == XposedActivationState.NEEDS_RESTART,
                     provider     = "$name $version".trim(),
-                    pmmActive    = pmm
+                    pmmActive    = pmm,
+                    pmmState     = pmmState
                 )
             }.collect { xposedStatus ->
                 _status.update { current ->

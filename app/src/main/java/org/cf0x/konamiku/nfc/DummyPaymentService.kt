@@ -1,4 +1,5 @@
 package org.cf0x.konamiku.nfc
+import org.cf0x.konamiku.util.KonamikuLog as Log
 
 import android.content.Intent
 import android.nfc.cardemulation.HostApduService
@@ -18,6 +19,6 @@ class DummyPaymentService : HostApduService() {
     }
 
     override fun onDeactivated(reason: Int) {
-        android.util.Log.i("KonamikU", "DummyPaymentService: onDeactivated (reason: $reason)")
+        Log.i("KonamikU", "DummyPaymentService: onDeactivated (reason: $reason)")
     }
 }

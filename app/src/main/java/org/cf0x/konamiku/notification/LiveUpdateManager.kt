@@ -1,4 +1,5 @@
 package org.cf0x.konamiku.notification
+import org.cf0x.konamiku.util.KonamikuLog as Log
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -90,7 +91,10 @@ object LiveUpdateManager {
         lastNotifyKey = notifyKey
 
         val tapIntent = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val stopIntent = PendingIntent.getBroadcast(context, 1, Intent().setClass(context, NotificationActionReceiver::class.java).setAction(ACTION_TOGGLE_ACTIVATE), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        // Stop needs an Activity: replacing/unregistering HCE-F routes must be
+        // paired with enableService()/disableService(Activity), which a
+        // BroadcastReceiver cannot call.
+        val stopIntent = PendingIntent.getActivity(context, 1, Intent(context, NfcActionActivity::class.java).setAction(ACTION_TOGGLE_ACTIVATE), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val delIntent  = PendingIntent.getBroadcast(context, 3, Intent().setClass(context, NotificationActionReceiver::class.java).setAction(ACTION_DISMISSED), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
         val builder = Notification.Builder(context, channelId)
@@ -116,14 +120,14 @@ object LiveUpdateManager {
                         Notification.Builder::class.java
                             .getMethod("setRequestPromotedOngoing", Boolean::class.javaPrimitiveType)
                     }.onFailure {
-                        android.util.Log.w("KonamikU-Live", "setRequestPromotedOngoing not found: ${it.message}")
+                        Log.w("KonamikU-Live", "setRequestPromotedOngoing not found: ${it.message}")
                     }.getOrNull()
                 if (m != null) {
                     promotedOngoingMethod = m
                     m.invoke(builder, true)
                 }
             }.onFailure {
-                android.util.Log.w("KonamikU-Live", "setRequestPromotedOngoing invoke failed: ${it.message}")
+                Log.w("KonamikU-Live", "setRequestPromotedOngoing invoke failed: ${it.message}")
             }
         }
 

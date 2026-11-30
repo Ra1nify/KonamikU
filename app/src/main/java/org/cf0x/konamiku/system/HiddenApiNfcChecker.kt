@@ -1,7 +1,7 @@
 package org.cf0x.konamiku.system
 
 import android.os.Build
-import android.util.Log
+import org.cf0x.konamiku.util.KonamikuLog as Log
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 
 /**

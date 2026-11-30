@@ -3,70 +3,45 @@ package org.cf0x.konamiku.notification
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.cf0x.konamiku.data.AppDataStore
-import org.cf0x.konamiku.data.EmuMode
-import org.cf0x.konamiku.data.JsonManager
-import org.cf0x.konamiku.data.loadActiveCard
-import org.cf0x.konamiku.nfc.updateHceRegistration
+import org.cf0x.konamiku.nfc.EmuCard
 
 /**
- * Handles notification action buttons while the emulation service is active.
- * Uses a [SupervisorJob]-scoped coroutine so that individual action failures
- * don't cancel sibling actions.
+ * Notification actions that do not change HCE-F registration are handled here.
+ * Actions that do (stop / next card / mode) must run from an Activity because
+ * NfcFCardEmulation.enableService() requires a foreground Activity; they are
+ * forwarded to [NfcActionActivity].
  */
 class NotificationActionReceiver : BroadcastReceiver() {
 
-    companion object {
-        private const val TAG = "KonamikU-NotifAct"
-    }
-
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob())
 
     override fun onReceive(context: Context, intent: Intent) {
-        val pending = goAsync()
-        scope.launch {
-            try {
-                val dataStore   = AppDataStore(context)
-                val jsonManager = JsonManager(context)
-                when (intent.action) {
-                    LiveUpdateManager.ACTION_TOGGLE_ACTIVATE -> {
-                        dataStore.saveActiveCardId(null)
-                        LiveUpdateManager.cancel(context)
+        when (intent.action) {
+            LiveUpdateManager.ACTION_TOGGLE_ACTIVATE,
+            LiveUpdateManager.ACTION_TOGGLE_MODE,
+            LiveUpdateManager.ACTION_NEXT_CARD -> {
+                // Legacy PendingIntents from an older notification can still
+                // arrive here; route them through the Activity as well.
+                context.startActivity(
+                    Intent(context, NfcActionActivity::class.java)
+                        .setAction(intent.action)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+            LiveUpdateManager.ACTION_DISMISSED -> {
+                val pending = goAsync()
+                scope.launch {
+                    try {
+                        AppDataStore(context).saveActiveCardId(null)
+                        EmuCard.invalidateCard()
+                    } finally {
+                        pending.finish()
                     }
-                    LiveUpdateManager.ACTION_TOGGLE_MODE -> {
-                        val current = dataStore.emuMode.first()
-                        val next = when (current) {
-                            EmuMode.NORMAL -> EmuMode.COMPAT
-                            EmuMode.COMPAT -> EmuMode.NATIVE
-                            EmuMode.NATIVE -> EmuMode.NORMAL
-                        }
-                        dataStore.saveEmuMode(next)
-                        val active = context.loadActiveCard() ?: return@launch
-                        LiveUpdateManager.postActive(context, active.card.name, next)
-                        updateHceRegistration(context, active.card.idm, next)
-                    }
-                    LiveUpdateManager.ACTION_NEXT_CARD -> {
-                        val cards = jsonManager.loadCards()
-                        if (cards.isEmpty()) return@launch
-                        val activeId = dataStore.activeCardId.first()
-                        val currentIndex = cards.indexOfFirst { it.id == activeId }
-                        val nextIndex = (currentIndex + 1) % cards.size
-                        val nextCard = cards[nextIndex]
-
-                        dataStore.saveActiveCardId(nextCard.id)
-                        val mode = dataStore.emuMode.first()
-                        LiveUpdateManager.postActive(context, nextCard.name, mode)
-                        updateHceRegistration(context, nextCard.idm, mode)
-                    }
-                    LiveUpdateManager.ACTION_DISMISSED -> {
-                        dataStore.saveActiveCardId(null)
-                    }
-                    else -> {} // unknown action, ignore
                 }
-            } finally {
-                pending.finish()
             }
         }
     }
