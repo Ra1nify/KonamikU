@@ -84,6 +84,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig  = true
+        prefab = true
     }
     testOptions {
         unitTests {
@@ -95,8 +96,8 @@ android {
             path = file("src/main/jni/CMakeLists.txt")
         }
     }
-    ndkVersion = "29.0.14206865"
-    buildToolsVersion = "36.1.0"
+    ndkVersion = "30.0.16248370"
+    buildToolsVersion = "37.0.0"
 }
 
 // AGP 9 removed versionCode/versionName from BuildType, so set them per output.
@@ -139,6 +140,7 @@ dependencies {
     implementation(libs.libxposed.service)
 
     implementation(libs.hiddenapibypass)
+    implementation(libs.shadowhook)
 
     testImplementation(kotlin("test"))
     testImplementation(kotlin("test-junit"))

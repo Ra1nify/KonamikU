@@ -19,6 +19,7 @@ libxposedApi            = "102.0.0"
 libxposedService        = "102.0.0"
 material3               = "1.4.0"
 hiddenapibypass         = "6.2"
+shadowhook               = "2.0.1"
 
 [libraries]
 androidx-appcompat              = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
@@ -43,6 +44,7 @@ libxposed-api                  = { group = "io.github.libxposed",           name
 libxposed-service              = { group = "io.github.libxposed",           name = "service",                         version.ref = "libxposedService" }
 androidx-material3             = { group = "androidx.compose.material3",    name = "material3",                       version.ref = "material3" }
 hiddenapibypass                = { group = "org.lsposed.hiddenapibypass",    name = "hiddenapibypass",                 version.ref = "hiddenapibypass" }
+shadowhook                     = { group = "com.bytedance.android",          name = "shadowhook",                      version.ref = "shadowhook" }
 
 [plugins]
 android-application     = { id = "com.android.application",              version.ref = "agp" }

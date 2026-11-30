@@ -1,3 +1,0 @@
-[submodule "app/src/main/jni/Dobby"]
-	path = app/src/main/jni/Dobby
-	url = https://github.com/LSPosed/Dobby

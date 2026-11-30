@@ -16,16 +16,6 @@ class KonamikuModule : XposedModule() {
 
     companion object {
         const val ACTION_LOG_LEVEL_CHANGED = "org.cf0x.konamiku.ACTION_LOG_LEVEL_CHANGED"
-
-        /**
-         * Emergency kill switch.
-         *
-         * On Android 17, DobbySymbolResolver() -> resolve_elf_internal_symbol()
-         * -> elf_ctx_init() segfaults inside com.android.nfc on every process
-         * start, taking the whole NFC stack down. Until the native hook stack
-         * is replaced, never load libpmm.so into com.android.nfc.
-         */
-        private const val NATIVE_HOOK_ENABLED = false
     }
 
     override fun onModuleLoaded(param: ModuleLoadedParam) {
@@ -256,7 +246,7 @@ class KonamikuModule : XposedModule() {
         WAITING_NCI(2),
         /** Both known libraries were searched and neither exports the symbol. */
         NO_SYMBOL(3),
-        /** Symbol resolved but DobbyHook refused. */
+        /** Hook registration failed on this ROM. */
         HOOK_FAILED(4),
         /** libpmm.so never loaded / its JNI methods were not bound. */
         JNI_UNAVAILABLE(5);
@@ -278,14 +268,6 @@ class KonamikuModule : XposedModule() {
      */
     private fun ensurePmm(param: PackageLoadedParam) {
         refreshLogLevel()
-        if (!NATIVE_HOOK_ENABLED) {
-            Log.critical("KonamikU", "Native PMm hook disabled (Dobby crashes on Android 17)")
-            if (pmmState != PmmState.NOT_ATTEMPTED) {
-                pmmState = PmmState.NOT_ATTEMPTED
-                sendHookedBroadcast(nfcContext(), false)
-            }
-            return
-        }
         val enabled = isPmmEnabled()
 
         if (pmmUserEnabled != enabled) {

@@ -64,14 +64,14 @@ Contributions welcome!
 ## Credits
 
 - Inspiration from **[AICEmu](https://github.com/tqlwsl/aicemu)**, **[eAMEMu_RN](https://github.com/juchan1220/eAMEMu_RN)**
-- Native hooking via **[Dobby](https://github.com/LSPosed/Dobby)**
+- Native hooking via **[ShadowHook](https://github.com/bytedance/android-inline-hook)**
 
 ## LICENSE
 KonamikU itself is licensed under **GNU GPL v3.0** — see [LICENSE](LICENSE).
 
-The native hooking library **Dobby** (`app/src/main/jni/Dobby/`) is a
-submodule of [LSPosed/Dobby](https://github.com/LSPosed/Dobby) and is
-licensed under **Apache 2.0**.  When KonamikU is built, `libpmm.so` links
-Dobby statically.  The combined work is distributed under GPL-3.0; Dobby
-retains its original Apache-2.0 notice — see
-[Dobby/LICENSE](app/src/main/jni/Dobby/LICENSE).
+The native hooking library **ShadowHook** (`com.bytedance.android:shadowhook`)
+is maintained by ByteDance and is licensed under the **MIT license**. When
+KonamikU is built, `libpmm.so` links `libshadowhook.so` through its Prefab
+module. The combined work is distributed under GPL-3.0; ShadowHook retains
+its original MIT notice — see
+[ShadowHook/LICENSE](https://github.com/bytedance/android-inline-hook/blob/main/LICENSE).
