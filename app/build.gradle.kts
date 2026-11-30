@@ -70,6 +70,11 @@ android {
         compose = true
         buildConfig  = true
     }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
     externalNativeBuild {
         cmake {
             path = file("src/main/jni/CMakeLists.txt")
@@ -87,6 +92,7 @@ dependencies {
     implementation(libs.androidx.compose.material.icons)
 
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.navigation.compose)
@@ -108,4 +114,5 @@ dependencies {
     implementation(libs.hiddenapibypass)
 
     testImplementation(kotlin("test"))
+    testImplementation(kotlin("test-junit"))
 }

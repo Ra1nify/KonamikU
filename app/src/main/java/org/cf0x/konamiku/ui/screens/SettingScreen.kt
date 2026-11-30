@@ -80,7 +80,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.util.UUID
@@ -95,8 +94,11 @@ import org.cf0x.konamiku.data.ThemeMode
 import org.cf0x.konamiku.data.JsonManager
 import org.cf0x.konamiku.data.NfcCard
 import org.cf0x.konamiku.data.UpdateInterval
+import org.cf0x.konamiku.data.UpdateFailure
 import org.cf0x.konamiku.data.UpdateMode
 import org.cf0x.konamiku.system.UpdateChecker
+import org.cf0x.konamiku.system.UpdateInstaller
+import org.cf0x.konamiku.system.UpdateDownloadService
 import org.cf0x.konamiku.system.UpdateManager
 import org.cf0x.konamiku.ui.components.ColorPickerWheel
 import org.cf0x.konamiku.ui.components.SegmentSwitch
@@ -116,8 +118,10 @@ fun SettingScreen(dataStore: AppDataStore) {
     var colorSource  by remember { mutableStateOf(if (supportsMonet) ColorSource.MONET else ColorSource.PRESET) }
     var savedColor   by remember { mutableStateOf(Color(0xFF6750A4)) }
     val appLocale    by dataStore.appLocale.collectAsState(initial = AppLocale.SYSTEM)
-    var devModeForce by remember { mutableStateOf(dataStore.devModeForceEmuSync) }
-    var pmmEnabled by remember { mutableStateOf(dataStore.pmmEnabledSync) }
+    // Seeded with the same defaults the flows use; the LaunchedEffect below
+    // replaces them with the persisted values before anything is shown.
+    var devModeForce by remember { mutableStateOf(false) }
+    var pmmEnabled by remember { mutableStateOf(true) }
     var backgroundEmu by remember { mutableStateOf(false) }
     var showPmmRestartDialog by remember { mutableStateOf(false) }
     var pendingPmmValue by remember { mutableStateOf(false) }
@@ -409,7 +413,7 @@ private fun AboutItem(context: android.content.Context) {
     val openGitHub: () -> Unit = {
         runCatching {
             context.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/C-F0x/KonamikU"))
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Ra1nify/KonamikU"))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }
@@ -450,7 +454,7 @@ private fun AboutItem(context: android.content.Context) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "C-F0x@Github",
+                        text = "Ra1nify@Github",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -621,8 +625,14 @@ private fun LanguageItem(dataStore: AppDataStore, appLocale: AppLocale) {
                     Button(onClick = {
                         expanded = false
                         if (pending == appLocale) return@Button
-                        runBlocking { dataStore.saveAppLocale(pending) }
-                        context.applyLocale(pending.tag)
+                        // Persist first, then apply: the locale switch rebuilds
+                        // the Activity on some versions, so the write must land
+                        // before that happens. Doing it in a coroutine keeps the
+                        // disk write off the main thread while preserving order.
+                        scope.launch {
+                            dataStore.saveAppLocale(pending)
+                            context.applyLocale(pending.tag)
+                        }
                     }) { Text(stringResource(R.string.card_add_confirm)) }
                 }
             }
@@ -708,6 +718,25 @@ private fun DebugSection(
 
 // ────── Update section ──────
 
+/**
+ * Pre-resolved error messages, one per [UpdateFailure].
+ *
+ * Built inside composition because `stringResource` is only callable from a
+ * @Composable — the update check runs in a coroutine, where it cannot be
+ * invoked. Looking the message up by enum keeps the mapping in one place.
+ */
+@Composable
+private fun updateErrorMessages(): Map<UpdateFailure?, String> = mapOf(
+    UpdateFailure.NO_URL     to stringResource(R.string.setting_update_err_nourl),
+    UpdateFailure.NETWORK    to stringResource(R.string.setting_update_err_network),
+    UpdateFailure.BLOCKED    to stringResource(R.string.setting_update_err_blocked),
+    UpdateFailure.NOT_FOUND  to stringResource(R.string.setting_update_err_not_found),
+    UpdateFailure.MALFORMED  to stringResource(R.string.setting_update_err_invalid),
+    UpdateFailure.INVALID    to stringResource(R.string.setting_update_err_invalid),
+    UpdateFailure.HTTP       to stringResource(R.string.setting_update_err_network),
+    null                     to stringResource(R.string.setting_update_err_network)
+)
+
 @Composable
 private fun UpdateSection(
     dataStore: AppDataStore,
@@ -722,8 +751,16 @@ private fun UpdateSection(
     var resultIsError by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
 
+    // Resolved here (composition scope) so the coroutine below can read it.
+    val errorMessages = updateErrorMessages()
+
+    // Live download state published by UpdateDownloadService.
+    val downloadState by UpdateDownloadService.state.collectAsState()
+    // Remembered so "retry" can rebuild the same request after a failure.
+    var lastDownload by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+
     val customBase by dataStore.updateCustomBase.collectAsState(initial = "")
-    val githubBase by dataStore.updateGithubBase.collectAsState(initial = "https://raw.githubusercontent.com/C-F0x/KonamikU/info/update.json")
+    val githubBase by dataStore.updateGithubBase.collectAsState(initial = "https://raw.githubusercontent.com/Ra1nify/KonamikU/info/update.json")
     val mirrorBase by dataStore.updateMirrorBase.collectAsState(initial = "https://gh-proxy.com/")
     val updateMode by dataStore.updateMode.collectAsState(initial = UpdateMode.GITHUB)
     val interval by dataStore.updateInterval.collectAsState(initial = UpdateInterval.OFF)
@@ -746,6 +783,86 @@ private fun UpdateSection(
         UpdateInterval.DAY_3  to stringResource(R.string.setting_update_interval_3d),
         UpdateInterval.DAY_7  to stringResource(R.string.setting_update_interval_7d),
     )
+
+    // Download progress: shown while the foreground service transfers.
+    if (downloadState.phase == UpdateDownloadService.Phase.DOWNLOADING) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text(stringResource(R.string.update_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.update_downloading, downloadState.percent))
+                    Spacer(Modifier.height(12.dp))
+                    LinearProgressIndicator(
+                        progress = { downloadState.percent / 100f },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { UpdateDownloadService.cancel(context) }) {
+                    Text(stringResource(R.string.update_cancel))
+                }
+            }
+        )
+    } else if (downloadState.phase == UpdateDownloadService.Phase.INSTALLING) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text(stringResource(R.string.update_title)) },
+            text = { Text(stringResource(R.string.update_installing)) },
+            confirmButton = {
+                TextButton(onClick = { UpdateDownloadService.cancel(context) }) {
+                    Text(stringResource(R.string.update_cancel))
+                }
+            }
+        )
+    }
+
+    // Failure: let the user retry, dismiss, or fall back to a browser.
+    if (downloadState.phase == UpdateDownloadService.Phase.FAILED) {
+        AlertDialog(
+            onDismissRequest = { UpdateDownloadService.consumeFailure() },
+            title = { Text(stringResource(R.string.update_install_failed)) },
+            text = { Text(downloadState.message ?: stringResource(R.string.update_install_failed_desc)) },
+            confirmButton = {
+                // Retry needs the request that failed. It is only null when the
+                // failure was raised by a service run this screen did not start
+                // (e.g. after a process restart); offering an inert button was
+                // worse than not offering one.
+                TextButton(
+                    enabled = lastDownload != null,
+                    onClick = {
+                        val req = lastDownload ?: return@TextButton
+                        UpdateDownloadService.consumeFailure()
+                        UpdateDownloadService.start(context, req.first, req.second, req.third)
+                    }
+                ) { Text(stringResource(R.string.update_retry)) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(
+                        // Only meaningful when the manifest recorded a URL.
+                        enabled = !downloadState.sourceUrl.isNullOrBlank(),
+                        onClick = {
+                            val url = downloadState.sourceUrl
+                            UpdateDownloadService.consumeFailure()
+                            if (!url.isNullOrBlank()) {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            }
+                        }
+                    ) { Text(stringResource(R.string.update_open_browser)) }
+                    TextButton(onClick = { UpdateDownloadService.consumeFailure() }) {
+                        Text(stringResource(R.string.update_dismiss))
+                    }
+                }
+            }
+        )
+    }
 
     // Changelog paging state
     var currentChangelog by remember { mutableStateOf<Changelog?>(null) }
@@ -868,10 +985,21 @@ private fun UpdateSection(
                             if (resultUrl.isNotBlank()) {
                                 TextButton(onClick = {
                                     showResultDialog = false
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent(Intent.ACTION_VIEW, Uri.parse(resultUrl))
-                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    scope.launch {
+                                        val endpoints = UpdateManager.resolveEndpoints(dataStore)
+                                        if (!UpdateInstaller.canInstall(context)) {
+                                            // Bounce the user to system settings to grant installs.
+                                            UpdateInstaller.requestInstallPermission(context)
+                                            return@launch
+                                        }
+                                        val mirrored = endpoints.resolveDownloadUrl(resultUrl)
+                                        val direct   = endpoints.directDownloadUrl(resultUrl)
+                                        lastDownload = Triple(mirrored, direct, resultMsg)
+                                        UpdateDownloadService.start(
+                                            context = context,
+                                            url = mirrored,
+                                            fallbackUrl = direct,
+                                            version = resultMsg
                                         )
                                     }
                                 }) { Text(stringResource(R.string.setting_update_download)) }
@@ -905,17 +1033,18 @@ private fun UpdateSection(
                             showNotification = false,
                             force = true
                         )
-                        // Keep mirror prefix for changelog pagination
-                        val usedMirror = when {
-                            customBase.isNotBlank() -> ""
-                            updateMode == UpdateMode.PROXY -> mirrorBase.ifBlank { "https://gh-proxy.com/" }
-                            else                    -> ""
-                        }
-                        latestMirrorPrefix = usedMirror
-                        if (state.error != null) {
+                        // Keep the same mirror prefix the check itself used,
+                        // so "previous/next" pagination stays on the same route.
+                        latestMirrorPrefix = UpdateManager
+                            .resolveEndpoints(dataStore)
+                            .changelogMirrorPrefix
+                        if (state.errorKind != null) {
                             resultIsError = true
-                            resultMsg = state.error
+                            resultMsg = errorMessages[state.errorKind]
+                                ?: context.getString(R.string.setting_update_err_network)
                             resultUrl = ""
+                            // Never leave a stale changelog on screen after a
+                            // failure — it reads as "everything is fine".
                             currentChangelog = null
                             currentChangelogUrl = null
                         } else if (state.hasUpdate) {
@@ -1077,10 +1206,13 @@ private fun UpdateSection(
 
                     // Build URLs once from DataStore (same resolution as Check Now / Worker)
                     val gitHubUrl = githubBase.ifBlank {
-                        "https://raw.githubusercontent.com/C-F0x/KonamikU/info/update.json"
+                        "https://raw.githubusercontent.com/Ra1nify/KonamikU/info/update.json"
                     }
                     val mirrorPrefix = mirrorBase.ifBlank { "https://gh-proxy.com/" }
                     val proxiedUrl = "${mirrorPrefix.trimEnd('/')}/${gitHubUrl.trimStart('/')}"
+                    // GitHub rows are tested without the mirror; the proxy row with it.
+                    val directUrl = if (customBase.isNotBlank()) customBase else gitHubUrl
+                    val proxyUrl = if (customBase.isNotBlank()) customBase else proxiedUrl
 
                     // Render each mode row
                     listOf(
@@ -1144,8 +1276,8 @@ private fun UpdateSection(
                             onClick = {
                                 testingLatency = true; cooldown = 5
                                 scope.launch {
-                                    val gh = UpdateChecker.testAndValidate(gitHubUrl)
-                                    val pr = UpdateChecker.testAndValidate(proxiedUrl)
+                                    val gh = UpdateChecker.testAndValidate(directUrl)
+                                    val pr = UpdateChecker.testAndValidate(proxyUrl)
                                     latencyGitHub = gh?.first ?: -1; validGitHub = gh?.second ?: false
                                     latencyProxy  = pr?.first ?: -1; validProxy  = pr?.second ?: false
                                     testingLatency = false
