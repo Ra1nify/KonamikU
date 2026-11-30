@@ -1,7 +1,7 @@
 package org.cf0x.konamiku.data
 
 import android.content.Context
-import android.util.Log
+import org.cf0x.konamiku.util.KonamikuLog as Log
 import androidx.compose.ui.graphics.Color
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
@@ -79,6 +79,7 @@ class AppDataStore(private val context: Context) {
         val APP_LOCALE         = stringPreferencesKey("app_locale")
         val DEV_FORCE_EMU      = booleanPreferencesKey("dev_mode_force_emu")
         val PMM_ENABLED        = booleanPreferencesKey("pmm_enabled")
+        val LOG_LEVEL          = intPreferencesKey("log_level")
         val THEME_EXPRESSIVE   = booleanPreferencesKey("theme_expressive")
         val PALETTE_STYLE      = stringPreferencesKey("palette_style")
         val SETUP_VERSION      = longPreferencesKey("setup_version")
@@ -177,6 +178,25 @@ class AppDataStore(private val context: Context) {
     suspend fun saveEmuMode(m: EmuMode) = context.dataStore.edit { it[Keys.EMU_MODE] = m.name }
     suspend fun saveAppLocale(l: AppLocale) = context.dataStore.edit { it[Keys.APP_LOCALE] = l.tag }
 
+    val logLevel: Flow<org.cf0x.konamiku.util.LogLevel> =
+        context.dataStore.data.map { p ->
+            org.cf0x.konamiku.util.LogLevel.fromCode(p[Keys.LOG_LEVEL] ?: 0)
+        }
+
+    suspend fun saveLogLevel(level: org.cf0x.konamiku.util.LogLevel) {
+        context.dataStore.edit { it[Keys.LOG_LEVEL] = level.code }
+        org.cf0x.konamiku.system.PmmConfigProvider.writeLogLevel(context, level.code)
+        // The Xposed module lives in com.android.nfc and cannot read our
+        // SharedPreferences, so tell it to refresh its own logger instance.
+        runCatching {
+            context.sendBroadcast(
+                android.content.Intent("org.cf0x.konamiku.ACTION_LOG_LEVEL_CHANGED")
+                    .setPackage(context.packageName)
+                    .putExtra("level", level.code)
+            )
+        }
+    }
+
     val pmmEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.PMM_ENABLED] ?: true }
 
     suspend fun savePmmEnabled(v: Boolean) {
@@ -184,7 +204,11 @@ class AppDataStore(private val context: Context) {
         // Outside edit{}: that lambda runs inside DataStore's IO actor and can
         // be retried, so a side effect placed there would fire more than once
         // and could run while the write itself still failed.
-        org.cf0x.konamiku.system.PmmConfigProvider.pmmEnabled = v
+        //
+        // Mirror into the synchronous store as well: the Xposed module reads
+        // the provider from com.android.nfc, including after our process was
+        // killed and restarted, where a process-local static would reset true.
+        org.cf0x.konamiku.system.PmmConfigProvider.writePersisted(context, v)
     }
 
     suspend fun saveDevModeForceEmu(v: Boolean) =

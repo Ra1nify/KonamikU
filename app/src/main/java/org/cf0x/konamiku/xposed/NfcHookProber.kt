@@ -4,7 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.nfc.NfcAdapter
 import android.nfc.cardemulation.NfcFCardEmulation
-import android.util.Log
+import org.cf0x.konamiku.util.KonamikuLog as Log
 import org.cf0x.konamiku.nfc.EmuCard
 
 object NfcHookProber {
