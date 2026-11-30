@@ -1,6 +1,6 @@
 package org.cf0x.konamiku.system
 
-import android.util.Log
+import org.cf0x.konamiku.util.KonamikuLog as Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import org.cf0x.konamiku.data.AppDataStore

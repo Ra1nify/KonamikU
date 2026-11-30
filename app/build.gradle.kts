@@ -28,6 +28,17 @@ val dateDotTag = SimpleDateFormat("yy.MM").format(Date())
 val finalCode = "${dateTag}${vMajor}${vMinor}"
 val finalName = "${dateDotTag}.${vMajor}.${vMinor}"
 
+// LSPosed only refreshes a module when the version code changes. Release keeps
+// the stable date-based code; every debug build gets a monotonically increasing
+// epoch-seconds code so installing the same branch twice still reloads the hook.
+val releaseVersionCode = finalCode.toInt()
+val releaseVersionName = finalName
+val debugVersionCode = (System.currentTimeMillis() / 1000).toInt()
+val debugVersionName = "${finalName}-debug"
+
+println("[Konamiku Version] release=$releaseVersionName($releaseVersionCode) | " +
+        "debug=$debugVersionName($debugVersionCode)")
+
 android {
     namespace  = "org.cf0x.konamiku"
     compileSdk = 37
@@ -36,8 +47,8 @@ android {
         applicationId = "org.cf0x.konamiku"
         minSdk        = 29
         targetSdk     = 37
-        versionCode = finalCode.toInt()
-        versionName = finalName
+        versionCode = releaseVersionCode
+        versionName = releaseVersionName
 
         ndk {
             abiFilters.add("arm64-v8a")
@@ -86,6 +97,18 @@ android {
     }
     ndkVersion = "29.0.14206865"
     buildToolsVersion = "36.1.0"
+}
+
+// AGP 9 removed versionCode/versionName from BuildType, so set them per output.
+// Debug uses epoch seconds; release keeps the stable date-based numbers above.
+androidComponents {
+    onVariants { variant ->
+        val isRelease = variant.buildType == "release"
+        variant.outputs.forEach { output ->
+            output.versionCode.set(if (isRelease) releaseVersionCode else debugVersionCode)
+            output.versionName.set(if (isRelease) releaseVersionName else debugVersionName)
+        }
+    }
 }
 
 dependencies {
