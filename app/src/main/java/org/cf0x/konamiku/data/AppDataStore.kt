@@ -143,9 +143,12 @@ class AppDataStore(private val context: Context) {
     val themeExpressive: Flow<Boolean> = context.dataStore.data.map { it[Keys.THEME_EXPRESSIVE] ?: true }
 
     val paletteStyle: Flow<PaletteStyle> = context.dataStore.data.map { p ->
-        runCatching { PaletteStyle.valueOf(p[Keys.PALETTE_STYLE] ?: "") }
-            .getOrDefault(PaletteStyle.TonalSpot)
-            .also { if (it == PaletteStyle.TonalSpot && p[Keys.PALETTE_STYLE] != null && p[Keys.PALETTE_STYLE] != PaletteStyle.TonalSpot.name) Log.w("AppDataStore", "Unknown PALETTE_STYLE: ${p[Keys.PALETTE_STYLE]}") }
+        val raw = p[Keys.PALETTE_STYLE]
+        val parsed = parsePaletteStyle(raw)
+        if (parsed == PaletteStyle.TonalSpot && raw != null && raw != "TonalSpot") {
+            Log.w("AppDataStore", "Unknown PALETTE_STYLE: $raw")
+        }
+        parsed
     }
 
     val setupVersion: Flow<Long> = context.dataStore.data.map { it[Keys.SETUP_VERSION] ?: -1L }
@@ -226,7 +229,33 @@ class AppDataStore(private val context: Context) {
 
     suspend fun saveThemeExpressive(v: Boolean) = context.dataStore.edit { it[Keys.THEME_EXPRESSIVE] = v }
 
-    suspend fun savePaletteStyle(s: PaletteStyle) = context.dataStore.edit { it[Keys.PALETTE_STYLE] = s.name }
+    suspend fun savePaletteStyle(s: PaletteStyle) = context.dataStore.edit { it[Keys.PALETTE_STYLE] = paletteStyleKey(s) }
+
+    private fun parsePaletteStyle(raw: String?): PaletteStyle = when (raw) {
+        "TonalSpot" -> PaletteStyle.TonalSpot
+        "Neutral" -> PaletteStyle.Neutral
+        "Vibrant" -> PaletteStyle.Vibrant
+        "Expressive" -> PaletteStyle.Expressive
+        "Monochrome" -> PaletteStyle.Monochrome
+        "Fidelity" -> PaletteStyle.Fidelity
+        "Rainbow" -> PaletteStyle.Rainbow
+        "FruitSalad" -> PaletteStyle.FruitSalad
+        "Content" -> PaletteStyle.Content
+        else -> PaletteStyle.TonalSpot
+    }
+
+    private fun paletteStyleKey(style: PaletteStyle): String = when (style) {
+        PaletteStyle.TonalSpot -> "TonalSpot"
+        PaletteStyle.Neutral -> "Neutral"
+        PaletteStyle.Vibrant -> "Vibrant"
+        PaletteStyle.Expressive -> "Expressive"
+        PaletteStyle.Monochrome -> "Monochrome"
+        PaletteStyle.Fidelity -> "Fidelity"
+        PaletteStyle.Rainbow -> "Rainbow"
+        PaletteStyle.FruitSalad -> "FruitSalad"
+        PaletteStyle.Content -> "Content"
+        else -> "TonalSpot"
+    }
     suspend fun saveSetupVersion(v: Long) = context.dataStore.edit { it[Keys.SETUP_VERSION] = v }
     suspend fun saveUpdateGithubBase(v: String) = context.dataStore.edit { it[Keys.UPDATE_GITHUB_BASE] = v }
     suspend fun saveUpdateMirrorBase(v: String) = context.dataStore.edit { it[Keys.UPDATE_MIRROR_BASE] = v }
