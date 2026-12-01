@@ -73,6 +73,7 @@
     <string name="setting_color_source">Theme Color</string>
     <string name="setting_color_system">System Accent</string>
     <string name="setting_color_custom">Custom Pick</string>
+    <string name="setting_personalization">Personalization</string>
     <string name="setting_theme_mode">Theme Mode</string>
     <string name="setting_theme_system">Follow System</string>
     <string name="setting_theme_light">Light</string>

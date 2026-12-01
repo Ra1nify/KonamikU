@@ -71,6 +71,7 @@
     <string name="setting_color_source">主题色</string>
     <string name="setting_color_system">系统取色</string>
     <string name="setting_color_custom">自定义</string>
+    <string name="setting_personalization">个性化</string>
     <string name="setting_theme_mode">主题模式</string>
     <string name="setting_theme_system">跟随系统</string>
     <string name="setting_theme_light">浅色</string>

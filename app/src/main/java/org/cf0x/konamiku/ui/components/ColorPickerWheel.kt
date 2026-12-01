@@ -220,10 +220,9 @@ fun ColorPickerWheel(
         ) {
             Surface(
                 modifier        = Modifier.size(48.dp),
-                shape           = MaterialTheme.shapes.medium,
+                shape           = org.cf0x.konamiku.ui.theme.AppTokens.shapes.control,
                 color           = currentColor,
-                shadowElevation = 2.dp,
-                border          = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+                border          = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {}
 
             OutlinedTextField(
@@ -240,10 +239,11 @@ fun ColorPickerWheel(
                 label          = { Text("Hex") },
                 placeholder    = { Text("#6750A4") },
                 singleLine     = true,
+                shape          = org.cf0x.konamiku.ui.theme.AppTokens.shapes.control,
                 isError        = hexError,
                 supportingText = if (hexError) {{ Text("Invalid hex, format: #RRGGBB") }} else null,
-                textStyle      = MaterialTheme.typography.bodyLarge.copy(
-                    fontFamily = FontFamily.Monospace
+                textStyle      = MaterialTheme.typography.bodyLarge.merge(
+                    org.cf0x.konamiku.ui.theme.MonospaceNumericStyle
                 ),
                 keyboardOptions = KeyboardOptions(
                     keyboardType   = KeyboardType.Ascii,

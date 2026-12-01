@@ -16,11 +16,19 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.Nfc
+import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -37,6 +45,8 @@ import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.AppLocale
 import org.cf0x.konamiku.system.StatusDetector
+import org.cf0x.konamiku.ui.theme.AppTokens
+import org.cf0x.konamiku.ui.theme.KonamikuSpacing
 import org.cf0x.konamiku.util.applyLocale
 import org.cf0x.konamiku.xposed.NfcHookProber
 
@@ -190,8 +200,9 @@ fun SetupScreen(dataStore: AppDataStore) {
                         }
 
                         // Next (right-aligned)
-                        TextButton(
+                        FilledTonalButton(
                             modifier = Modifier.align(Alignment.CenterEnd),
+                            shape = AppTokens.shapes.control,
                             onClick = {
                                 scope.launch {
                                     pagerState.animateScrollToPage(pagerState.currentPage + 1)
@@ -444,94 +455,107 @@ private fun StatusPage(effectiveLocale: AppLocale?) {
             textAlign = TextAlign.Center
         )
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(KonamikuSpacing.xl))
 
-        // NFC Hardware
-        StatusCheckRow(
-            icon = "📡",
-            label = localizedString(effectiveLocale, R.string.status_nfc_rf),
-            ok = hardware.hasNfc && hardware.nfcEnabled,
-            detail = if (hardware.hasNfc)
-                localizedString(effectiveLocale, if (hardware.nfcEnabled) R.string.status_rf_on else R.string.status_rf_off)
-            else
-                localizedString(effectiveLocale, R.string.status_unavailable)
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        // HCE-F
-        StatusCheckRow(
-            icon = "💳",
-            label = localizedString(effectiveLocale, R.string.status_hcef),
-            ok = hardware.hcefSupported,
-            detail = localizedString(effectiveLocale,
-                if (hardware.hcefSupported) R.string.status_available else R.string.status_unavailable
+        Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.groupItemGap)) {
+            StatusCheckRow(
+                icon = Icons.Outlined.Nfc,
+                label = localizedString(effectiveLocale, R.string.status_nfc_rf),
+                ok = hardware.hasNfc && hardware.nfcEnabled,
+                detail = if (hardware.hasNfc)
+                    localizedString(effectiveLocale, if (hardware.nfcEnabled) R.string.status_rf_on else R.string.status_rf_off)
+                else
+                    localizedString(effectiveLocale, R.string.status_unavailable),
+                index = 0,
+                count = 4
             )
-        )
 
-        Spacer(Modifier.height(8.dp))
+            StatusCheckRow(
+                icon = Icons.Outlined.CreditCard,
+                label = localizedString(effectiveLocale, R.string.status_hcef),
+                ok = hardware.hcefSupported,
+                detail = localizedString(
+                    effectiveLocale,
+                    if (hardware.hcefSupported) R.string.status_available else R.string.status_unavailable
+                ),
+                index = 1,
+                count = 4
+            )
 
-        // Root
-        StatusCheckRow(
-            icon = "🛡️",
-            label = localizedString(effectiveLocale, R.string.status_root),
-            ok = rootStatus?.available == true,
-            detail = if (!loading && rootStatus != null)
-                (rootStatus?.available == true).let { ok ->
-                    if (ok) rootStatus?.provider?.name?.lowercase()?.replaceFirstChar { it.uppercase() } ?: ""
-                    else localizedString(effectiveLocale, R.string.status_unavailable)
-                }
-            else
-                localizedString(effectiveLocale, R.string.status_unavailable)
-        )
+            StatusCheckRow(
+                icon = Icons.Outlined.Security,
+                label = localizedString(effectiveLocale, R.string.status_root),
+                ok = rootStatus?.available == true,
+                detail = if (!loading && rootStatus != null)
+                    (rootStatus?.available == true).let { ok ->
+                        if (ok) rootStatus?.provider?.name?.lowercase()?.replaceFirstChar { it.uppercase() } ?: ""
+                        else localizedString(effectiveLocale, R.string.status_unavailable)
+                    }
+                else
+                    localizedString(effectiveLocale, R.string.status_unavailable),
+                index = 2,
+                count = 4
+            )
 
-        Spacer(Modifier.height(8.dp))
-
-        // Xposed
-        StatusCheckRow(
-            icon = "🔌",
-            label = localizedString(effectiveLocale, R.string.status_lsposed),
-            ok = xposedActive,
-            detail = if (!loading) {
-                if (xposedActive) xposedProvider.ifBlank {
-                    localizedString(effectiveLocale, R.string.status_available)
-                } else if (xposedNeedsRestart) {
-                    localizedString(effectiveLocale, R.string.status_xposed_needs_restart)
+            StatusCheckRow(
+                icon = Icons.Outlined.Extension,
+                label = localizedString(effectiveLocale, R.string.status_lsposed),
+                ok = xposedActive,
+                detail = if (!loading) {
+                    if (xposedActive) xposedProvider.ifBlank {
+                        localizedString(effectiveLocale, R.string.status_available)
+                    } else if (xposedNeedsRestart) {
+                        localizedString(effectiveLocale, R.string.status_xposed_needs_restart)
+                    } else {
+                        localizedString(effectiveLocale, R.string.status_unavailable)
+                    }
                 } else {
-                    localizedString(effectiveLocale, R.string.status_unavailable)
-                }
-            } else {
-                localizedString(effectiveLocale, R.string.oobe_status_loading)
-            }
-        )
+                    localizedString(effectiveLocale, R.string.oobe_status_loading)
+                },
+                index = 3,
+                count = 4
+            )
+        }
     }
 }
 
 @Composable
-private fun StatusCheckRow(icon: String, label: String, ok: Boolean, detail: String) {
+private fun StatusCheckRow(
+    icon: ImageVector,
+    label: String,
+    ok: Boolean,
+    detail: String,
+    index: Int,
+    count: Int
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh
+        shape = AppTokens.shapes.groupItem(index, count),
+        color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = KonamikuSpacing.lg, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
         ) {
-            Text(text = icon, style = MaterialTheme.typography.titleMedium)
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.weight(1f)
             )
-            Text(
-                text = if (ok) "✓" else "✗",
-                color = if (ok) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.titleMedium
+            Icon(
+                imageVector = if (ok) Icons.Default.Check else Icons.Default.Close,
+                contentDescription = null,
+                tint = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(18.dp)
             )
             Text(
                 text = detail,

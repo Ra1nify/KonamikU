@@ -59,6 +59,7 @@
     <string name="setting_color_source">テーマカラー</string>
     <string name="setting_color_system">システムアクセント</string>
     <string name="setting_color_custom">カスタム</string>
+    <string name="setting_personalization">パーソナライズ</string>
     <string name="setting_theme_mode">テーマモード</string>
     <string name="setting_theme_system">システムに従う</string>
     <string name="setting_theme_light">ライト</string>

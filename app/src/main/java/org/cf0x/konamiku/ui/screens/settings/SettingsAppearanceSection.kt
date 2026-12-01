@@ -1,0 +1,311 @@
+package org.cf0x.konamiku.ui.screens.settings
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.outlined.Colorize
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.RoundedCorner
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.materialkolor.PaletteStyle
+import org.cf0x.konamiku.R
+import org.cf0x.konamiku.data.ColorSource
+import org.cf0x.konamiku.data.NavigationMode
+import org.cf0x.konamiku.data.ThemeMode
+import org.cf0x.konamiku.ui.components.ColorPickerWheel
+import org.cf0x.konamiku.ui.theme.AppTokens
+import org.cf0x.konamiku.ui.theme.KonamikuSpacing
+import org.cf0x.konamiku.ui.theme.MonospaceNumericStyle
+
+@Composable
+fun SettingsAppearanceSection(
+    supportsMonet: Boolean,
+    navMode: NavigationMode,
+    onNavModeChange: (NavigationMode) -> Unit,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    colorSource: ColorSource,
+    onColorSourceChange: (ColorSource) -> Unit,
+    savedColor: Color,
+    onSaveColor: (Color) -> Unit,
+    paletteStyle: PaletteStyle,
+    onPaletteStyleChange: (PaletteStyle) -> Unit,
+    isExpressive: Boolean,
+    onExpressiveChange: (Boolean) -> Unit,
+    languageItem: @Composable () -> Unit
+) {
+    Column {
+        SettingsSectionHeader(stringResource(R.string.setting_personalization))
+        SettingsGroup(
+            items = listOf(
+                {
+                    SettingsSegmentedRow(
+                        icon = Icons.Outlined.Dashboard,
+                        title = stringResource(R.string.setting_nav_layout),
+                        options = listOf(
+                            stringResource(R.string.setting_nav_auto),
+                            stringResource(R.string.setting_nav_bottom),
+                            stringResource(R.string.setting_nav_rail)
+                        ),
+                        selectedIndex = navMode.ordinal,
+                        onSelect = { onNavModeChange(NavigationMode.entries[it]) }
+                    )
+                },
+                {
+                    SettingsSegmentedRow(
+                        icon = Icons.Filled.DarkMode,
+                        title = stringResource(R.string.setting_theme_mode),
+                        options = listOf(
+                            stringResource(R.string.setting_theme_system),
+                            stringResource(R.string.setting_theme_light),
+                            stringResource(R.string.setting_theme_dark)
+                        ),
+                        selectedIndex = themeMode.ordinal,
+                        onSelect = { onThemeModeChange(ThemeMode.entries[it]) }
+                    )
+                },
+                {
+                    ColorSourceItem(
+                        supportsMonet = supportsMonet,
+                        colorSource = colorSource,
+                        savedColor = savedColor,
+                        onColorSourceChange = onColorSourceChange,
+                        onSaveColor = onSaveColor
+                    )
+                },
+                {
+                    PaletteStyleItem(
+                        current = paletteStyle,
+                        onSelect = onPaletteStyleChange
+                    )
+                },
+                {
+                    SettingsSwitchRow(
+                        icon = Icons.Outlined.RoundedCorner,
+                        title = stringResource(R.string.setting_theme_expressive),
+                        subtitle = stringResource(R.string.setting_theme_expressive_desc),
+                        checked = isExpressive,
+                        onCheckedChange = onExpressiveChange
+                    )
+                },
+                languageItem
+            )
+        )
+    }
+}
+
+@Composable
+private fun ColorSourceItem(
+    supportsMonet: Boolean,
+    colorSource: ColorSource,
+    savedColor: Color,
+    onColorSourceChange: (ColorSource) -> Unit,
+    onSaveColor: (Color) -> Unit
+) {
+    var previewColor by remember(savedColor) { mutableStateOf(savedColor) }
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+    val motion = AppTokens.motion
+
+    val colorOptions = if (supportsMonet) {
+        listOf(
+            stringResource(R.string.setting_color_system),
+            stringResource(R.string.setting_color_custom)
+        )
+    } else {
+        listOf(stringResource(R.string.setting_color_custom))
+    }
+    val selectedIndex = if (supportsMonet && colorSource == ColorSource.MONET) 0 else if (supportsMonet) 1 else 0
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = KonamikuSpacing.lg, vertical = KonamikuSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
+        ) {
+            androidx.compose.material3.Icon(
+                imageVector = Icons.Outlined.Palette,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
+            )
+            Text(
+                text = stringResource(R.string.setting_color_source),
+                style = MaterialTheme.typography.bodyLarge
+            )
+        }
+
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            colorOptions.forEachIndexed { index, label ->
+                SegmentedButton(
+                    selected = index == selectedIndex,
+                    onClick = {
+                        val next = if (supportsMonet && index == 0) ColorSource.MONET else ColorSource.PRESET
+                        onColorSourceChange(next)
+                        showPicker = next == ColorSource.PRESET && !showPicker
+                    },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = colorOptions.size),
+                    label = {
+                        Text(
+                            text = label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = colorSource == ColorSource.PRESET && !showPicker,
+            enter = fadeIn(motion.fast()),
+            exit = fadeOut(motion.fast())
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showPicker = true }
+                    .padding(vertical = KonamikuSpacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
+            ) {
+                Surface(
+                    modifier = Modifier.size(28.dp),
+                    shape = AppTokens.shapes.control,
+                    color = savedColor
+                ) {}
+                Text(
+                    text = "#%06X".format(savedColor.toArgb() and 0xFFFFFF),
+                    style = MaterialTheme.typography.bodyMedium.merge(MonospaceNumericStyle),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = colorSource == ColorSource.PRESET && showPicker,
+            enter = expandVertically(motion.contentSize()) + fadeIn(motion.fast()),
+            exit = shrinkVertically(motion.contentSize()) + fadeOut(motion.fast())
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)) {
+                ColorPickerWheel(
+                    initialColor = previewColor,
+                    onColorChanged = { previewColor = it },
+                    modifier = Modifier.padding(top = KonamikuSpacing.xs)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { previewColor = savedColor; showPicker = false }) {
+                        Text(stringResource(R.string.card_add_cancel))
+                    }
+                    Spacer(Modifier.width(KonamikuSpacing.sm))
+                    Button(
+                        onClick = { onSaveColor(previewColor); showPicker = false },
+                        shape = AppTokens.shapes.control
+                    ) {
+                        Text(stringResource(R.string.card_add_confirm))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaletteStyleItem(current: PaletteStyle, onSelect: (PaletteStyle) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val motion = AppTokens.motion
+
+    val options = listOf(
+        PaletteStyle.TonalSpot to stringResource(R.string.setting_palette_style_tonalspot),
+        PaletteStyle.Neutral to stringResource(R.string.setting_palette_style_neutral),
+        PaletteStyle.Vibrant to stringResource(R.string.setting_palette_style_vibrant),
+        PaletteStyle.Expressive to stringResource(R.string.setting_palette_style_expressive),
+        PaletteStyle.Monochrome to stringResource(R.string.setting_palette_style_monochrome),
+        PaletteStyle.Fidelity to stringResource(R.string.setting_palette_style_fidelity),
+        PaletteStyle.Rainbow to stringResource(R.string.setting_palette_style_rainbow)
+    )
+
+    Column {
+        SettingsActionRow(
+            icon = Icons.Outlined.Colorize,
+            title = stringResource(R.string.setting_palette_style),
+            subtitle = if (expanded) null else options.firstOrNull { it.first == current }?.second ?: "",
+            expanded = expanded,
+            onClick = { expanded = !expanded }
+        )
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(motion.contentSize()) + fadeIn(motion.fast()),
+            exit = shrinkVertically(motion.contentSize()) + fadeOut(motion.fast())
+        ) {
+            Column(
+                modifier = Modifier.padding(
+                    start = KonamikuSpacing.lg,
+                    end = KonamikuSpacing.lg,
+                    bottom = KonamikuSpacing.md
+                )
+            ) {
+                options.forEach { (style, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { expanded = false; onSelect(style) }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
+                    ) {
+                        RadioButton(
+                            selected = current == style,
+                            onClick = { expanded = false; onSelect(style) }
+                        )
+                        Text(text = label, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+    }
+}
