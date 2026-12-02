@@ -16,6 +16,9 @@ val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "se
 enum class NavigationMode { AUTO, BOTTOM, RAIL }
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class ColorSource { MONET, PRESET, CUSTOM }
+enum class DesignSystem { MATERIAL_YOU, COUI }
+enum class CouiColorMode { NATIVE, ACCENT }
+@Deprecated("Use per-card CardEmuConfig atomic flags instead")
 enum class EmuMode { NORMAL, COMPAT, NATIVE }
 enum class UpdateInterval(val millis: Long) {
     OFF(0),
@@ -82,6 +85,8 @@ class AppDataStore(private val context: Context) {
         val LOG_LEVEL          = intPreferencesKey("log_level")
         val THEME_EXPRESSIVE   = booleanPreferencesKey("theme_expressive")
         val PALETTE_STYLE      = stringPreferencesKey("palette_style")
+        val DESIGN_SYSTEM      = stringPreferencesKey("design_system")
+        val COUI_COLOR_MODE    = stringPreferencesKey("coui_color_mode")
         val SETUP_VERSION      = longPreferencesKey("setup_version")
         val UPDATE_GITHUB_BASE = stringPreferencesKey("update_github_base")
         val UPDATE_MIRROR_BASE = stringPreferencesKey("update_mirror_base")
@@ -116,6 +121,7 @@ class AppDataStore(private val context: Context) {
 
     val activeCardId: Flow<String?> = context.dataStore.data.map { it[Keys.ACTIVE_CARD_ID] }
 
+    @Deprecated("Use per-card CardEmuConfig atomic flags instead")
     val emuMode: Flow<EmuMode> = context.dataStore.data.map { p ->
         runCatching { EmuMode.valueOf(p[Keys.EMU_MODE] ?: "") }
             .getOrDefault(EmuMode.NORMAL)
@@ -139,8 +145,19 @@ class AppDataStore(private val context: Context) {
         }
     }
 
+    @Deprecated("Auto-detected via HiddenApiNfcChecker")
     val devModeForceEmu: Flow<Boolean> = context.dataStore.data.map { it[Keys.DEV_FORCE_EMU] ?: false }
     val themeExpressive: Flow<Boolean> = context.dataStore.data.map { it[Keys.THEME_EXPRESSIVE] ?: true }
+
+    val designSystem: Flow<DesignSystem> = context.dataStore.data.map { p ->
+        runCatching { DesignSystem.valueOf(p[Keys.DESIGN_SYSTEM] ?: "") }
+            .getOrDefault(DesignSystem.MATERIAL_YOU)
+    }
+
+    val couiColorMode: Flow<CouiColorMode> = context.dataStore.data.map { p ->
+        runCatching { CouiColorMode.valueOf(p[Keys.COUI_COLOR_MODE] ?: "") }
+            .getOrDefault(CouiColorMode.NATIVE)
+    }
 
     val paletteStyle: Flow<PaletteStyle> = context.dataStore.data.map { p ->
         val raw = p[Keys.PALETTE_STYLE]
@@ -178,6 +195,7 @@ class AppDataStore(private val context: Context) {
         if (id == null) p.remove(Keys.ACTIVE_CARD_ID) else p[Keys.ACTIVE_CARD_ID] = id
     }
 
+    @Deprecated("Use per-card CardEmuConfig atomic flags instead")
     suspend fun saveEmuMode(m: EmuMode) = context.dataStore.edit { it[Keys.EMU_MODE] = m.name }
     suspend fun saveAppLocale(l: AppLocale) = context.dataStore.edit { it[Keys.APP_LOCALE] = l.tag }
 
@@ -224,10 +242,13 @@ class AppDataStore(private val context: Context) {
         }
     }
 
+    @Deprecated("Auto-detected via HiddenApiNfcChecker")
     suspend fun saveDevModeForceEmu(v: Boolean) =
         context.dataStore.edit { it[Keys.DEV_FORCE_EMU] = v }
 
     suspend fun saveThemeExpressive(v: Boolean) = context.dataStore.edit { it[Keys.THEME_EXPRESSIVE] = v }
+    suspend fun saveDesignSystem(d: DesignSystem) = context.dataStore.edit { it[Keys.DESIGN_SYSTEM] = d.name }
+    suspend fun saveCouiColorMode(m: CouiColorMode) = context.dataStore.edit { it[Keys.COUI_COLOR_MODE] = m.name }
 
     suspend fun savePaletteStyle(s: PaletteStyle) = context.dataStore.edit { it[Keys.PALETTE_STYLE] = paletteStyleKey(s) }
 

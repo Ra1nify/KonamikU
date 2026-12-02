@@ -43,7 +43,7 @@ class ScanReceiver : BroadcastReceiver() {
                         )
                     }
                 }
-                LiveUpdateManager.pulse(context, active.card.name, this)
+                LiveUpdateManager.pulse(context, active.card.name, this).join()
             } finally {
                 pending.finish()
             }

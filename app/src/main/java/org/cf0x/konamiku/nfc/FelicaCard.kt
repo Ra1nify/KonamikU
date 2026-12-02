@@ -2,26 +2,71 @@ package org.cf0x.konamiku.nfc
 
 import android.content.Context
 import org.cf0x.konamiku.util.KonamikuLog as Log
+import org.cf0x.konamiku.data.CardEmuConfig
 import org.cf0x.konamiku.data.EmuMode
+import org.cf0x.konamiku.data.IssuerDfc
+import org.cf0x.konamiku.data.normalizeSpad0Hex
 import org.json.JSONObject
 
 /**
  * FeliCa card data model backed by a block template (felica_template.json).
  *
  * The template defines all standard FeliCa system blocks (0x00–0x92).
- * Block 0x82 (IDm mirror) is overwritten at runtime with the user's real IDm
- * so the reader sees the correct card identity.
+ * Block 0x82 (ID) and 0x83 (D_ID) are overwritten at runtime with the user's
+ * real IDm (and optional issuer DFC) so the reader sees consistent card identity.
  */
 class FelicaCard(
     context: Context,
     val activeIdm: String,
     val realIdm: String,
-    val emuMode: EmuMode
+    val config: CardEmuConfig
 ) {
+    @Deprecated("Use CardEmuConfig constructor instead")
+    @Suppress("DEPRECATION")
+    constructor(
+        context: Context,
+        activeIdm: String,
+        realIdm: String,
+        emuMode: EmuMode
+    ) : this(context, activeIdm, realIdm, CardEmuConfig.fromPreset(emuMode))
+
     companion object {
         private const val TAG = "KonamikU-FelicaCard"
         private const val BLOCK_SIZE = 16
         private const val HEX_DIGITS = "0123456789abcdefABCDEF"
+
+        /** Builds the final block map from a raw template map and card config (pure, testable). */
+        internal fun buildBlocks(
+            templateBlocks: Map<Int, ByteArray>,
+            realIdmBytes: ByteArray,
+            config: CardEmuConfig
+        ): Map<Int, ByteArray> {
+            val result = templateBlocks.mapValues { (_, v) -> v.copyOf() }.toMutableMap()
+
+            // Block 0x82 (ID): bytes 0..7 = real IDm, bytes 8..9 = DFC (when configured)
+            val idBlock = (result[0x82] ?: ByteArray(BLOCK_SIZE)).copyOf(BLOCK_SIZE)
+            realIdmBytes.copyInto(idBlock, 0, 0, minOf(8, realIdmBytes.size))
+            if (config.issuerDfc != IssuerDfc.NONE) {
+                val dfc = config.issuerDfc.hexCode.chunked(2).map { it.toInt(16).toByte() }
+                if (dfc.size == 2) {
+                    idBlock[8] = dfc[0]
+                    idBlock[9] = dfc[1]
+                }
+            }
+            result[0x82] = idBlock
+
+            // Block 0x83 (D_ID): bytes 0..7 = real IDm, bytes 8..15 = PMm from template
+            val didBlock = (result[0x83] ?: ByteArray(BLOCK_SIZE)).copyOf(BLOCK_SIZE)
+            realIdmBytes.copyInto(didBlock, 0, 0, minOf(8, realIdmBytes.size))
+            result[0x83] = didBlock
+
+            // Block 0x00 (SPAD0): optional custom 16-byte hex payload
+            normalizeSpad0Hex(config.spad0Hex)?.let { hex ->
+                result[0x00] = hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+            }
+
+            return result
+        }
     }
 
     val activeIdmBytes: ByteArray = activeIdm.uppercase()
@@ -77,10 +122,7 @@ class FelicaCard(
             Log.e(TAG, "Failed to load felica_template.json: ${it.message}")
         }
 
-        // Override block 0x82 with the real IDm (mirrored in first 8 bytes)
-        rawMap[0x82] = ByteArray(BLOCK_SIZE).also { realIdmBytes.copyInto(it, 0, 0, 8) }
-
-        blocks = rawMap
+        blocks = buildBlocks(rawMap, realIdmBytes, config)
     }
 
     // --- Public API ---
@@ -107,11 +149,14 @@ fun String.toCompatIdm(): String {
 /** FeliCa system code registered for HCE-F routing. */
 const val SYSTEM_CODE_FELICA = "88B4"
 
-/** Resolves the active IDm bytes to register based on emulation mode. */
-fun resolveActiveIdm(idm: String, mode: EmuMode): String {
+/** Resolves the active IDm bytes to register based on atomic emulation config. */
+fun resolveActiveIdm(idm: String, config: CardEmuConfig): String {
     val real = idm.uppercase()
-    return when (mode) {
-        EmuMode.NORMAL -> real
-        EmuMode.COMPAT, EmuMode.NATIVE -> real.toCompatIdm()
-    }
+    return if (config.is02feOverride) real.toCompatIdm() else real
 }
+
+/** Resolves the active IDm bytes to register based on legacy emulation mode. */
+@Deprecated("Use resolveActiveIdm(idm, CardEmuConfig) instead")
+@Suppress("DEPRECATION")
+fun resolveActiveIdm(idm: String, mode: EmuMode): String =
+    resolveActiveIdm(idm, CardEmuConfig.fromPreset(mode))

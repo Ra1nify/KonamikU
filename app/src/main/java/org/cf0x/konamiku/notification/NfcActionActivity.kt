@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.cf0x.konamiku.data.AppDataStore
-import org.cf0x.konamiku.data.EmuMode
+import org.cf0x.konamiku.data.IdmHeadOverride
 import org.cf0x.konamiku.data.JsonManager
 import org.cf0x.konamiku.nfc.EmuCard
 import org.cf0x.konamiku.nfc.updateHceRegistration
@@ -88,7 +88,7 @@ class NfcActionActivity : ComponentActivity() {
         val activeId = dataStore.activeCardId.first() ?: return
         val card = withContext(Dispatchers.IO) { JsonManager(this@NfcActionActivity).loadCards() }
             .find { it.id == activeId } ?: return
-        val ok = updateHceRegistration(this, card.idm, card.emuMode, this)
+        val ok = updateHceRegistration(this, card.idm, card.resolvedConfig(), this)
         Log.i(TAG, "restoreRegistration -> $ok")
         if (!ok) {
             dataStore.saveActiveCardId(null)
@@ -103,35 +103,33 @@ class NfcActionActivity : ComponentActivity() {
         val activeId = dataStore.activeCardId.first() ?: return
         val active = withContext(Dispatchers.IO) { jsonManager.loadCards() }
             .find { it.id == activeId } ?: return
-        val previous = active.emuMode
-        val next = when (previous) {
-            EmuMode.NORMAL -> EmuMode.COMPAT
-            EmuMode.COMPAT -> EmuMode.NATIVE
-            EmuMode.NATIVE -> EmuMode.NORMAL
+        val previousConfig = active.resolvedConfig()
+        val nextHead = if (previousConfig.is02feOverride) {
+            IdmHeadOverride.IDM_012E
+        } else {
+            IdmHeadOverride.IDM_02FE
         }
+        val nextConfig = previousConfig.copy(idmHeadOverride = nextHead)
+        val nextCard = active.withAtomicConfig(nextConfig)
 
         withContext(Dispatchers.IO) {
             jsonManager.updateCards { list ->
-                list.map { if (it.id == active.id) it.copy(emuMode = next) else it }
+                list.map { if (it.id == active.id) nextCard else it }
             }
         }
-        dataStore.saveEmuMode(next)
-        val ok = updateHceRegistration(this, active.idm, next, this)
-        Log.i(TAG, "toggleMode -> $next, registration=$ok")
+        val ok = updateHceRegistration(this, active.idm, nextConfig, this)
+        Log.i(TAG, "toggleHeadOverride -> ${nextConfig.idmHeadOverride}, registration=$ok")
         if (!ok) {
-            // Roll back data and notification; otherwise the UI claims a mode
-            // that the NFC stack never registered.
             withContext(Dispatchers.IO) {
                 jsonManager.updateCards { list ->
-                    list.map { if (it.id == active.id) it.copy(emuMode = previous) else it }
+                    list.map { if (it.id == active.id) active.withAtomicConfig(previousConfig) else it }
                 }
             }
-            dataStore.saveEmuMode(previous)
             EmuCard.invalidateCard()
             LiveUpdateManager.cancel(this)
             return
         }
-        LiveUpdateManager.postActive(this, active.name, next)
+        LiveUpdateManager.postActive(this, active.name, nextConfig)
     }
 
     private suspend fun nextCard() {
@@ -140,21 +138,18 @@ class NfcActionActivity : ComponentActivity() {
         val cards = withContext(Dispatchers.IO) { jsonManager.loadCards() }
         if (cards.isEmpty()) return
         val previousId = dataStore.activeCardId.first()
-        val previousMode = dataStore.emuMode.first()
         val currentIndex = cards.indexOfFirst { it.id == previousId }
         val next = cards[(currentIndex + 1) % cards.size]
 
         dataStore.saveActiveCardId(next.id)
-        dataStore.saveEmuMode(next.emuMode)
-        val ok = updateHceRegistration(this, next.idm, next.emuMode, this)
+        val ok = updateHceRegistration(this, next.idm, next.resolvedConfig(), this)
         Log.i(TAG, "nextCard -> ${next.name}, registration=$ok")
         if (!ok) {
             dataStore.saveActiveCardId(previousId)
-            dataStore.saveEmuMode(previousMode)
             EmuCard.invalidateCard()
             LiveUpdateManager.cancel(this)
             return
         }
-        LiveUpdateManager.postActive(this, next.name, next.emuMode)
+        LiveUpdateManager.postActive(this, next.name, next.resolvedConfig())
     }
 }

@@ -8,32 +8,130 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 
 val CardListRefreshEvent = MutableStateFlow(0L)
 
-data class ActiveCard(val card: NfcCard, val mode: EmuMode)
+@Serializable
+enum class IssuerDfc(val hexCode: String) {
+    NONE("0000"),
+    KONAMI("0068"),
+    SEGA("0078"),
+    BANDAI("002A"),
+    TAITO("0079")
+}
+
+@Serializable
+enum class IdmHeadOverride {
+    @SerialName("012E") IDM_012E,
+    @SerialName("02FE") IDM_02FE
+}
+
+@Serializable
+enum class ResponseFormat {
+    @SerialName("NATIVE") NATIVE,
+    @SerialName("FELICA") FELICA
+}
+
+data class CardEmuConfig(
+    val idmHeadOverride: IdmHeadOverride = IdmHeadOverride.IDM_012E,
+    val responseFormat: ResponseFormat = ResponseFormat.FELICA,
+    val issuerDfc: IssuerDfc = IssuerDfc.NONE,
+    val spad0Hex: String? = null
+) {
+    val is02feOverride: Boolean get() = idmHeadOverride == IdmHeadOverride.IDM_02FE
+    val isFelicaResponse: Boolean get() = responseFormat == ResponseFormat.FELICA
+
+    @Deprecated("Legacy preset inference; prefer atomic flags")
+    fun inferredPresetOrNull(): EmuMode? = when {
+        !is02feOverride && isFelicaResponse -> EmuMode.NORMAL
+        is02feOverride && isFelicaResponse -> EmuMode.COMPAT
+        is02feOverride && !isFelicaResponse -> EmuMode.NATIVE
+        else -> null
+    }
+
+    companion object {
+        @Deprecated("Legacy preset adapter; construct CardEmuConfig directly")
+        fun fromPreset(mode: EmuMode, issuerDfc: IssuerDfc = IssuerDfc.NONE, spad0Hex: String? = null): CardEmuConfig {
+            val (head, format) = when (mode) {
+                EmuMode.NORMAL -> IdmHeadOverride.IDM_012E to ResponseFormat.FELICA
+                EmuMode.COMPAT -> IdmHeadOverride.IDM_02FE to ResponseFormat.FELICA
+                EmuMode.NATIVE -> IdmHeadOverride.IDM_02FE to ResponseFormat.NATIVE
+            }
+            return CardEmuConfig(
+                idmHeadOverride = head,
+                responseFormat = format,
+                issuerDfc = issuerDfc,
+                spad0Hex = normalizeSpad0Hex(spad0Hex)
+            )
+        }
+    }
+}
+
+fun normalizeSpad0Hex(raw: String?): String? {
+    val clean = raw?.replace(" ", "")?.uppercase()?.takeIf { it.length == 32 } ?: return null
+    return if (clean.all { it in '0'..'9' || it in 'A'..'F' }) clean else null
+}
+
+data class ActiveCard(val card: NfcCard, val config: CardEmuConfig)
 
 @Serializable
 data class NfcCard(
     val id: String,
     val name: String,
     val idm: String,
-    val emuMode: EmuMode = EmuMode.NORMAL
-)
+    @Deprecated("Legacy preset kept only for JSON migration; use resolvedConfig()")
+    val emuMode: EmuMode = EmuMode.NORMAL,
+    val idmHeadOverride: IdmHeadOverride? = null,
+    val responseFormat: ResponseFormat? = null,
+    val issuerDfc: IssuerDfc? = null,
+    val spad0Hex: String? = null
+) {
+    /** Resolves atomic emulation specs, falling back to [defaultIdmHead] or legacy [emuMode] when absent. */
+    @Suppress("DEPRECATION")
+    fun resolvedConfig(defaultIdmHead: IdmHeadOverride? = null): CardEmuConfig {
+        val legacy = CardEmuConfig.fromPreset(emuMode)
+        return CardEmuConfig(
+            idmHeadOverride = idmHeadOverride ?: defaultIdmHead ?: legacy.idmHeadOverride,
+            responseFormat = responseFormat ?: legacy.responseFormat,
+            issuerDfc = issuerDfc ?: IssuerDfc.NONE,
+            spad0Hex = normalizeSpad0Hex(spad0Hex)
+        )
+    }
 
-/** Loads the currently active card with its mode, or null if none is selected. */
+    @Deprecated("Legacy preset inference; prefer resolvedConfig()")
+    fun inferredPresetOrNull(): EmuMode? = resolvedConfig().inferredPresetOrNull()
+
+    @Deprecated("Legacy preset setter; use withAtomicConfig()")
+    fun withPreset(preset: EmuMode): NfcCard {
+        val next = CardEmuConfig.fromPreset(
+            mode = preset,
+            issuerDfc = issuerDfc ?: IssuerDfc.NONE,
+            spad0Hex = spad0Hex
+        )
+        return withAtomicConfig(next)
+    }
+
+    @Suppress("DEPRECATION")
+    fun withAtomicConfig(config: CardEmuConfig): NfcCard = copy(
+        emuMode = config.inferredPresetOrNull() ?: emuMode,
+        idmHeadOverride = config.idmHeadOverride,
+        responseFormat = config.responseFormat,
+        issuerDfc = config.issuerDfc,
+        spad0Hex = normalizeSpad0Hex(config.spad0Hex)
+    )
+}
+
+/** Loads the currently active card with its resolved atomic config, or null if none is selected. */
 suspend fun Context.loadActiveCard(): ActiveCard? {
     val dataStore = AppDataStore(this)
     val jsonManager = JsonManager(this)
     val activeId = dataStore.activeCardId.first() ?: return null
     val card = jsonManager.loadCards().find { it.id == activeId } ?: return null
-    // Per-card mode is the authoritative value for both the registered NFCID2
-    // and the FeliCa response IDm. Reading the global mode here used to split
-    // the two after a card-UI mode switch.
-    return ActiveCard(card, card.emuMode)
+    return ActiveCard(card, card.resolvedConfig())
 }
 
 class JsonManager(private val context: Context) {
@@ -93,7 +191,15 @@ class JsonManager(private val context: Context) {
                 }
             }
             runCatching {
-                jsonConfig.decodeFromString<List<NfcCard>>(jsonFile.readText())
+                val decoded = jsonConfig.decodeFromString<List<NfcCard>>(jsonFile.readText())
+                val needsMigration = decoded.any { it.idmHeadOverride == null || it.responseFormat == null }
+                if (needsMigration) {
+                    val migrated = decoded.map { it.withAtomicConfig(it.resolvedConfig()) }
+                    saveCardsInternal(migrated)
+                    migrated
+                } else {
+                    decoded
+                }
             }.onFailure { e ->
                 // Keep the damaged file intact so the user (or a future build
                 // with a compatible parser) can still recover the data.

@@ -6,6 +6,7 @@ import android.content.Context
 import android.nfc.NfcAdapter
 import android.nfc.cardemulation.NfcFCardEmulation
 import org.cf0x.konamiku.util.KonamikuLog as Log
+import org.cf0x.konamiku.data.CardEmuConfig
 import org.cf0x.konamiku.data.EmuMode
 
 private const val TAG = "KonamikU-NfcUtils"
@@ -28,19 +29,24 @@ private const val TAG = "KonamikU-NfcUtils"
  *
  * @return true when both the IDm and system code registration succeeded.
  */
-fun updateHceRegistration(context: Context, idm: String, mode: EmuMode, host: Activity? = null): Boolean {
+@Deprecated("Use updateHceRegistration(context, idm, CardEmuConfig, host) instead")
+@Suppress("DEPRECATION")
+fun updateHceRegistration(context: Context, idm: String, mode: EmuMode, host: Activity? = null): Boolean =
+    updateHceRegistration(context, idm, CardEmuConfig.fromPreset(mode), host)
+
+fun updateHceRegistration(context: Context, idm: String, config: CardEmuConfig, host: Activity? = null): Boolean {
     return runCatching {
         val adapter = NfcAdapter.getDefaultAdapter(context) ?: return false
         val emulation = NfcFCardEmulation.getInstance(adapter) ?: return false
         val component = ComponentName(context, EmuCard::class.java)
-        val activeIdm = resolveActiveIdm(idm, mode)
+        val activeIdm = resolveActiveIdm(idm, config)
 
         // Re-registering while enabled can be rejected, so cycle the service.
         runCatching { host?.let { emulation.disableService(it) } }
 
         Log.i(
             TAG,
-            "registering: idm=$activeIdm mode=$mode host=${host != null} " +
+            "registering: idm=$activeIdm config=$config host=${host != null} " +
                 "(isValidSystemCode should fire on the device now)"
         )
         val idmOk = emulation.setNfcid2ForService(component, activeIdm)
@@ -48,7 +54,7 @@ fun updateHceRegistration(context: Context, idm: String, mode: EmuMode, host: Ac
         Log.i(TAG, "registration result: idm=$idmOk sys=$sysOk")
 
         if (!idmOk || !sysOk) {
-            Log.w(TAG, "Registration rejected: idm=$idmOk sys=$sysOk (idm=$activeIdm, mode=$mode)")
+            Log.w(TAG, "Registration rejected: idm=$idmOk sys=$sysOk (idm=$activeIdm, config=$config)")
         }
 
         if (host != null) {

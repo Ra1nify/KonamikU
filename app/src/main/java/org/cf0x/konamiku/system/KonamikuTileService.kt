@@ -5,18 +5,21 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import org.cf0x.konamiku.util.KonamikuLog as Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.cf0x.konamiku.MainActivity
 import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.JsonManager
+import org.cf0x.konamiku.data.NfcCard
 import org.cf0x.konamiku.nfc.EmuCard
 import org.cf0x.konamiku.notification.LiveUpdateManager
+import org.cf0x.konamiku.notification.NfcActionActivity
+import org.cf0x.konamiku.util.KonamikuLog as Log
 
 class KonamikuTileService : TileService() {
 
@@ -29,41 +32,42 @@ class KonamikuTileService : TileService() {
     override fun onClick() {
         super.onClick()
         scope.launch {
-            val dataStore   = AppDataStore(applicationContext)
+            val dataStore = AppDataStore(applicationContext)
             val jsonManager = JsonManager(applicationContext)
 
-            // DataStore reads are memory-cached and instant on subsequent calls
             val activeId = withContext(Dispatchers.IO) { dataStore.activeCardId.first() }
-
             if (activeId != null) {
-                // Already active → deactivate
-                dataStore.saveActiveCardId(null)
-                EmuCard.invalidateCard()
-                LiveUpdateManager.cancel(applicationContext)
-                updateTileState()
+                deactivateAndCollapse()
                 return@launch
             }
 
-            // Card list read from file — run on IO
             val cards = withContext(Dispatchers.IO) { jsonManager.loadCards() }
             if (cards.isEmpty()) return@launch
 
             if (cards.size == 1) {
-                activateAndLaunch(cards[0], dataStore)
+                activateAndLaunch(cards[0])
             } else {
-                showCardPicker(cards, dataStore)
+                showCardPicker(cards)
             }
         }
     }
 
     @Suppress("DEPRECATION")
-    private fun activateAndLaunch(card: org.cf0x.konamiku.data.NfcCard, dataStore: AppDataStore) {
-        scope.launch {
-            dataStore.saveActiveCardId(card.id)
-            val mode = dataStore.emuMode.first()
-            LiveUpdateManager.postActive(applicationContext, card.name, mode)
-            updateTileState()
-        }
+    private fun deactivateAndCollapse() {
+        startActivityAndCollapse(
+            PendingIntent.getActivity(
+                this,
+                1,
+                Intent(this, NfcActionActivity::class.java)
+                    .setAction(LiveUpdateManager.ACTION_TOGGLE_ACTIVATE)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun activateAndLaunch(card: NfcCard) {
         startActivityAndCollapse(
             PendingIntent.getActivity(
                 this,
@@ -77,16 +81,16 @@ class KonamikuTileService : TileService() {
         )
     }
 
-    private fun showCardPicker(cards: List<org.cf0x.konamiku.data.NfcCard>, dataStore: AppDataStore) {
+    private fun showCardPicker(cards: List<NfcCard>) {
         val names = cards.map { it.name }.toTypedArray()
 
         AlertDialog.Builder(this)
             .setTitle("Select Card")
             .setItems(names) { _, which ->
-                activateAndLaunch(cards[which], dataStore)
+                activateAndLaunch(cards[which])
             }
             .setNegativeButton(android.R.string.cancel, null)
-            .show()  // TileService.showDialog is deprecated on API 35+ but still works
+            .show()
     }
 
     override fun onStartListening() {
@@ -111,5 +115,10 @@ class KonamikuTileService : TileService() {
     override fun onTileAdded() {
         super.onTileAdded()
         updateTileState()
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
     }
 }

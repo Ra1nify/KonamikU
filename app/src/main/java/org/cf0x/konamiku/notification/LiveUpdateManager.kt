@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import org.cf0x.konamiku.MainActivity
 import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.AppDataStore
+import org.cf0x.konamiku.data.CardEmuConfig
 import org.cf0x.konamiku.data.EmuMode
 import org.cf0x.konamiku.data.JsonManager
 import org.cf0x.konamiku.notification.NotificationActionReceiver
@@ -60,13 +61,30 @@ object LiveUpdateManager {
         nm.createNotificationChannel(importantChannel)
     }
 
-    fun postActive(context: Context, cardName: String, emuMode: EmuMode) {
-        val (progress, modeTextRes) = when (emuMode) {
-            EmuMode.NORMAL -> 20 to R.string.mode_normal
-            EmuMode.COMPAT -> 25 to R.string.mode_compat
-            EmuMode.NATIVE -> 30 to R.string.mode_native
-        }
-        notify(context, cardName, context.getString(modeTextRes), progress)
+    @Deprecated("Use postActive(context, cardName, CardEmuConfig) instead")
+    @Suppress("DEPRECATION")
+    fun postActive(context: Context, cardName: String, emuMode: EmuMode) =
+        postActive(context, cardName, CardEmuConfig.fromPreset(emuMode))
+
+    fun postActive(context: Context, cardName: String, config: CardEmuConfig) {
+        val parts = listOf(
+            if (config.is02feOverride) "02FE" else "012E",
+            context.getString(
+                if (config.isFelicaResponse) R.string.card_spec_block_on else R.string.card_spec_passthrough
+            ),
+            if (config.issuerDfc == org.cf0x.konamiku.data.IssuerDfc.NONE) {
+                context.getString(R.string.card_spec_dfc_default)
+            } else {
+                config.issuerDfc.name
+            },
+            if (config.spad0Hex.isNullOrEmpty()) {
+                context.getString(R.string.card_spec_spad0_blank)
+            } else {
+                "SPAD0"
+            }
+        )
+        val progress = if (config.is02feOverride) 25 else 20
+        notify(context, cardName, parts.joinToString(" • "), progress)
     }
 
     /**
@@ -74,17 +92,19 @@ object LiveUpdateManager {
      * Reading the card after the delay avoids a stale 2-second-old snapshot
      * resurrecting an old card/mode notification after the user switched cards.
      */
-    fun pulse(context: Context, cardName: String, scope: CoroutineScope) {
+    fun pulse(context: Context, cardName: String, scope: CoroutineScope): Job {
         notify(context, cardName, context.getString(R.string.notif_progress_simulated), 100)
         pulseJob?.cancel()
-        pulseJob = scope.launch {
+        val job = scope.launch {
             delay(2000) // Pulse duration
             val dataStore = AppDataStore(context)
             val activeId = dataStore.activeCardId.first() ?: return@launch
             val card = JsonManager(context).loadCards().find { it.id == activeId }
                 ?: return@launch
-            postActive(context, card.name, card.emuMode)
+            postActive(context, card.name, card.resolvedConfig())
         }
+        pulseJob = job
+        return job
     }
 
     fun cancel(context: Context) {
@@ -120,10 +140,7 @@ object LiveUpdateManager {
             .setCategory(Notification.CATEGORY_PROGRESS)
             .setProgress(100, progress, false)
             .addAction(Notification.Action.Builder(Icon.createWithResource(context, android.R.drawable.ic_menu_close_clear_cancel), context.getString(R.string.notif_action_stop), stopIntent).build())
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-        }
+            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         
         if (isA15Plus) {
             runCatching {

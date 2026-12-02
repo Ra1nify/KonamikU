@@ -14,7 +14,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.cf0x.konamiku.data.loadActiveCard
-import org.cf0x.konamiku.data.EmuMode
 import org.cf0x.konamiku.notification.ScanReceiver
 
 class EmuCard : HostNfcFService() {
@@ -82,17 +81,23 @@ class EmuCard : HostNfcFService() {
 
         val card = felicaCard ?: return null
 
-        // NATIVE mode: pass through to the real NFC controller.
-        if (card.emuMode == EmuMode.NATIVE) {
+        // Pass-through mode: let the real NFC controller handle commands.
+        if (!card.config.isFelicaResponse) {
+            NfcDiagStore.recordFrame(
+                command = if (commandPacket.size > 1) "0x%02X".format(commandPacket[1].toInt() and 0xFF) else "?",
+                blocks = emptyList(),
+                responded = false
+            )
             return null
         }
 
-        // Validate packet length per FeliCa spec.
-        // The length byte is unsigned: comparing ByteArray.size.toByte()
-        // against it fails for any frame of 128+ bytes (0x80 becomes -128),
-        // which silently rejected large multi-block reads.
+        // Validate packet length per FeliCa spec before indexing byte 0.
+        if (commandPacket.size < 1 + 1 + 8) {
+            Log.w(TAG, "Packet too short: size=${commandPacket.size}")
+            return null
+        }
         val declared = commandPacket[0].toInt() and 0xFF
-        if (commandPacket.size < 1 + 1 + 8 || commandPacket.size != declared) {
+        if (commandPacket.size != declared) {
             Log.w(TAG, "Invalid packet length: size=${commandPacket.size} declared=$declared")
             return null
         }
@@ -123,9 +128,9 @@ class EmuCard : HostNfcFService() {
             ?: return@runCatching null.also { Log.w(TAG, "No active card found for emulation") }
 
         val realIdm   = active.card.idm.uppercase()
-        val activeIdm = resolveActiveIdm(active.card.idm, active.mode)
-        Log.i(TAG, "Initialized: IDm=$activeIdm, real=$realIdm, mode=${active.mode}")
-        FelicaCard(this, activeIdm = activeIdm, realIdm = realIdm, emuMode = active.mode)
+        val activeIdm = resolveActiveIdm(active.card.idm, active.config)
+        Log.i(TAG, "Initialized: IDm=$activeIdm, real=$realIdm, config=${active.config}")
+        FelicaCard(this, activeIdm = activeIdm, realIdm = realIdm, config = active.config)
     }.getOrElse { e ->
         Log.e(TAG, "Failed to init emulation card: ${e.message}")
         null
@@ -154,6 +159,7 @@ class EmuCard : HostNfcFService() {
             val blockCount = cmd[pos++].toInt() and 0xFF
 
             val blockData = mutableListOf<ByteArray>()
+            val requestedBlocks = mutableListOf<Int>()
             repeat(blockCount) {
                 if (pos >= cmd.size) {
                     Log.w(TAG, "Block list overruns frame at block #$it")
@@ -177,6 +183,7 @@ class EmuCard : HostNfcFService() {
                     blockNumber = ((b0 and 0x3F) shl 8) or b1
                     pos += 2
                 }
+                requestedBlocks.add(blockNumber)
                 blockData.add(card.readBlock(blockNumber))
             }
 
@@ -198,17 +205,20 @@ class EmuCard : HostNfcFService() {
                 for (b in blockData) { b.copyInto(r, idx); idx += 16 }
             }
 
+            NfcDiagStore.recordFrame("0x06 Read", requestedBlocks, responded = true)
             fireScanBroadcast()
             response
         }.getOrNull()
     }
 
     private fun handleWrite(cmd: ByteArray): ByteArray? {
+        if (cmd.size < 12) return null
         val card = felicaCard ?: return null
         val resp = ByteArray(1 + 1 + 8 + 2)  // len + 0x09 + IDm + 2 status flags
         resp[0] = resp.size.toByte()
         resp[1] = 0x09
         card.activeIdmBytes.copyInto(resp, 2)
+        NfcDiagStore.recordFrame("0x08 Write", emptyList(), responded = true)
         return resp
     }
 
