@@ -49,9 +49,11 @@ object XposedState {
         pendingPmmState = state
     }
 
-    fun flushPendingPmmState() {
-        pendingPmmState?.let { pmmState = it }
+    fun flushPendingPmmState(): Boolean {
+        val pending = pendingPmmState ?: return false
+        pmmState = pending
         pendingPmmState = null
+        return true
     }
 
     val activationStateFlow:  StateFlow<XposedActivationState> = _activationState.asStateFlow()

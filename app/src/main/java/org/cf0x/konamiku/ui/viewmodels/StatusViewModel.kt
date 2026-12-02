@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.AppDataStore
+import org.cf0x.konamiku.nfc.EmuCard
 import org.cf0x.konamiku.notification.LiveUpdateManager
 import org.cf0x.konamiku.system.StatusDetector
 import org.cf0x.konamiku.util.NfcRestart
@@ -73,7 +74,9 @@ class StatusViewModel(application: Application) : AndroidViewModel(application) 
         if (_isRefreshing.value) return
         viewModelScope.launch {
             _isRefreshing.value = true
-            _status.value       = StatusDetector.detectAll(context)
+            val detected = StatusDetector.detectAll(context)
+            // Re-read XposedState after async probes finish so late onServiceBind updates are preserved.
+            _status.value = detected.copy(xposed = StatusDetector.detectXposed())
             _isRefreshing.value = false
         }
     }
@@ -81,6 +84,12 @@ class StatusViewModel(application: Application) : AndroidViewModel(application) 
     fun refreshNfc() {
         viewModelScope.launch {
             _status.update { it?.copy(nfc = StatusDetector.detectNfc(context)) }
+        }
+    }
+
+    fun refreshRoot(forceRefresh: Boolean = true) {
+        viewModelScope.launch {
+            _status.update { it?.copy(root = StatusDetector.detectRoot(forceRefresh = forceRefresh)) }
         }
     }
 
@@ -93,12 +102,6 @@ class StatusViewModel(application: Application) : AndroidViewModel(application) 
     // ── Long-press triggers: show confirmation dialog ──
 
     fun onNfcLongPress() {
-        val adapter = NfcAdapter.getDefaultAdapter(context)
-        if (adapter?.isEnabled == true) {
-            viewModelScope.launch { _toastEvent.emit(str(R.string.toast_nfc_already_on)) }
-            refreshNfc()
-            return
-        }
         _pendingAction.value = PendingAction.NfcEnable
     }
 
@@ -119,22 +122,21 @@ class StatusViewModel(application: Application) : AndroidViewModel(application) 
     fun confirmAction() {
         val action = _pendingAction.value ?: return
         _pendingAction.value = null
-        deactivateActiveCard()
-        when (action) {
-            PendingAction.NfcEnable     -> executeNfcEnable()
-            PendingAction.NfcRestart    -> executeNfcRestart()
-            PendingAction.XposedRefresh -> executeXposedRefresh()
+        viewModelScope.launch {
+            deactivateActiveCard()
+            when (action) {
+                PendingAction.NfcEnable -> executeNfcEnable()
+                PendingAction.NfcRestart -> executeNfcRestart()
+                PendingAction.XposedRefresh -> executeXposedRefresh()
+            }
         }
     }
 
-    /**
-     * Deactivates all active emulated cards: clears the active card ID from
-     * DataStore, removes the foreground notification, and clears the NFC
-     * binder cache so the EmuCard service picks up the fresh state.
-     */
-    private fun deactivateActiveCard() {
-        viewModelScope.launch(Dispatchers.IO) {
+    /** Clears active card state, notification, and NFC binder cache before running a status action. */
+    private suspend fun deactivateActiveCard() {
+        kotlinx.coroutines.withContext(Dispatchers.IO) {
             dataStore.saveActiveCardId(null)
+            EmuCard.invalidateCard()
             LiveUpdateManager.cancel(context)
             NfcRestart.clearNfcFCache()
         }
@@ -163,15 +165,9 @@ class StatusViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun executeNfcEnable() {
         viewModelScope.launch(Dispatchers.IO) {
-            val adapter = NfcAdapter.getDefaultAdapter(context)
-            if (adapter?.isEnabled == true) {
-                _toastEvent.emit(str(R.string.toast_nfc_already_on))
-                refreshNfc()
-                return@launch
-            }
             _toastEvent.emit(str(R.string.toast_nfc_enabling))
             runCatching {
-                Runtime.getRuntime().exec(arrayOf("su", "-c", "svc nfc enable")).waitFor()
+                Runtime.getRuntime().exec(arrayOf("su", "-c", "svc nfc disable; sleep 0.3; svc nfc enable")).waitFor()
             }
             refreshNfc()
             val enabled = NfcAdapter.getDefaultAdapter(context)?.isEnabled == true
@@ -202,6 +198,7 @@ class StatusViewModel(application: Application) : AndroidViewModel(application) 
                             _toastEvent.emit(str(R.string.toast_nfc_pid_restarted, newPid.toString()))
                         }
                         refreshNfc()
+                        refreshRoot(forceRefresh = true)
                         runCatching {
                             android.service.quicksettings.TileService.requestListeningState(
                                 context,

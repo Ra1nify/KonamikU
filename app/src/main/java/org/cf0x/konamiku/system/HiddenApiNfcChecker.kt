@@ -1,6 +1,5 @@
 package org.cf0x.konamiku.system
 
-import android.os.Build
 import org.cf0x.konamiku.util.KonamikuLog as Log
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 
@@ -26,8 +25,8 @@ object HiddenApiNfcChecker {
     /** System code used by FeliCa HCE-F (88B4). */
     private const val SYSTEM_CODE = "88B4"
 
-    /** Example NFCID2 that should be accepted (02FE prefix). */
-    private const val EXAMPLE_NFCID2 = "02FE000000000001"
+    /** Example NFCID2 that should be accepted (012E Konami prefix). */
+    private const val EXAMPLE_NFCID2 = "012E000000000001"
 
     // ---- Result types ----
 
@@ -104,20 +103,10 @@ object HiddenApiNfcChecker {
         true
     }.getOrDefault(false)
 
-    /**
-     * Call a static hidden method on [NfcFCardEmulation] via HiddenApiBypass.
-     *
-     * For Android < P we fall back to plain reflection since the restriction
-     * didn't exist yet.
-     */
+    /** Call a static hidden method on [NfcFCardEmulation] via HiddenApiBypass. */
     private fun invokeStatic(methodName: String, arg: String): Any? {
         val clazz = Class.forName(NFC_CARD_EMULATION)
-        return if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-            val method = clazz.getDeclaredMethod(methodName, String::class.java)
-            method.invoke(null, arg)
-        } else {
-            HiddenApiBypass.invoke(clazz, null, methodName, arg)
-        }
+        return HiddenApiBypass.invoke(clazz, null, methodName, arg)
     }
 
     // ---- Diagnostic logging ----

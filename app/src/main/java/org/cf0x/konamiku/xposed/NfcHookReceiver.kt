@@ -3,6 +3,7 @@ package org.cf0x.konamiku.xposed
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import org.cf0x.konamiku.nfc.NfcDiagStore
 import org.cf0x.konamiku.system.PmmConfigProvider
 import org.cf0x.konamiku.util.KonamikuLog as Log
 
@@ -55,6 +56,7 @@ class NfcHookReceiver : BroadcastReceiver() {
 
         XposedState.pmmState = state
         XposedState.activationState = XposedActivationState.ACTIVE
+        NfcDiagStore.updateTlvSnapshot(intent.getStringExtra("tlv_snapshot"))
 
         persist(context, state)
     }
@@ -69,6 +71,17 @@ class NfcHookReceiver : BroadcastReceiver() {
                 .putBoolean("pmmtool_active", state == KonamikuModule.PmmState.INSTALLED)
                 .putInt("pmmtool_state", state.code)
                 .apply()
+        }
+
+        fun loadPersistedPmmState(context: Context): KonamikuModule.PmmState {
+            val prefs = context.getSharedPreferences("KonamikU_xposed", Context.MODE_PRIVATE)
+            return if (prefs.contains("pmmtool_state")) {
+                KonamikuModule.PmmState.fromCode(prefs.getInt("pmmtool_state", 0))
+            } else if (prefs.getBoolean("pmmtool_active", false)) {
+                KonamikuModule.PmmState.INSTALLED
+            } else {
+                KonamikuModule.PmmState.NOT_ATTEMPTED
+            }
         }
     }
 }

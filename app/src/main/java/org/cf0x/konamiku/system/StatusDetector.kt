@@ -14,6 +14,7 @@ import kotlinx.coroutines.withContext
 import org.cf0x.konamiku.xposed.KonamikuModule
 import org.cf0x.konamiku.xposed.XposedActivationState
 import org.cf0x.konamiku.xposed.XposedState
+import java.util.concurrent.TimeUnit
 
 object StatusDetector {
 
@@ -46,7 +47,10 @@ object StatusDetector {
 
     data class RootStatus(
         val available: Boolean,
-        val provider: RootProvider = RootProvider.UNKNOWN
+        val provider: RootProvider = RootProvider.UNKNOWN,
+        val version: String? = null,
+        val nfcPid: Int? = null,
+        val nfcChip: String? = null
     )
 
     data class NfcStatus(
@@ -74,11 +78,11 @@ object StatusDetector {
         val root: RootStatus = RootStatus(available = false)
     )
 
-    suspend fun detectAll(context: Context): AllStatus = withContext(Dispatchers.IO) {
+    suspend fun detectAll(context: Context, forceRefreshRoot: Boolean = false): AllStatus = withContext(Dispatchers.IO) {
         coroutineScope {
             val nfcDeferred    = async { detectNfc(context) }
             val xposedDeferred = async { detectXposed() }
-            val rootDeferred   = async { detectRoot() }
+            val rootDeferred   = async { detectRoot(forceRefresh = forceRefreshRoot) }
             AllStatus(
                 nfc    = nfcDeferred.await(),
                 xposed = xposedDeferred.await(),
@@ -137,87 +141,85 @@ object StatusDetector {
         )
     }
 
-    suspend fun detectRoot(): RootStatus = withContext(Dispatchers.IO) {
+    suspend fun detectRoot(forceRefresh: Boolean = false): RootStatus = withContext(Dispatchers.IO) {
         val now = SystemClock.elapsedRealtime()
         val cached = cachedRootStatus
-        if (cached != null && now - cachedRootAtElapsedMs <= ROOT_CACHE_TTL_MS) {
+        if (!forceRefresh && cached != null && now - cachedRootAtElapsedMs <= ROOT_CACHE_TTL_MS) {
             return@withContext cached
         }
-        coroutineScope {
-            val availableDeferred = async { checkSuAvailable() }
-            val dirDeferred       = async { checkAdbDirectories() }
-            val procDeferred      = async { checkDaemonProcesses() }
 
-            val available = availableDeferred.await()
-            val dirResult  = dirDeferred.await()
-            val procResult = procDeferred.await()
-
-            // Directory is primary; process is fallback
-            val provider = when {
-                dirResult != RootProvider.UNKNOWN && dirResult == procResult -> dirResult
-                dirResult  != RootProvider.UNKNOWN                          -> dirResult
-                procResult != RootProvider.UNKNOWN                          -> procResult
-                else                                                         -> RootProvider.UNKNOWN
-            }
-
-            RootStatus(available = available, provider = provider).also { status ->
-                cachedRootStatus = status
-                cachedRootAtElapsedMs = SystemClock.elapsedRealtime()
-            }
-        }
+        val status = probeRootSingleShell()
+        cachedRootStatus = status
+        cachedRootAtElapsedMs = SystemClock.elapsedRealtime()
+        status
     }
 
-    /**
-     * Checks /data/adb/ subdirectories to identify the root provider.
-     * Magisk → "magisk/", KernelSU → "ksu/", APatch → "ap/".
-     * Requires root — run via su.
-     */
-    private fun checkAdbDirectories(): RootProvider = runCatching {
-        val proc = Runtime.getRuntime()
-            .exec(arrayOf("su", "-c", "ls /data/adb/"))
-        val lines = proc.inputStream.bufferedReader()
-            .readLines()
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-        proc.waitFor()
+    /** Probes su, root manager, version, com.android.nfc PID, and NFC device node in one shell call. */
+    private fun probeRootSingleShell(): RootStatus = runCatching {
+        val script = "id; echo '---'; ls /data/adb/ 2>/dev/null; echo '---'; " +
+            "for d in magiskd ksud apd; do pgrep -x \"\$d\" >/dev/null 2>&1 && echo \"\$d\"; done; echo '---'; " +
+            "for b in magisk /data/adb/ksu/bin/ksud ksud /data/adb/ap/bin/apd apd; do " +
+            "command -v \"\$b\" >/dev/null 2>&1 && { \"\$b\" -v 2>/dev/null || \"\$b\" -V 2>/dev/null; break; }; done; echo '---'; " +
+            "pidof com.android.nfc 2>/dev/null || pgrep -x com.android.nfc 2>/dev/null; echo '---'; " +
+            "ls /dev/nq-nci /dev/nxp-nci /dev/pn544 /dev/sn100* /dev/st21nfc /dev/sec-nfc /dev/bcm2079x* 2>/dev/null | head -n 1; " +
+            "getprop ro.hardware.nfc_nci 2>/dev/null; true"
+        val proc = ProcessBuilder("su", "-c", script)
+            .redirectErrorStream(true)
+            .start()
+        val outputBuf = StringBuilder()
+        val reader = Thread {
+            runCatching {
+                proc.inputStream.bufferedReader().use { outputBuf.append(it.readText()) }
+            }
+        }.apply { isDaemon = true; start() }
 
-        when {
-            "magisk" in lines -> RootProvider.MAGISK
-            "ksu"    in lines -> RootProvider.KERNELSU
-            "ap"     in lines -> RootProvider.APATCH
-            else              -> RootProvider.UNKNOWN
+        val finished = proc.waitFor(4000, TimeUnit.MILLISECONDS)
+        if (!finished) {
+            proc.destroyForcibly()
+            return RootStatus(available = false, provider = RootProvider.UNKNOWN)
         }
-    }.getOrDefault(RootProvider.UNKNOWN)
+        reader.join(1000)
 
-    /**
-     * Cross-verifies root provider by checking if the corresponding daemon is alive.
-     * Uses pgrep -x for exact process name match via su.
-     *   magiskd  → Magisk
-     *   ksud     → KernelSU
-     *   apd      → APatch
-     */
-    private fun checkDaemonProcesses(): RootProvider {
-        val candidates = listOf(
-            "magiskd" to RootProvider.MAGISK,
-            "ksud"    to RootProvider.KERNELSU,
-            "apd"     to RootProvider.APATCH,
+        val sections = outputBuf.toString().split("---")
+        val idSection = sections.getOrNull(0).orEmpty()
+        val adbEntries = sections.getOrNull(1).orEmpty().lines().map { it.trim() }.filter { it.isNotBlank() }
+        val daemonEntries = sections.getOrNull(2).orEmpty().lines().map { it.trim() }.filter { it.isNotBlank() }
+        val versionRaw = sections.getOrNull(3).orEmpty().lineSequence().map { it.trim() }.firstOrNull { it.isNotBlank() }
+        val pidRaw = sections.getOrNull(4).orEmpty().trim().split(Regex("\\s+")).firstOrNull()?.toIntOrNull()
+        val chipRaw = sections.getOrNull(5).orEmpty().lineSequence()
+            .map { it.trim().removePrefix("/dev/") }
+            .firstOrNull { it.isNotBlank() }
+
+        val available = proc.exitValue() == 0 && "uid=0" in idSection
+        val dirProvider = when {
+            "magisk" in adbEntries -> RootProvider.MAGISK
+            "ksu" in adbEntries -> RootProvider.KERNELSU
+            "ap" in adbEntries -> RootProvider.APATCH
+            else -> RootProvider.UNKNOWN
+        }
+        val procProvider = when {
+            "magiskd" in daemonEntries -> RootProvider.MAGISK
+            "ksud" in daemonEntries -> RootProvider.KERNELSU
+            "apd" in daemonEntries -> RootProvider.APATCH
+            else -> RootProvider.UNKNOWN
+        }
+        val provider = when {
+            dirProvider != RootProvider.UNKNOWN -> dirProvider
+            procProvider != RootProvider.UNKNOWN -> procProvider
+            else -> RootProvider.UNKNOWN
+        }
+        val cleanVersion = versionRaw
+            ?.replace(Regex("^(ksud|apd|magisk)\\s*", RegexOption.IGNORE_CASE), "")
+            ?.substringBefore(':')
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
+
+        RootStatus(
+            available = available,
+            provider = provider,
+            version = cleanVersion,
+            nfcPid = pidRaw,
+            nfcChip = chipRaw
         )
-        for ((daemon, provider) in candidates) {
-            val alive = runCatching {
-                val proc = Runtime.getRuntime()
-                    .exec(arrayOf("su", "-c", "pgrep -x $daemon"))
-                val out = proc.inputStream.bufferedReader().readText().trim()
-                proc.waitFor()
-                out.isNotBlank()
-            }.getOrDefault(false)
-            if (alive) return provider
-        }
-        return RootProvider.UNKNOWN
-    }
-
-    private fun checkSuAvailable(): Boolean = runCatching {
-        val process = Runtime.getRuntime().exec(arrayOf("su", "-c", "id"))
-        val output  = process.inputStream.bufferedReader().readLine() ?: ""
-        process.waitFor() == 0 && "uid=0" in output
-    }.getOrDefault(false)
+    }.getOrDefault(RootStatus(available = false, provider = RootProvider.UNKNOWN))
 }

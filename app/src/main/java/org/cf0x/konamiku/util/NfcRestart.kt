@@ -162,7 +162,7 @@ object NfcRestart {
         val activeId = dataStore.activeCardId.first()
         val expectedIdm = if (activeId == null) null else {
             JsonManager(context).loadCards().find { it.id == activeId }
-                ?.let { resolveActiveIdm(it.idm, it.emuMode) }
+                ?.let { resolveActiveIdm(it.idm, it.resolvedConfig()) }
         }
         val proxyOk = canReachNfcFService(context, expectedIdm)
         delay(500)

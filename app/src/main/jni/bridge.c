@@ -2,6 +2,7 @@
 #include <stdatomic.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <android/log.h>
 #include <shadowhook.h>
@@ -19,9 +20,7 @@ static atomic_int g_log_level = 0;
 #define LOGW(...) do { if (SHOULD_LOG(2)) \
     __android_log_print(ANDROID_LOG_WARN, TAG, __VA_ARGS__); } while (0)
 
-/* ── Target PMm ──────────────────────────────────────────────────────────
- * 00 F1 00 00 00 01 43 00  (KONAMI reader compatible)
- */
+/* Target PMm: 00 F1 00 00 00 01 43 00 (KONAMI reader compatible). */
 static const uint8_t TARGET_PMM[8] = {
     0x00, 0xF1, 0x00, 0x00, 0x00, 0x01, 0x43, 0x00
 };
@@ -69,6 +68,29 @@ static atomic_int g_hook_lib_index = 0;
  * risky; toggling the setting only skips the patch and forwards the TLV.
  */
 static atomic_int g_pmm_enabled = 1;
+static atomic_flag g_snapshot_lock = ATOMIC_FLAG_INIT;
+static char g_last_pmm_snapshot[96] = {0};
+
+static void record_pmm_snapshot(const uint8_t *orig, int len, int patched) {
+    if (orig == NULL) return;
+    while (atomic_flag_test_and_set_explicit(&g_snapshot_lock, memory_order_acquire)) {
+        /* short spin on 96-byte copy */
+    }
+    if (patched) {
+        snprintf(
+            g_last_pmm_snapshot, sizeof(g_last_pmm_snapshot),
+            "len=%d %02X%02X%02X%02X%02X%02X%02X%02X -> 00F1000000014300",
+            len, orig[0], orig[1], orig[2], orig[3], orig[4], orig[5], orig[6], orig[7]
+        );
+    } else {
+        snprintf(
+            g_last_pmm_snapshot, sizeof(g_last_pmm_snapshot),
+            "len=%d %02X%02X%02X%02X%02X%02X%02X%02X (bypass)",
+            len, orig[0], orig[1], orig[2], orig[3], orig[4], orig[5], orig[6], orig[7]
+        );
+    }
+    atomic_flag_clear_explicit(&g_snapshot_lock, memory_order_release);
+}
 
 static const char *state_name(int state) {
     switch (state) {
@@ -82,7 +104,7 @@ static const char *state_name(int state) {
 
 #define PMM_LEN 8
 
-static void patch_pmm_in_buffer(uint8_t *buf, int len) {
+static void patch_pmm_in_buffer(uint8_t *buf, int len, int apply_patch) {
     if (buf == NULL || len < PMM_LEN) {
         return;
     }
@@ -90,8 +112,11 @@ static void patch_pmm_in_buffer(uint8_t *buf, int len) {
     for (int i = 0; i + PMM_LEN <= len; ++i) {
         if (buf[i] == 0x51 && i + 1 < len && buf[i + 1] == 0x08 &&
             i + 2 + PMM_LEN <= len) {
-            LOGI("PMm patch [51 08] at offset %d (len=%d)", i, len);
-            memcpy(buf + i + 2, TARGET_PMM, PMM_LEN);
+            record_pmm_snapshot(buf + i + 2, len, apply_patch);
+            if (apply_patch) {
+                LOGI("PMm patch [51 08] at offset %d (len=%d)", i, len);
+                memcpy(buf + i + 2, TARGET_PMM, PMM_LEN);
+            }
             i += 2 + PMM_LEN - 1;
             continue;
         }
@@ -100,17 +125,19 @@ static void patch_pmm_in_buffer(uint8_t *buf, int len) {
             buf[i + 2] == 0xFF && buf[i + 3] == 0xFF &&
             buf[i + 4] == 0xFF && buf[i + 5] == 0xFF &&
             buf[i + 6] == 0xFF && buf[i + 7] == 0xFF) {
-            LOGI("PMm patch [FF*8] at offset %d (len=%d)", i, len);
-            memcpy(buf + i, TARGET_PMM, PMM_LEN);
+            record_pmm_snapshot(buf + i, len, apply_patch);
+            if (apply_patch) {
+                LOGI("PMm patch [FF*8] at offset %d (len=%d)", i, len);
+                memcpy(buf + i, TARGET_PMM, PMM_LEN);
+            }
             i += PMM_LEN - 1;
         }
     }
 }
 
 static int hooked_nfa_dm_check_set_config(uint8_t tlv_len, uint8_t *tlv, int flags) {
-    if (atomic_load(&g_pmm_enabled)) {
-        patch_pmm_in_buffer(tlv, (int) tlv_len);
-    }
+    int enabled = atomic_load(&g_pmm_enabled);
+    patch_pmm_in_buffer(tlv, (int) tlv_len, enabled);
 
     void *orig = __atomic_load_n(&g_orig_func, __ATOMIC_ACQUIRE);
     if (orig == NULL) {
@@ -233,6 +260,21 @@ Java_org_cf0x_konamiku_xposed_KonamikuModule_nativeSetLogLevel(
     atomic_store(&g_log_level, level);
 }
 
+JNIEXPORT jstring JNICALL
+Java_org_cf0x_konamiku_xposed_KonamikuModule_nativeGetLastPmmSnapshot(
+        JNIEnv *env, jobject thiz) {
+    (void) thiz;
+    char copy[96];
+    while (atomic_flag_test_and_set_explicit(&g_snapshot_lock, memory_order_acquire)) {
+        /* short spin */
+    }
+    strncpy(copy, g_last_pmm_snapshot, sizeof(copy) - 1);
+    copy[sizeof(copy) - 1] = '\0';
+    atomic_flag_clear_explicit(&g_snapshot_lock, memory_order_release);
+    if (copy[0] == '\0') return NULL;
+    return (*env)->NewStringUTF(env, copy);
+}
+
 /* Explicit registration: do not rely on ART's name-based lookup in the
  * com.android.nfc process. */
 static JNINativeMethod g_native_methods[] = {
@@ -242,6 +284,8 @@ static JNINativeMethod g_native_methods[] = {
       (void *) Java_org_cf0x_konamiku_xposed_KonamikuModule_nativeSetPmmEnabled },
     { "nativeSetLogLevel", "(I)V",
       (void *) Java_org_cf0x_konamiku_xposed_KonamikuModule_nativeSetLogLevel },
+    { "nativeGetLastPmmSnapshot", "()Ljava/lang/String;",
+      (void *) Java_org_cf0x_konamiku_xposed_KonamikuModule_nativeGetLastPmmSnapshot },
 };
 
 JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {

@@ -1,47 +1,118 @@
 package org.cf0x.konamiku.xposed
 
+import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
+import android.nfc.cardemulation.NfcFCardEmulation
 import android.os.Build
-import org.cf0x.konamiku.util.KonamikuLog as Log
-import org.cf0x.konamiku.util.LogLevel
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.ModuleLoadedParam
 import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
+import org.cf0x.konamiku.util.KonamikuLog as Log
+import org.cf0x.konamiku.util.LogLevel
+import org.luckypray.dexkit.DexKitBridge
+import java.lang.reflect.Method
 
 class KonamikuModule : XposedModule() {
 
     companion object {
         const val ACTION_LOG_LEVEL_CHANGED = "org.cf0x.konamiku.ACTION_LOG_LEVEL_CHANGED"
         const val ACTION_PMM_CONFIG_CHANGED = "org.cf0x.konamiku.ACTION_PMM_CONFIG_CHANGED"
+        private const val TARGET_NFC_PKG = "com.android.nfc"
+        private const val KONAMIKU_PKG = "org.cf0x.konamiku"
+        private const val PROVIDER_AUTHORITY = "org.cf0x.konamiku.pmmconfig"
     }
+
+    private data class ResolvedNfcHooks(
+        val isInForegroundMethods: List<Method>,
+        val entryOnCreateMethods: List<Method>
+    )
+
+    @Volatile
+    var pmmState: PmmState = PmmState.NOT_ATTEMPTED
+        private set
+
+    @Volatile
+    private var pmmInjected = false
+
+    @Volatile
+    private var pmmUserEnabled: Boolean? = null
+
+    @Volatile
+    private var configReceiverRegistered = false
 
     override fun onModuleLoaded(param: ModuleLoadedParam) {
         Log.i("KonamikU", "Loaded in ${param.processName}")
     }
 
     override fun onPackageLoaded(param: PackageLoadedParam) {
-        if (param.packageName == "com.android.nfc") {
-            refreshLogLevel()
-            Log.i("KonamikU", "NFC process found: pid=${android.os.Process.myPid()}")
-            hookNfcValidation(param)
-            hookNfcAppForPmmtool(param)
-        }
+        if (param.packageName != TARGET_NFC_PKG) return
+        refreshLogLevel()
+        Log.i("KonamikU", "NFC process found: pid=${android.os.Process.myPid()}")
+
+        hookNfcValidation(param)
+        val resolved = resolveHooksWithDexKit(param)
+        hookForegroundValidation(resolved?.isInForegroundMethods.orEmpty())
+        hookNfcAppForPmmtool(param, resolved?.entryOnCreateMethods.orEmpty())
     }
 
-    /**
-     * This module runs inside com.android.nfc, so it cannot read our app's
-     * DataStore/SharedPreferences. Query the config provider instead, cache
-     * the result in this process, and mirror it into libpmm.so.
-     */
+    /** Resolves internal NFC classes/methods dynamically via DexKit. */
+    private fun resolveHooksWithDexKit(param: PackageLoadedParam): ResolvedNfcHooks? {
+        val apkPath = param.applicationInfo.sourceDir?.takeIf { it.isNotBlank() } ?: return null
+        if (!loadModuleNativeLibrary("dexkit")) return null
+
+        return runCatching {
+            DexKitBridge.create(apkPath).use { bridge ->
+                val fgMethods = bridge.findMethod {
+                    matcher {
+                        name = "isInForeground"
+                        returnType = "boolean"
+                        paramTypes("int")
+                    }
+                }.mapNotNull { runCatching { it.getMethodInstance(param.defaultClassLoader) }.getOrNull() }
+
+                val appOnCreate = bridge.findClass {
+                    matcher { superClass = "android.app.Application" }
+                }.flatMap { cls ->
+                    cls.findMethod {
+                        matcher {
+                            name = "onCreate"
+                            paramCount = 0
+                        }
+                    }
+                }.mapNotNull { runCatching { it.getMethodInstance(param.defaultClassLoader) }.getOrNull() }
+
+                val serviceOnCreate = if (appOnCreate.isEmpty()) {
+                    bridge.findMethod {
+                        matcher {
+                            name = "onCreate"
+                            paramCount = 0
+                            usingStrings("NfcService")
+                        }
+                    }.mapNotNull { runCatching { it.getMethodInstance(param.defaultClassLoader) }.getOrNull() }
+                } else {
+                    emptyList()
+                }
+
+                ResolvedNfcHooks(
+                    isInForegroundMethods = fgMethods,
+                    entryOnCreateMethods = (appOnCreate + serviceOnCreate).distinct()
+                )
+            }
+        }.onFailure { e ->
+            Log.w("KonamikU", "DexKit scan failed: ${e.message}")
+        }.getOrNull()
+    }
+
+    /** Mirrors log level from the main app provider into Kotlin and native loggers. */
     private fun refreshLogLevel(levelHint: Int? = null) {
         val code = levelHint ?: runCatching {
             val ctx = nfcContext() ?: return@runCatching 0
             ctx.contentResolver.query(
-                Uri.parse("content://org.cf0x.konamiku.pmmconfig/log_level"),
+                Uri.parse("content://$PROVIDER_AUTHORITY/log_level"),
                 null, null, null, null
             )?.use { c -> if (c.moveToFirst()) c.getInt(0) else 0 } ?: 0
         }.getOrDefault(0)
@@ -51,26 +122,6 @@ class KonamikuModule : XposedModule() {
                 .onFailure { Log.w("KonamikU", "nativeSetLogLevel failed: ${it.message}") }
         }
     }
-
-    /** Current hook state; published to the app via the hooked broadcast. */
-    @Volatile
-    var pmmState: PmmState = PmmState.NOT_ATTEMPTED
-        private set
-
-    /** True once libpmm.so was loaded and the hook was attempted at least once. */
-    @Volatile
-    private var pmmInjected = false
-
-    /**
-     * Last user setting observed from the config provider. Null until the
-     * first check, so a transition from "disabled at startup" to "enabled"
-     * is handled as a real change instead of being swallowed as a no-op.
-     */
-    @Volatile
-    private var pmmUserEnabled: Boolean? = null
-
-    @Volatile
-    private var configReceiverRegistered = false
 
     private fun registerConfigReceivers(ctx: Context?) {
         val context = ctx ?: return
@@ -90,16 +141,15 @@ class KonamikuModule : XposedModule() {
             if (Build.VERSION.SDK_INT >= 33) {
                 context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
             } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
                 context.registerReceiver(receiver, filter)
             }
             configReceiverRegistered = true
-            Log.i("KonamikU", "Config receivers registered")
         }.onFailure {
             Log.w("KonamikU", "Cannot register config receivers: ${it.message}")
         }
     }
 
-    /** Re-read the user's PMm switch and mirror it into the native patch flag. */
     private fun refreshPmmEnabled() {
         if (!pmmInjected) return
         val enabled = isPmmEnabled()
@@ -112,144 +162,101 @@ class KonamikuModule : XposedModule() {
         }
     }
 
-    /**
-     * Queries the main app's [PmmConfigProvider] for the PMm Tool enabled state.
-     * Called on each card activation (via isValidSystemCode hook).
-     * Fails closed: if the provider is unreachable we do not patch the NFC
-     * stack, rather than silently enabling PMm against the user's setting.
-     */
     private fun isPmmEnabled(): Boolean = runCatching {
-        val ctx = Class.forName("android.app.ActivityThread")
-            .getDeclaredMethod("currentApplication").invoke(null) as? Context
-            ?: return@runCatching false
-        val cursor = ctx.contentResolver.query(
-            Uri.parse("content://org.cf0x.konamiku.pmmconfig/pmm_enabled"),
+        val ctx = nfcContext() ?: return@runCatching false
+        ctx.contentResolver.query(
+            Uri.parse("content://$PROVIDER_AUTHORITY/pmm_enabled"),
             null, null, null, null
-        )
-        cursor?.use {
-            if (it.moveToFirst()) {
-                return@runCatching it.getInt(0) == 1
-            }
-        }
-        false
+        )?.use { c -> if (c.moveToFirst()) c.getInt(0) == 1 else false } ?: false
     }.getOrDefault(false)
 
-    /** Read the broadcast token from our provider; only com.android.nfc can read it. */
     private fun readNonce(): String? = runCatching {
         val ctx = nfcContext() ?: return@runCatching null
         ctx.contentResolver.query(
-            Uri.parse("content://org.cf0x.konamiku.pmmconfig/nonce"),
+            Uri.parse("content://$PROVIDER_AUTHORITY/nonce"),
             null, null, null, null
         )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
     }.getOrNull()
 
-    /** @return the Context of the current process (com.android.nfc) */
     private fun nfcContext(): Context? = runCatching {
         Class.forName("android.app.ActivityThread")
             .getDeclaredMethod("currentApplication").invoke(null) as? Context
     }.getOrNull()
 
+    /** Allows non-standard FeliCa system codes and NFCID2 values in NfcFCardEmulation. */
     private fun hookNfcValidation(param: PackageLoadedParam) {
         runCatching {
-            // Loaded from the boot class path; resolve through the same loader
-            // the framework uses so we hook the instance the server calls.
             val cls = Class.forName(
-                "android.nfc.cardemulation.NfcFCardEmulation",
+                NfcFCardEmulation::class.java.name,
                 false,
                 param.defaultClassLoader
             )
-            Log.critical("KonamikU", "validation hook: class loader=${cls.classLoader}")
-
             hook(cls.getDeclaredMethod("isValidSystemCode", String::class.java)).intercept { chain ->
                 val arg = chain.args.firstOrNull() as? String
-                Log.i("KonamikU", "isValidSystemCode($arg) -> true (hooked)")
+                Log.i("KonamikU", "isValidSystemCode($arg) -> true")
                 val before = pmmState
-                ensurePmm(param)
-                // Report only on a state transition, not on every card tap.
+                ensurePmm()
                 if (pmmState != before) {
                     sendHookedBroadcast(nfcContext(), pmmState == PmmState.INSTALLED)
                 }
                 true
             }
-
             hook(cls.getDeclaredMethod("isValidNfcid2", String::class.java)).intercept { chain ->
-                Log.i("KonamikU", "isValidNfcid2(${chain.args.firstOrNull()}) -> true (hooked)")
+                Log.i("KonamikU", "isValidNfcid2(${chain.args.firstOrNull()}) -> true")
                 true
             }
-            Log.critical("KonamikU", "Validation hooks installed")
         }.onFailure { e ->
-            Log.critical("KonamikU", "Validation hook fail: ${e.javaClass.simpleName}: ${e.message}")
+            Log.critical("KonamikU", "Validation hook failed: ${e.message}")
         }
     }
 
-    private fun hookNfcAppForPmmtool(param: PackageLoadedParam) {
-        val candidates = listOf(
-            "com.android.nfc.NfcApplication",
-            "com.miui.nfc.MiuiNfcApplication",
-            "com.android.nfc.NfcService"
-        )
-        var hooked = false
+    /** Permits KonamikU UID to manage HCE-F from background receivers/tiles. */
+    private fun hookForegroundValidation(methods: List<Method>) {
+        for (method in methods) {
+            runCatching {
+                hook(method).intercept { chain ->
+                    val uid = chain.args.firstOrNull() as? Int
+                    val konamikuUid = runCatching {
+                        nfcContext()?.packageManager?.getPackageUid(KONAMIKU_PKG, 0)
+                    }.getOrNull()
+                    if (uid != null && konamikuUid != null && uid == konamikuUid) {
+                        true
+                    } else {
+                        chain.proceed()
+                    }
+                }
+                Log.i("KonamikU", "Foreground hook installed: ${method.declaringClass.name}.${method.name}")
+            }
+        }
+    }
 
-        for (className in candidates) {
-            val result = runCatching {
-                val cls = param.defaultClassLoader.loadClass(className)
-                hook(cls.getDeclaredMethod("onCreate")).intercept { chain ->
+    /** Hooks NFC entry points resolved by DexKit (plus Application.onCreate fallback) to inject libpmm.so. */
+    private fun hookNfcAppForPmmtool(param: PackageLoadedParam, entryMethods: List<Method>) {
+        val onCreateFallback = runCatching {
+            Application::class.java.getDeclaredMethod("onCreate")
+        }.getOrNull()
+        val targets = (entryMethods + listOfNotNull(onCreateFallback)).distinct()
+
+        for (method in targets) {
+            runCatching {
+                hook(method).intercept { chain ->
                     val res = chain.proceed()
-                    // NfcService is not a Context; fall back to the process
-                    // Application so receivers and the state ping work.
                     val ctx = nfcContext() ?: chain.thisObject as? Context
                     registerConfigReceivers(ctx)
-                    ensurePmm(param)
+                    ensurePmm()
                     sendHookedBroadcast(ctx, pmmState == PmmState.INSTALLED)
                     res
                 }
-                true
-            }
-            if (result.getOrDefault(false)) {
-                Log.critical("KonamikU", "PMm startup hook installed on $className")
-                hooked = true
-                break
-            }
-        }
-        if (!hooked) {
-            Log.w("KonamikU", "No known NFC Application class matched; using Application.onCreate")
-        }
-
-        // Always install this fallback: some ROMs have one of the candidate
-        // classes but never call its onCreate, which used to leave PMm
-        // uninitialized for the whole process lifetime.
-        runCatching {
-            hook(android.app.Application::class.java.getDeclaredMethod("onCreate")).intercept { chain ->
-                val res = chain.proceed()
-                val ctx = nfcContext() ?: chain.thisObject as? Context
-                registerConfigReceivers(ctx)
-                ensurePmm(param)
-                sendHookedBroadcast(ctx, pmmState == PmmState.INSTALLED)
-                res
             }
         }
     }
 
-    /**
-     * Hook state as reported by libpmm.so. Values mirror the PMM_STATE_*
-     * constants in bridge.c; changing either side requires changing both.
-     *
-     * These are deliberately not collapsed into a boolean: WAITING_NCI clears
-     * itself on the next tag contact, NO_SYMBOL never will, and the UI has to
-     * say which one the user is looking at.
-     */
     enum class PmmState(val code: Int) {
-        /** libpmm.so has not been loaded yet. */
         NOT_ATTEMPTED(0),
-        /** Hook is live. */
         INSTALLED(1),
-        /** Loader has no NCI stack mapped yet; retries resolve this. */
         WAITING_NCI(2),
-        /** Both known libraries were searched and neither exports the symbol. */
         NO_SYMBOL(3),
-        /** Hook registration failed on this ROM. */
         HOOK_FAILED(4),
-        /** libpmm.so never loaded / its JNI methods were not bound. */
         JNI_UNAVAILABLE(5);
 
         companion object {
@@ -258,25 +265,12 @@ class KonamikuModule : XposedModule() {
         }
     }
 
-    /**
-     * Makes sure libpmm.so is loaded and its hook is installed, retrying the
-     * hook on later calls when the first attempt found the NCI stack missing.
-     *
-     * The user setting is re-read on *every* call. Reading it only once was
-     * the reason toggling PMm had no effect: pmmInjected latched to true even
-     * when the user had disabled PMm, so enabling later never injected the
-     * library, and disabling after injection never reached the native side.
-     */
-    private fun ensurePmm(param: PackageLoadedParam) {
+    private fun ensurePmm() {
         refreshLogLevel()
         val enabled = isPmmEnabled()
 
         if (pmmUserEnabled != enabled) {
-            val wasEnabled = pmmUserEnabled
             pmmUserEnabled = enabled
-            Log.i("KonamikU", "ensurePmm: pmmEnabled $wasEnabled -> $enabled")
-            // Only the patch flag changes; the native hook stays installed so
-            // no instructions are rewritten under a running NFC stack.
             if (pmmInjected) {
                 runCatching { nativeSetPmmEnabled(enabled) }
                     .onFailure { Log.w("KonamikU", "nativeSetPmmEnabled failed: ${it.message}") }
@@ -294,9 +288,7 @@ class KonamikuModule : XposedModule() {
         if (pmmState == PmmState.INSTALLED) return
 
         if (!pmmInjected) {
-            if (!injectPmmtool(param)) {
-                // Do NOT call any native method after a failed load: that is
-                // exactly what produced "No implementation found" in logcat.
+            if (!injectPmmtool()) {
                 pmmState = PmmState.JNI_UNAVAILABLE
                 sendHookedBroadcast(nfcContext(), false)
                 return
@@ -305,10 +297,6 @@ class KonamikuModule : XposedModule() {
         }
 
         val state = tryInstallPmmHook()
-        Log.i(
-            "KonamikU",
-            "ensurePmm: enabled=$enabled injected=$pmmInjected state=$state (was=$pmmState)"
-        )
         if (state != pmmState) {
             pmmState = state
             sendHookedBroadcast(nfcContext(), state == PmmState.INSTALLED)
@@ -316,151 +304,73 @@ class KonamikuModule : XposedModule() {
     }
 
     private fun sendHookedBroadcast(ctx: Context?, pmmOk: Boolean) {
-        if (ctx == null) {
-            Log.w("KonamikU", "Cannot send hook broadcast: no Context in NFC process")
-            return
-        }
-        val token = readNonce()
-        if (token == null) {
-            Log.w("KonamikU", "No broadcast token available; skipping state ping")
-            return
-        }
-        Log.i("KonamikU", "Sending authenticated hook broadcast: state=$pmmState ok=$pmmOk")
-        ctx.sendBroadcast(
-            android.content.Intent("org.cf0x.konamiku.ACTION_NFC_HOOKED")
-                .setPackage("org.cf0x.konamiku")
+        val context = ctx ?: return
+        val token = readNonce() ?: return
+        val tlvSnapshot = if (pmmInjected) runCatching { nativeGetLastPmmSnapshot() }.getOrNull() else null
+        context.sendBroadcast(
+            Intent("org.cf0x.konamiku.ACTION_NFC_HOOKED")
+                .setPackage(KONAMIKU_PKG)
                 .putExtra("pmmtool_active", pmmOk)
                 .putExtra("pmmtool_state", pmmState.code)
+                .putExtra("tlv_snapshot", tlvSnapshot)
                 .putExtra("token", token)
         )
     }
 
-    /**
-     * Loads libpmm.so and asks it whether the hook actually took.
-     *
-     * `nativeLoad` only reports that the library was dlopen'd — JNI_OnLoad
-     * still succeeds when the target symbol is missing. Reporting `true` on
-     * dlopen alone made a dead hook look active in the UI, so we trust only
-     * [nativePmmHooked].
-     *
-     * The NCI stack is loaded lazily: on Android 14+ it lives in
-     * libnfc_nci_jni.so, which the NFC process may not have mapped yet at the
-     * moment we inject. A first miss is therefore not fatal - the next
-     * [tryInstallPmmHook] re-resolves once the library is present.
-     */
-    private fun injectPmmtool(@Suppress("UNUSED_PARAMETER") param: PackageLoadedParam): Boolean {
+    /** Loads a native library from this module's APK/lib directory into the host process. */
+    private fun loadModuleNativeLibrary(libName: String): Boolean {
+        if (runCatching { System.loadLibrary(libName) }.isSuccess) {
+            return true
+        }
         val appInfo = runCatching { getModuleApplicationInfo() }.getOrNull()
-        val nativeDir = appInfo?.nativeLibraryDir
-        val sourceDir = appInfo?.sourceDir
-        Log.i(
-            "KonamikU",
-            "injectPmmtool: nativeLibraryDir=$nativeDir sourceDir=$sourceDir"
-        )
-
+        val nativeDir = appInfo?.nativeLibraryDir?.takeIf { it.isNotBlank() }
+        val sourceDir = appInfo?.sourceDir?.takeIf { it.isNotBlank() }
         val moduleLoader = KonamikuModule::class.java.classLoader
-        Log.critical(
-            "KonamikU",
-            "injectPmmtool: loader=$moduleLoader nativeDir=$nativeDir sourceDir=$sourceDir"
+        val soName = "lib$libName.so"
+        val paths = listOfNotNull(
+            nativeDir?.let { "$it/$soName" },
+            sourceDir?.let { "$it!/lib/arm64-v8a/$soName" }
         )
 
-        // System.loadLibrary() is the only API that both resolves an
-        // APK-embedded library (extractNativeLibs=false) AND associates it with
-        // the calling class's classloader. Runtime.nativeLoad(path, loader) with
-        // a hand-built path kept producing "No implementation found" on Android
-        // 17, so try the supported path first and fall back to explicit paths.
-        var loaded = false
-        val libraryError = runCatching { System.loadLibrary("pmm") }.exceptionOrNull()
-        if (libraryError == null) {
-            Log.critical("KonamikU", "libpmm.so loaded via System.loadLibrary(\"pmm\")")
-            loaded = true
-        } else {
-            Log.critical(
-                "KonamikU",
-                "System.loadLibrary failed: ${libraryError.javaClass.simpleName}: ${libraryError.message}"
-            )
-        }
+        val nativeLoadMethod = runCatching {
+            Runtime::class.java.getDeclaredMethod(
+                "nativeLoad", String::class.java, ClassLoader::class.java
+            ).apply { isAccessible = true }
+        }.getOrNull()
 
-        if (!loaded) {
-            val candidates = listOfNotNull(
-                nativeDir?.takeIf { it.isNotBlank() }?.let { "$it/libpmm.so" },
-                sourceDir?.takeIf { it.isNotBlank() }?.let { "$it!/lib/arm64-v8a/libpmm.so" }
-            )
-            for (path in candidates) {
-                val error = runCatching {
-                    Runtime::class.java.getDeclaredMethod(
-                        "nativeLoad", String::class.java, ClassLoader::class.java
-                    ).apply { isAccessible = true }
-                        .invoke(Runtime.getRuntime(), path, moduleLoader)
-                }.exceptionOrNull()?.let { it.cause ?: it }
-                if (error == null) {
-                    Log.critical("KonamikU", "libpmm.so loaded via nativeLoad: $path")
-                    loaded = true
-                    break
-                }
-                Log.critical(
-                    "KonamikU",
-                    "nativeLoad failed for $path: ${error.javaClass.simpleName}: ${error.message}"
-                )
+        for (path in paths) {
+            if (nativeLoadMethod != null &&
+                runCatching { nativeLoadMethod.invoke(Runtime.getRuntime(), path, moduleLoader) }.isSuccess
+            ) {
+                return true
+            }
+            if (runCatching { System.load(path) }.isSuccess) {
+                return true
             }
         }
-        if (!loaded) {
-            val candidates = listOfNotNull(
-                nativeDir?.takeIf { it.isNotBlank() }?.let { "$it/libpmm.so" },
-                sourceDir?.takeIf { it.isNotBlank() }?.let { "$it!/lib/arm64-v8a/libpmm.so" }
-            )
-            for (path in candidates) {
-                val error = runCatching { System.load(path) }.exceptionOrNull()
-                if (error == null) {
-                    Log.critical("KonamikU", "libpmm.so loaded via System.load: $path")
-                    loaded = true
-                    break
-                }
-                Log.critical(
-                    "KonamikU",
-                    "System.load failed for $path: ${error.javaClass.simpleName}: ${error.message}"
-                )
-            }
-        }
-        if (!loaded) {
-            Log.critical("KonamikU", "injectPmmtool: every load path failed")
+        Log.critical("KonamikU", "Failed to load native library $soName")
+        return false
+    }
+
+    private fun injectPmmtool(): Boolean {
+        if (!loadModuleNativeLibrary("pmm")) return false
+        runCatching { nativePmmHooked() }.onFailure { e ->
+            Log.critical("KonamikU", "nativePmmHooked unavailable: ${e.message}")
             return false
         }
-
-        // A successful dlopen does not mean the JNI methods are callable. Only
-        // report success when nativePmmHooked() actually answers.
-        val state = runCatching { nativePmmHooked() }
-            .getOrElse { e ->
-                Log.critical(
-                    "KonamikU",
-                    "nativePmmHooked unavailable: ${e.javaClass.simpleName}: ${e.message}"
-                )
-                return false
-            }
         runCatching { nativeSetLogLevel(Log.current().code) }
-        Log.i("KonamikU", "injectPmmtool: state after load=${PmmState.fromCode(state)}")
         return true
     }
 
-    /**
-     * Retries the hook once the library should be loaded. Called on each card
-     * activation, so a device that only maps the NCI stack on first use still
-     * ends up hooked; WAITING_NCI is the normal answer until then.
-     */
     private fun tryInstallPmmHook(): PmmState = runCatching {
         PmmState.fromCode(nativePmmHooked())
     }.getOrElse { e ->
-        // NOT_ATTEMPTED is indistinguishable from "JNI method missing" in the
-        // UI. Log the real cause so an Android 17 loader regression is visible.
-        Log.critical("KonamikU", "nativePmmHooked unavailable: ${e.javaClass.simpleName}: ${e.message}")
+        Log.critical("KonamikU", "nativePmmHooked unavailable: ${e.message}")
         PmmState.NOT_ATTEMPTED
     }
 
-    /** Implemented in bridge.c; returns a PMM_STATE_* code. */
     private external fun nativePmmHooked(): Int
-
-    /** Implemented in bridge.c; flips the runtime patch flag without unhooking. */
     private external fun nativeSetPmmEnabled(enabled: Boolean)
-
-    /** Implemented in bridge.c; gates libpmm.so's own logcat output. */
     private external fun nativeSetLogLevel(level: Int)
+    private external fun nativeGetLastPmmSnapshot(): String?
 }

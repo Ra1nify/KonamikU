@@ -126,9 +126,10 @@ class KonamikuApp : Application(), XposedServiceHelper.OnServiceListener {
         // NfcHookReceiver only trusts its ping once this is set.
         if (hooked) {
             XposedState.markFrameworkConfirmed()
-            // A ping may have arrived before the bind completed. Apply it and
-            // persist it so another app-process restart does not lose the state.
-            XposedState.flushPendingPmmState()
+            // Restore persisted PMm state when com.android.nfc was already alive and did not re-ping.
+            if (!XposedState.flushPendingPmmState()) {
+                XposedState.pmmState = NfcHookReceiver.loadPersistedPmmState(this)
+            }
             NfcHookReceiver.persist(this, XposedState.pmmState)
         } else {
             // Never show a stale "PMm installed" alongside NEEDS_RESTART.
