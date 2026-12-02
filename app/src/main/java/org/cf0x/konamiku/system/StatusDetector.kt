@@ -161,7 +161,8 @@ object StatusDetector {
             "for b in magisk /data/adb/ksu/bin/ksud ksud /data/adb/ap/bin/apd apd; do " +
             "command -v \"\$b\" >/dev/null 2>&1 && { \"\$b\" -v 2>/dev/null || \"\$b\" -V 2>/dev/null; break; }; done; echo '---'; " +
             "pidof com.android.nfc 2>/dev/null || pgrep -x com.android.nfc 2>/dev/null; echo '---'; " +
-            "ls /dev/nq-nci /dev/nxp-nci /dev/pn544 /dev/sn100* /dev/st21nfc /dev/sec-nfc /dev/bcm2079x* 2>/dev/null | head -n 1; " +
+            "getprop persist.sys.nfc.chip_name 2>/dev/null; " +
+            "ls /dev/*nfc* /dev/*nci* /dev/pn544 /dev/sn100* /dev/st21* /dev/bcm2079x* 2>/dev/null | head -n 1; " +
             "getprop ro.hardware.nfc_nci 2>/dev/null; true"
         val proc = ProcessBuilder("su", "-c", script)
             .redirectErrorStream(true)
@@ -210,7 +211,7 @@ object StatusDetector {
         }
         val cleanVersion = versionRaw
             ?.replace(Regex("^(ksud|apd|magisk)\\s*", RegexOption.IGNORE_CASE), "")
-            ?.substringBefore(':')
+            ?.replace(Regex(":(?![^()]*\\)).*$"), "")
             ?.trim()
             ?.takeIf { it.isNotBlank() }
 
