@@ -8,7 +8,7 @@
     <string name="card_add_title">添加卡片</string>
     <string name="card_add_name_label">卡片名称</string>
     <string name="card_add_name_placeholder">例如：我的 Suica</string>
-    <string name="card_add_idm_label">IDm（16位十六进制）</string>
+    <string name="card_add_idm_label">IDm</string>
     <string name="card_add_idm_placeholder">012E456789ABCDEF</string>
     <string name="card_add_idm_scanning">正在扫描中…</string>
     <string name="card_add_idm_scanning_hint">请将卡片靠近 NFC 感应区</string>
@@ -20,6 +20,8 @@
     <string name="cards_empty_title">还没有卡片</string>
     <string name="cards_empty_hint">点击 + 添加卡片</string>
     <string name="card_action_delete">删除</string>
+    <string name="card_action_edit">编辑</string>
+    <string name="card_edit_title">编辑卡片</string>
     <string name="card_action_activate">激活</string>
     <string name="card_action_stop">停止</string>
     <string name="card_delete_title">删除卡片</string>
@@ -40,22 +42,35 @@
 
     <string name="status_nfc_rf">NFC 射频</string>
     <string name="status_lsposed">LSPosed</string>
-    <string name="status_pmmtool">PMm 工具</string>
+    <string name="status_pmmtool">PMm</string>
+        <string name="status_nfc">NFC</string>
+    <string name="status_nfc_status">状态</string>
+    <string name="status_hcef_unsupported">不支持</string>
+    <string name="status_ready">就绪</string>
+    <string name="status_none">无</string>
+    <string name="status_on">开启</string>
+    <string name="status_off">关闭</string>
+    <string name="status_needs_restart_short">需重启 NFC</string>
+    <string name="status_version">版本</string>
+    <string name="status_nfc_pid_label">NFC PID</string>
+    <string name="status_nfc_chip">NFC 芯片</string>
+    <string name="status_hcef_runtime">运行时</string>
+    <string name="status_pmm_disabled">已关闭</string>
     <string name="status_hcef">HCE-F</string>
     <string name="status_available">可用</string>
     <string name="status_unavailable">不可用</string>
     <string name="status_injected">已注入</string>
     <string name="status_not_injected">未注入</string>
-        <string name="status_pmm_installed">已注入</string>
-    <string name="status_pmm_waiting">等待 NFC 协议栈</string>
-    <string name="status_pmm_no_symbol">未找到符号</string>
-    <string name="status_pmm_hook_failed">Hook 被拒绝</string>
+        <string name="status_pmm_installed">生效</string>
+    <string name="status_pmm_waiting">等待中</string>
+    <string name="status_pmm_no_symbol">无符号</string>
+    <string name="status_pmm_hook_failed">Hook 失败</string>
     <string name="status_pmm_idle">未加载</string>
-    <string name="status_pmm_jni_unavailable">JNI 未绑定</string>
-    <string name="status_pmm_jni_unavailable_hint">libpmm.so 未能在 NFC 进程中绑定，请检查模块作用域和日志。</string>
+    <string name="status_pmm_jni_unavailable">JNI 异常</string>
+    <string name="status_pmm_jni_unavailable_hint">libpmm.so 未绑定到 NFC 进程。</string>
     <string name="status_pmm_waiting_hint">刷一次卡即可完成初始化。</string>
-    <string name="status_pmm_no_symbol_hint">本机 NFC 协议栈不导出目标符号，无法安装 hook。</string>
-    <string name="status_pmm_hook_failed_hint">符号已找到但补丁被拒绝，ROM 更新可能改动了该函数。</string>
+    <string name="status_pmm_no_symbol_hint">NFC 协议栈未导出目标符号。</string>
+    <string name="status_pmm_hook_failed_hint">符号已找到但注入被拒绝。</string>
     <string name="status_pmm_idle_hint">已在设置中关闭。</string>
 <string name="status_rf_on">已开启</string>
     <string name="status_rf_off">已关闭</string>
@@ -72,12 +87,18 @@
     <string name="setting_color_system">系统取色</string>
     <string name="setting_color_custom">自定义</string>
     <string name="setting_personalization">个性化</string>
+    <string name="setting_design_system">设计语言</string>
+    <string name="setting_design_material_you">Material You</string>
+    <string name="setting_design_coui">COUI-Kit</string>
+    <string name="setting_coui_color_mode">COUI-Kit 模式</string>
+    <string name="setting_coui_color_native">原生</string>
+    <string name="setting_coui_color_accent">莫奈</string>
     <string name="setting_theme_mode">主题模式</string>
     <string name="setting_theme_system">跟随系统</string>
     <string name="setting_theme_light">浅色</string>
     <string name="setting_theme_dark">深色</string>
     <string name="setting_theme_expressive">Material You 灵动模式</string>
-    <string name="setting_theme_expressive_desc">启用更具表现力的圆角与加粗紧凑字体设计。</string>
+    <string name="setting_theme_expressive_desc">灵动圆角与紧凑排版</string>
     <string name="setting_palette_style">取色方案</string>
     <string name="setting_palette_style_tonalspot">Tonal Spot</string>
     <string name="setting_palette_style_neutral">Neutral</string>
@@ -87,14 +108,14 @@
     <string name="setting_palette_style_fidelity">Fidelity</string>
     <string name="setting_palette_style_rainbow">Rainbow</string>
     <string name="setting_nfc_default">默认支付应用</string>
-    <string name="setting_nfc_default_desc">点击以管理系统默认付款应用。</string>
+    <string name="setting_nfc_default_desc">系统默认 NFC 付款应用</string>
     <string name="status_xposed_needs_restart">模块已激活 — 请重启 NFC 进程以生效。</string>
 
     <string name="setting_language_system_managed">由系统设置管理</string>
     <string name="setting_language">界面语言</string>
     <string name="setting_language_system">系统默认</string>
 
-    <string name="status_root">Root 状态</string>
+    <string name="status_root">Root</string>
     <string name="status_root_unknown_provider">来源未知</string>
     <string name="toast_nfc_already_on">NFC 已开启</string>
     <string name="toast_nfc_enabling">正在尝试开启 NFC…</string>
@@ -102,21 +123,21 @@
     <string name="toast_nfc_enable_fail">NFC 开启失败</string>
     <string name="toast_root_no_permission">无 Root 权限</string>
     <string name="toast_nfc_was_dead">NFC 服务未运行，正在尝试拉起…</string>
-    <string name="toast_nfc_killed">NFC 服务已终止，正在尝试拉起… (pid:%s)</string>
-    <string name="toast_nfc_restart_failed">NFC 服务重启失败 (pid:%s)</string>
-    <string name="toast_nfc_restarted">NFC 服务已重启 (pid:%1$s→%2$s)</string>
+    <string name="toast_nfc_killed">NFC 正在重启，PID %s</string>
+    <string name="toast_nfc_restart_failed">NFC 重启失败，PID %s</string>
+    <string name="toast_nfc_restarted">NFC 已重启：%1$s → %2$s</string>
     <string name="toast_xposed_refreshing">正在刷新模块状态…</string>
     <string name="toast_mode_locked">模块未加载 · 仅 Native 模式可用</string>
     <string name="setting_dev_force_emu">原生 HCE-F 设备</string>
-    <string name="setting_dev_force_emu_desc">在原生支持 HCE-F 的设备上解锁全部模拟模式。</string>
+    <string name="setting_dev_force_emu_desc">强制解锁全部模拟模式</string>
 
     <string name="toast_idm_scanned">IDm: %1$s</string>
     <string name="toast_nfc_loaded">NFC 已加载</string>
     <string name="oobe_status_loading">…</string>
     <string name="tools_id_converter_title">ID 转换器</string>
-    <string name="tools_label_idm">IDm (16位十六进制)</string>
-    <string name="tools_label_kid">Konami ID (16位)</string>
-    <string name="tools_label_ac">Access Code (20位数字)</string>
+    <string name="tools_label_idm">IDm</string>
+    <string name="tools_label_kid">Konami ID</string>
+    <string name="tools_label_ac">Access Code</string>
     <string name="tools_warn_ambiguous">存在两个可能的结果；已显示取正结果。</string>
     <string name="tools_err_idm_empty">IDm 不能为空</string>
     <string name="tools_err_idm_length">IDm 须为16位十六进制字符</string>
@@ -127,6 +148,7 @@
     <string name="tools_err_kid_length">须正好为16位</string>
     <string name="tools_err_kid_chars">发现无效字符</string>
     <string name="tools_err_generic">转换失败</string>
+    <string name="tools_converter_tip">IDm 与 Konami ID 基本通用\nAccess Code 仅与某些私服一致\n需要机台验证</string>
     <string name="greeting">你好</string>
 
     <string name="oobe_welcome_title">欢迎使用 KonamikU</string>
@@ -157,15 +179,15 @@
     <string name="setting_update_latency">测试延迟</string>
     <string name="setting_update_latency_testing">测试中...</string>
     <string name="setting_update_new_title">发现新版本</string>
-    <string name="setting_update_new_msg">KonamikU %s 现已可用。打开浏览器下载？</string>
+    <string name="setting_update_new_msg">发现新版本 KonamikU %s</string>
     <string name="setting_update_no_update">已是最新版本</string>
     <string name="setting_update_download">下载</string>
     <string name="setting_update_later">稍后</string>
-    <string name="setting_update_err_network">网络不可达，请检查网络，或在设置里切换更新源。</string>
-    <string name="setting_update_err_blocked">更新源拒绝了请求（限流），请稍后重试或切换更新源。</string>
-    <string name="setting_update_err_not_found">找不到更新信息，服务端尚未发布。</string>
-    <string name="setting_update_err_invalid">更新信息格式错误，这是服务端问题，请反馈。</string>
-    <string name="setting_update_err_nourl">尚未配置更新地址。</string>
+    <string name="setting_update_err_network">网络不可达。</string>
+    <string name="setting_update_err_blocked">更新源限流。</string>
+    <string name="setting_update_err_not_found">未找到更新清单。</string>
+    <string name="setting_update_err_invalid">更新清单格式错误。</string>
+    <string name="setting_update_err_nourl">未配置更新地址。</string>
         <string name="update_title">KonamikU 更新</string>
     <string name="update_downloading">正在下载… %1$d%%</string>
     <string name="update_downloading_retry">镜像不可用，正在直连重试… %1$d%%</string>
@@ -175,8 +197,8 @@
     <string name="update_open_browser">浏览器打开</string>
     <string name="update_dismiss">关闭</string>    <string name="update_install_failed">更新失败</string>
     <string name="update_install_failed_desc">无法安装该安装包。</string>
-        <string name="update_err_timeout">下载已 30 秒无进展。可切换更新源，或改用浏览器打开。</string>
-<string name="update_err_download">下载失败，请检查网络或切换更新源。</string>
+    <string name="update_err_timeout">下载超时。</string>
+    <string name="update_err_download">下载失败。</string>
     <string name="update_err_permission">请允许 KonamikU 安装未知来源应用后重试。</string>
     <string name="update_err_install">系统拒绝了安装。</string>
     <string name="notif_channel_update">应用更新</string><string name="setting_update_interval_off">关闭</string>
@@ -202,14 +224,15 @@
     <string name="toast_export_empty">没有可导出的卡片</string>
     <string name="toast_import_success">已导入 %d 张卡片</string>
     <string name="toast_import_fail_parse">无效的 JSON 文件</string>
-    <string name="toast_import_fail_validation">%d 张卡片跳过（IDm 无效）</string>
-    <string name="toast_import_duplicate">%d 张卡片跳过（重复）</string>
+    <string name="toast_import_fail_validation">跳过 %d 张无效 IDm</string>
+    <string name="toast_import_duplicate">跳过 %d 张重复卡片</string>
 
-    <string name="dialog_nfc_enable_title">启用 NFC</string>
-    <string name="dialog_nfc_enable_desc">通过 root 启用 NFC 服务？应用可能会短暂无响应。</string>
-    <string name="dialog_nfc_restart_title">重启 NFC</string>
-    <string name="dialog_nfc_restart_desc">通过 root 重启 NFC 服务？\n\n将终止并重新启动 com.android.nfc。</string>
-    <string name="dialog_xposed_refresh_title">刷新 LSPosed</string>
+    <string name="dialog_nfc_enable_title">刷新 NFC</string>
+    <string name="dialog_nfc_enable_desc">通过 Root 启用 NFC 服务？</string>
+    <string name="dialog_nfc_restart_title">重启 NFC 服务</string>
+    <string name="dialog_nfc_restart_desc">通过 Root 终止并重启 com.android.nfc？</string>
+    <string name="dialog_xposed_refresh_title">刷新模块状态</string>
+    <string name="status_xposed_hook">Hook 状态</string>
     <string name="dialog_xposed_refresh_desc">重新检查 LSPosed 模块状态？</string>
     <string name="toast_nfc_pid_killed">com.android.nfc 进程 %s 已终止</string>
     <string name="toast_nfc_restarting">com.android.nfc 正在重启</string>
@@ -221,7 +244,7 @@
     <string name="restart_app_dialog_title">需要重启</string>
 
     <string name="setting_log_level">日志等级</string>
-    <string name="setting_log_level_desc">默认关闭以节省电量，排查问题时再调高。</string>
+    <string name="setting_log_level_desc">诊断日志记录级别</string>
     <string name="setting_log_none">不记录</string>
     <string name="setting_log_error">错误</string>
     <string name="setting_log_warning">警告</string>
@@ -230,11 +253,51 @@
     <string name="setting_log_verbose">详细</string>
 
     <string name="setting_pmm_title">PMm 工具</string>
-    <string name="setting_pmm_desc">替换PMm参数，对于某些读卡器是必需项</string>
+    <string name="setting_pmm_desc">替换 FeliCa PMm 参数</string>
 
     <string name="setting_pmm_restart_msg">需要重启NFC服务以生效</string>
 
     <string name="setting_background_emu">后台模拟</string>
-    <string name="setting_background_emu_desc">允许在后台或锁屏时继续模拟卡片。关闭后仅在前台运行时模拟。</string>
-    <string name="setting_background_emu_warn">可能与其他 NFC 应用产生服务冲突。仅在需要锁屏模拟时开启。</string>
+    <string name="setting_background_emu_desc">后台与锁屏持续模拟</string>
+    <string name="setting_background_emu_warn">可能与其他 NFC 应用冲突</string>
+    <string name="card_search_title">搜索</string>
+    <string name="card_search_hint">按名称、卡号或模式搜索</string>
+    <string name="card_search_empty">未找到匹配的卡片</string>
+    <string name="setting_about">关于</string>
+    <string name="setting_nfc_emulation">NFC 与模拟</string>
+    <string name="setting_update_section">应用更新</string>
+    <string name="status_native_hcef">原生 HCE-F</string>
+    <string name="status_native_02fe_only">仅 02FE</string>
+    <string name="status_nfc_service">NFC 服务进程</string>
+    <string name="status_nfc_pid">PID %d</string>
+    <string name="status_not_running">未运行</string>
+    <string name="status_stock_012e">原生 012E 校验</string>
+    <string name="status_012e_blocked">原生拦截</string>
+    <string name="status_012e_allowed">已放行</string>
+    <string name="status_xposed_framework">框架状态</string>
+    <string name="status_mode_unlock">012E 解锁</string>
+    <string name="status_unlocked">已解锁</string>
+    <string name="status_locked_native">未解锁</string>
+    <string name="mode_custom">自定义</string>
+    <string name="card_adv_title">高级模拟选项</string>
+    <string name="card_adv_spoof_02fe">IDm Head Override</string>
+    <string name="card_adv_spoof_02fe_desc">选择 NFCID2 首四位前缀</string>
+    <string name="card_adv_felica_cmd">应答格式</string>
+    <string name="card_adv_felica_cmd_desc">FeliCa 读写指令应答方式</string>
+    <string name="card_adv_dfc">发行商 DFC</string>
+    <string name="card_adv_dfc_none">默认 0000</string>
+    <string name="card_adv_spad0">自定义 SPAD0</string>
+    <string name="card_adv_spad0_placeholder">32 位 Hex</string>
+    <string name="tools_diag_title">刷卡与 TLV 诊断</string>
+    <string name="tools_diag_tlv_label">NCI PMm 快照</string>
+    <string name="tools_diag_tlv_empty">暂无 NCI 下发记录</string>
+    <string name="tools_diag_frames_empty">暂无刷卡读块记录</string>
+    <string name="tools_diag_clear">清空</string>
+    <string name="card_spec_block_on">FeliCa</string>
+        <string name="card_spec_passthrough">原生</string>
+    <string name="card_spec_dfc_default">默认</string>
+    <string name="card_spec_spad0_blank">Blank</string>
+    <string name="card_adv_format_native">原生 (0x06/0x08)</string>
+    <string name="card_adv_format_felica">FeliCa (0x82/0x83)</string>
+    <string name="card_adv_locked_hint">需激活 Xposed 才可关闭降级</string>
 </resources>

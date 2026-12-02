@@ -16,13 +16,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.CreditCard
-import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.Nfc
-import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -44,9 +37,19 @@ import org.cf0x.konamiku.BuildConfig
 import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.AppLocale
+import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.system.StatusDetector
+import org.cf0x.konamiku.ui.components.DsDivider
+import org.cf0x.konamiku.ui.components.DsGroup
+import org.cf0x.konamiku.ui.components.DsItem
+import org.cf0x.konamiku.ui.components.DsRadioButton
+import org.cf0x.konamiku.ui.components.DsScaffold
+import org.cf0x.konamiku.ui.components.DsText
+import org.cf0x.konamiku.ui.components.DsTextKind
 import org.cf0x.konamiku.ui.theme.AppTokens
+import org.cf0x.konamiku.ui.theme.DsIcons
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
+import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import org.cf0x.konamiku.util.applyLocale
 import org.cf0x.konamiku.xposed.NfcHookProber
 
@@ -152,7 +155,7 @@ fun SetupScreen(dataStore: AppDataStore) {
     // --- Bottom bar (visible for pages 1-3, hidden for page 4) ---
     val showBottomBar = pagerState.currentPage < 3
 
-    Scaffold(
+    DsScaffold(
         bottomBar = {
             if (showBottomBar) {
                 Surface(
@@ -367,6 +370,19 @@ private fun LanguagePage(
                     modifier = Modifier.padding(16.dp)
                 )
             }
+        } else if (LocalDesignSystem.current == DesignSystem.COUI) {
+            DsGroup {
+                options.forEachIndexed { index, (label, value) ->
+                    DsItem(
+                        title = label,
+                        trailing = { DsRadioButton(selected = selected == value) },
+                        onClick = { onSelect(value) }
+                    )
+                    if (index < options.lastIndex) {
+                        DsDivider()
+                    }
+                }
+            }
         } else {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -457,51 +473,38 @@ private fun StatusPage(effectiveLocale: AppLocale?) {
 
         Spacer(Modifier.height(KonamikuSpacing.xl))
 
-        Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.groupItemGap)) {
-            StatusCheckRow(
-                icon = Icons.Outlined.Nfc,
-                label = localizedString(effectiveLocale, R.string.status_nfc_rf),
-                ok = hardware.hasNfc && hardware.nfcEnabled,
-                detail = if (hardware.hasNfc)
+        val items = listOf(
+            Triple(
+                DsIcons.nfc(false),
+                localizedString(effectiveLocale, R.string.status_nfc_rf),
+                (hardware.hasNfc && hardware.nfcEnabled) to if (hardware.hasNfc)
                     localizedString(effectiveLocale, if (hardware.nfcEnabled) R.string.status_rf_on else R.string.status_rf_off)
                 else
-                    localizedString(effectiveLocale, R.string.status_unavailable),
-                index = 0,
-                count = 4
-            )
-
-            StatusCheckRow(
-                icon = Icons.Outlined.CreditCard,
-                label = localizedString(effectiveLocale, R.string.status_hcef),
-                ok = hardware.hcefSupported,
-                detail = localizedString(
+                    localizedString(effectiveLocale, R.string.status_unavailable)
+            ),
+            Triple(
+                DsIcons.hcef(false),
+                localizedString(effectiveLocale, R.string.status_hcef),
+                hardware.hcefSupported to localizedString(
                     effectiveLocale,
                     if (hardware.hcefSupported) R.string.status_available else R.string.status_unavailable
-                ),
-                index = 1,
-                count = 4
-            )
-
-            StatusCheckRow(
-                icon = Icons.Outlined.Security,
-                label = localizedString(effectiveLocale, R.string.status_root),
-                ok = rootStatus?.available == true,
-                detail = if (!loading && rootStatus != null)
+                )
+            ),
+            Triple(
+                DsIcons.root(false),
+                localizedString(effectiveLocale, R.string.status_root),
+                (rootStatus?.available == true) to if (!loading && rootStatus != null)
                     (rootStatus?.available == true).let { ok ->
                         if (ok) rootStatus?.provider?.name?.lowercase()?.replaceFirstChar { it.uppercase() } ?: ""
                         else localizedString(effectiveLocale, R.string.status_unavailable)
                     }
                 else
-                    localizedString(effectiveLocale, R.string.status_unavailable),
-                index = 2,
-                count = 4
-            )
-
-            StatusCheckRow(
-                icon = Icons.Outlined.Extension,
-                label = localizedString(effectiveLocale, R.string.status_lsposed),
-                ok = xposedActive,
-                detail = if (!loading) {
+                    localizedString(effectiveLocale, R.string.status_unavailable)
+            ),
+            Triple(
+                DsIcons.xposed(false),
+                localizedString(effectiveLocale, R.string.status_lsposed),
+                xposedActive to if (!loading) {
                     if (xposedActive) xposedProvider.ifBlank {
                         localizedString(effectiveLocale, R.string.status_available)
                     } else if (xposedNeedsRestart) {
@@ -511,10 +514,52 @@ private fun StatusPage(effectiveLocale: AppLocale?) {
                     }
                 } else {
                     localizedString(effectiveLocale, R.string.oobe_status_loading)
-                },
-                index = 3,
-                count = 4
+                }
             )
+        )
+
+        if (LocalDesignSystem.current == DesignSystem.COUI) {
+            DsGroup {
+                items.forEachIndexed { index, (icon, label, statusPair) ->
+                    val (ok, detail) = statusPair
+                    DsItem(
+                        title = label,
+                        summary = detail,
+                        icon = {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        trailing = {
+                            Icon(
+                                imageVector = if (ok) DsIcons.check() else DsIcons.close(),
+                                contentDescription = null,
+                                tint = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    )
+                    if (index < items.lastIndex) {
+                        DsDivider()
+                    }
+                }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.groupItemGap)) {
+                items.forEachIndexed { index, (icon, label, statusPair) ->
+                    val (ok, detail) = statusPair
+                    StatusCheckRow(
+                        icon = icon,
+                        label = label,
+                        ok = ok,
+                        detail = detail,
+                        index = index,
+                        count = items.size
+                    )
+                }
+            }
         }
     }
 }
@@ -552,7 +597,7 @@ private fun StatusCheckRow(
                 modifier = Modifier.weight(1f)
             )
             Icon(
-                imageVector = if (ok) Icons.Default.Check else Icons.Default.Close,
+                imageVector = if (ok) DsIcons.check() else DsIcons.close(),
                 contentDescription = null,
                 tint = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(18.dp)

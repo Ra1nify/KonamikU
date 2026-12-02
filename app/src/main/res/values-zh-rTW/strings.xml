@@ -7,7 +7,7 @@
     <string name="card_add_title">新增卡片</string>
     <string name="card_add_name_label">卡片名稱</string>
     <string name="card_add_name_placeholder">例如：我的 Suica</string>
-    <string name="card_add_idm_label">IDm（16位十六進位）</string>
+    <string name="card_add_idm_label">IDm</string>
     <string name="card_add_idm_placeholder">012E456789ABCDEF</string>
     <string name="card_add_idm_scanning">掃描中…</string>
     <string name="card_add_idm_scanning_hint">請將卡片靠近 NFC 感應區</string>
@@ -19,6 +19,8 @@
     <string name="cards_empty_title">還沒有卡片</string>
     <string name="cards_empty_hint">點擊 + 新增卡片</string>
     <string name="card_action_delete">刪除</string>
+    <string name="card_action_edit">編輯</string>
+    <string name="card_edit_title">編輯卡片</string>
     <string name="card_action_activate">啟用</string>
     <string name="card_action_stop">停止</string>
     <string name="card_delete_title">刪除卡片</string>
@@ -69,6 +71,12 @@
     <string name="setting_color_system">系統取色</string>
     <string name="setting_color_custom">自訂</string>
     <string name="setting_personalization">個人化</string>
+    <string name="setting_design_system">設計語言</string>
+    <string name="setting_design_material_you">Material You</string>
+    <string name="setting_design_coui">COUI-Kit</string>
+    <string name="setting_coui_color_mode">COUI-Kit 模式</string>
+    <string name="setting_coui_color_native">原生</string>
+    <string name="setting_coui_color_accent">莫奈</string>
     <string name="setting_theme_mode">主题模式</string>
     <string name="setting_theme_system">跟隨系統</string>
     <string name="setting_theme_light">淺色</string>
@@ -91,7 +99,7 @@
     <string name="setting_language">介面語言</string>
     <string name="setting_language_system">系統預設</string>
 
-    <string name="status_root">Root 狀態</string>
+    <string name="status_root">Root</string>
     <string name="status_root_unknown_provider">來源未知</string>
     <string name="toast_nfc_already_on">NFC 已開啟</string>
     <string name="toast_nfc_enabling">正在嘗試開啟 NFC…</string>
@@ -111,9 +119,9 @@
     <string name="toast_nfc_loaded">NFC 已載入</string>
     <string name="oobe_status_loading">…</string>
     <string name="tools_id_converter_title">ID 轉換器</string>
-    <string name="tools_label_idm">IDm（16位十六進位）</string>
-    <string name="tools_label_kid">Konami ID（16位）</string>
-    <string name="tools_label_ac">Access Code（20位數字）</string>
+    <string name="tools_label_idm">IDm</string>
+    <string name="tools_label_kid">Konami ID</string>
+    <string name="tools_label_ac">Access Code</string>
     <string name="tools_warn_ambiguous">可能存在兩個結果；已顯示取正結果。</string>
     <string name="tools_err_idm_empty">IDm 不能為空</string>
     <string name="tools_err_idm_length">IDm 須為16位十六進位字元</string>
@@ -124,6 +132,7 @@
     <string name="tools_err_kid_length">須正好為16位</string>
     <string name="tools_err_kid_chars">發現無效字元</string>
     <string name="tools_err_generic">轉換失敗</string>
+    <string name="tools_converter_tip">IDm 與 Konami ID 基本通用\nAccess Code 僅與某些私服一致\n需要機台驗證</string>
     <string name="greeting">你好</string>
 
     <string name="oobe_welcome_title">歡迎使用 KonamikU</string>
@@ -201,11 +210,12 @@
     <string name="toast_import_fail_validation">%d 張卡片跳過（IDm 無效）</string>
     <string name="toast_import_duplicate">%d 張卡片跳過（重複）</string>
 
-    <string name="dialog_nfc_enable_title">啟用 NFC</string>
+    <string name="dialog_nfc_enable_title">重新整理 NFC</string>
     <string name="dialog_nfc_enable_desc">透過 root 啟用 NFC 服務？應用程式可能會短暫無回應。</string>
-    <string name="dialog_nfc_restart_title">重新啟動 NFC</string>
+    <string name="dialog_nfc_restart_title">重新啟動 NFC 服務</string>
     <string name="dialog_nfc_restart_desc">透過 root 重新啟動 NFC 服務？\n\n將終止並重新啟動 com.android.nfc。</string>
-    <string name="dialog_xposed_refresh_title">重新整理 LSPosed</string>
+    <string name="dialog_xposed_refresh_title">重新整理模組狀態</string>
+    <string name="status_xposed_hook">Hook 狀態</string>
     <string name="dialog_xposed_refresh_desc">重新檢查 LSPosed 模組狀態？</string>
     <string name="toast_nfc_pid_killed">com.android.nfc 程序 %s 已終止</string>
     <string name="toast_nfc_restarting">com.android.nfc 正在重新啟動</string>
@@ -224,4 +234,40 @@
     <string name="setting_background_emu">背景模擬</string>
     <string name="setting_background_emu_desc">允許在背景或鎖屏時繼續模擬卡片。關閉後僅在前臺運行時模擬。</string>
     <string name="setting_background_emu_warn">可能與其他 NFC 應用產生服務衝突。僅在需要鎖屏模擬時開啟。</string>
+    <string name="card_search_title">搜尋</string>
+    <string name="card_search_hint">依名稱、卡號或模式搜尋</string>
+    <string name="card_search_empty">找不到符合的卡片</string>
+    <string name="setting_about">關於</string>
+    <string name="setting_nfc_emulation">NFC 與模擬</string>
+    <string name="setting_update_section">應用程式更新</string>
+    <string name="status_native_hcef">原生 HCE-F</string>
+    <string name="status_native_02fe_only">可用 (僅 02FE)</string>
+    <string name="status_nfc_service">NFC 服務程序</string>
+    <string name="status_nfc_pid">執行中 (PID %d)</string>
+    <string name="status_not_running">未執行</string>
+    <string name="status_stock_012e">原生 012E 校驗</string>
+    <string name="status_012e_blocked">原生攔截 (需 Hook)</string>
+    <string name="status_012e_allowed">已放行</string>
+    <string name="status_xposed_framework">框架狀態</string>
+    <string name="status_mode_unlock">012E / 模式解鎖</string>
+    <string name="status_unlocked">已解鎖</string>
+    <string name="status_locked_native">未解鎖 (僅 02FE)</string>
+    <string name="mode_custom">自訂</string>
+    <string name="card_adv_title">進階模擬選項</string>
+    <string name="card_adv_spoof_02fe">IDm Head Fallback</string>
+    <string name="card_adv_spoof_02fe_desc">開啟後將首四位降級為 02FE 以提高相容性</string>
+    <string name="card_adv_felica_cmd">接管 FeliCa 區塊應答</string>
+    <string name="card_adv_felica_cmd_desc">攔截 0x06/0x08 並回傳 Block 0x82/0x83</string>
+    <string name="card_adv_dfc">發行商 DFC</string>
+    <string name="card_adv_dfc_none">預設 (0000)</string>
+    <string name="card_adv_spad0">自訂 SPAD0</string>
+    <string name="card_adv_spad0_placeholder">32 位 Hex (可選)</string>
+    <string name="tools_diag_title">刷卡與 TLV 診斷</string>
+    <string name="tools_diag_tlv_label">NCI PMm 快照</string>
+    <string name="tools_diag_tlv_empty">暫無 NCI 下發記錄</string>
+    <string name="tools_diag_frames_empty">暫無刷卡讀塊記錄</string>
+    <string name="tools_diag_clear">清除</string>
+    <string name="card_spec_block_on">區塊應答</string>
+    <string name="card_spec_passthrough">透傳</string>
+    <string name="card_adv_locked_hint">需啟用 Xposed 才可關閉降級</string>
 </resources>

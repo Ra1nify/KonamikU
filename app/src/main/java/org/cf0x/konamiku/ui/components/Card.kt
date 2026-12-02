@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,19 +20,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Nfc
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.outlined.Nfc
+import com.itos.coui.effect.SpotlightPreset
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -48,11 +46,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.itos.coui.theme.CouiTheme
 import org.cf0x.konamiku.R
-import org.cf0x.konamiku.data.EmuMode
+import org.cf0x.konamiku.data.DesignSystem
+import org.cf0x.konamiku.data.IssuerDfc
 import org.cf0x.konamiku.data.NfcCard
 import org.cf0x.konamiku.ui.theme.AppTokens
+import org.cf0x.konamiku.ui.theme.DsIcons
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
+import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import org.cf0x.konamiku.ui.theme.MonospaceNumericStyle
 
 @Composable
@@ -60,10 +62,9 @@ fun NfcCardItem(
     card: NfcCard,
     isExpanded: Boolean,
     isActive: Boolean,
-    emuMode: EmuMode,
     onExpandClick: () -> Unit,
     onActivateClick: () -> Unit,
-    onEmuModeClick: () -> Unit,
+    onEditClick: () -> Unit,
     onDeleteConfirmed: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -91,20 +92,148 @@ fun NfcCardItem(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    val modeLabel = when (emuMode) {
-        EmuMode.NORMAL -> stringResource(R.string.mode_normal)
-        EmuMode.COMPAT -> stringResource(R.string.mode_compat)
-        EmuMode.NATIVE -> stringResource(R.string.mode_native)
+    val config = card.resolvedConfig()
+    val specSummary = listOf(
+        if (config.is02feOverride) "02FE" else "012E",
+        stringResource(if (config.isFelicaResponse) R.string.card_spec_block_on else R.string.card_spec_passthrough),
+        if (config.issuerDfc == IssuerDfc.NONE) {
+            stringResource(R.string.card_spec_dfc_default)
+        } else {
+            config.issuerDfc.name
+        },
+        if (config.spad0Hex.isNullOrEmpty()) {
+            stringResource(R.string.card_spec_spad0_blank)
+        } else {
+            "SPAD0"
+        }
+    ).joinToString(" • ")
+
+    val isCoui = LocalDesignSystem.current == DesignSystem.COUI
+    if (isCoui) {
+        DsGroup(modifier = modifier.animateContentSize(animationSpec = motion.contentSize())) {
+            DsItem(
+                title = card.name,
+                summary = if (isActive) stringResource(R.string.card_badge_on) else null,
+                icon = {
+                    Icon(
+                        imageVector = DsIcons.nfc(isActive),
+                        contentDescription = null,
+                        tint = CouiTheme.colorScheme.accent
+                    )
+                },
+                trailing = {
+                    DsSwitch(
+                        checked = isActive,
+                        onCheckedChange = { onActivateClick() }
+                    )
+                },
+                onClick = onExpandClick
+            )
+            if (isExpanded) {
+                DsDivider()
+                DsItem(
+                    title = stringResource(R.string.tools_label_idm),
+                    summary = "16 Hex",
+                    trailing = {
+                        SelectionContainer {
+                            DsText(
+                                text = card.idm,
+                                kind = DsTextKind.Body,
+                                color = CouiTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                )
+                DsDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = KonamikuSpacing.lg, vertical = KonamikuSpacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
+                ) {
+                    DsText(
+                        text = specSummary,
+                        kind = DsTextKind.Summary,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 2
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.xs)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .dsClickable(
+                                    shape = CircleShape,
+                                    spotlightPreset = SpotlightPreset.OpaqueSmall1,
+                                    onClick = onEditClick
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = DsIcons.edit(),
+                                contentDescription = stringResource(R.string.card_action_edit),
+                                tint = CouiTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .dsClickable(
+                                    shape = CircleShape,
+                                    spotlightPreset = SpotlightPreset.OpaqueSmall1
+                                ) { showDeleteDialog = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = DsIcons.delete(),
+                                contentDescription = stringResource(R.string.card_action_delete),
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        DsBottomSheet(
+            visible = showDeleteDialog,
+            onDismissRequest = { showDeleteDialog = false },
+            title = stringResource(R.string.card_delete_title),
+            confirmText = stringResource(R.string.card_action_delete),
+            onConfirm = {
+                showDeleteDialog = false
+                onDeleteConfirmed()
+            },
+            dismissText = stringResource(R.string.card_add_cancel)
+        ) {
+            DsText(
+                text = stringResource(R.string.card_delete_desc, card.name),
+                kind = DsTextKind.Body,
+                color = CouiTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        return
     }
 
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .animateContentSize(animationSpec = motion.contentSize()),
+    val badgeColor = if (isActive) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.secondaryContainer
+    }
+    val badgeContentColor = if (isActive) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    }
+
+    DsMorphCard(
         onClick = onExpandClick,
-        shape = shapes.card,
-        color = containerColor,
-        tonalElevation = if (isActive) 2.dp else 0.dp
+        isActive = isActive,
+        modifier = modifier.animateContentSize(animationSpec = motion.contentSize())
     ) {
         Column(
             modifier = Modifier
@@ -118,21 +247,13 @@ fun NfcCardItem(
                 Surface(
                     modifier = Modifier.size(44.dp),
                     shape = shapes.iconBadge,
-                    color = if (isActive) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    }
+                    color = badgeColor
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = if (isActive) Icons.Filled.Nfc else Icons.Outlined.Nfc,
+                            imageVector = DsIcons.nfc(isActive),
                             contentDescription = null,
-                            tint = if (isActive) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            }
+                            tint = badgeContentColor
                         )
                     }
                 }
@@ -145,7 +266,7 @@ fun NfcCardItem(
                     Text(
                         text = card.name,
                         style = MaterialTheme.typography.titleMedium,
-                        color = primaryTextColor,
+                        color = if (isCoui) CouiTheme.colorScheme.onSurface else primaryTextColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -157,39 +278,46 @@ fun NfcCardItem(
                     ) {
                         Surface(
                             shape = MaterialTheme.shapes.extraSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = if (isCoui) CouiTheme.colorScheme.accent else MaterialTheme.colorScheme.primary
                         ) {
                             Text(
                                 text = stringResource(R.string.card_badge_on),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimary,
+                                color = if (isCoui) CouiTheme.colorScheme.onAccent else MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                     }
                 }
 
-                FilledTonalIconButton(
-                    onClick = onActivateClick,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = if (isActive) {
-                            MaterialTheme.colorScheme.surface
-                        } else {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        },
-                        contentColor = if (isActive) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        }
+                if (isCoui) {
+                    DsSwitch(
+                        checked = isActive,
+                        onCheckedChange = { onActivateClick() }
                     )
-                ) {
-                    Icon(
-                        imageVector = if (isActive) Icons.Filled.Stop else Icons.Filled.PlayArrow,
-                        contentDescription = stringResource(
-                            if (isActive) R.string.card_action_stop else R.string.card_action_activate
+                } else {
+                    FilledTonalIconButton(
+                        onClick = onActivateClick,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = if (isActive) {
+                                MaterialTheme.colorScheme.surface
+                            } else {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            },
+                            contentColor = if (isActive) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            }
                         )
-                    )
+                    ) {
+                        Icon(
+                            imageVector = if (isActive) DsIcons.stop() else DsIcons.play(),
+                            contentDescription = stringResource(
+                                if (isActive) R.string.card_action_stop else R.string.card_action_activate
+                            )
+                        )
+                    }
                 }
             }
 
@@ -200,48 +328,67 @@ fun NfcCardItem(
             ) {
                 Column {
                     Spacer(Modifier.height(KonamikuSpacing.lg))
-                    HorizontalDivider(
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                    )
+                    DsDivider()
                     Spacer(Modifier.height(KonamikuSpacing.md))
 
-                    Text(
-                        text = stringResource(R.string.tools_label_idm),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = secondaryTextColor
-                    )
-                    Spacer(Modifier.height(KonamikuSpacing.xs))
-                    SelectionContainer {
-                        Text(
-                            text = card.idm,
-                            style = MaterialTheme.typography.bodyLarge.merge(MonospaceNumericStyle),
-                            color = primaryTextColor
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text(
+                                text = stringResource(R.string.tools_label_idm),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = primaryTextColor
+                            )
+                            Text(
+                                text = "16 Hex",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = secondaryTextColor
+                            )
+                        }
+                        SelectionContainer {
+                            Text(
+                                text = card.idm,
+                                style = MaterialTheme.typography.bodyLarge.merge(MonospaceNumericStyle),
+                                color = primaryTextColor
+                            )
+                        }
                     }
 
                     Spacer(Modifier.height(KonamikuSpacing.lg))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
                     ) {
-                        TextButton(
-                            onClick = { showDeleteDialog = true },
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
-                            )
+                        Text(
+                            text = specSummary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = secondaryTextColor,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.xs)
                         ) {
-                            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.card_action_delete))
-                        }
-
-                        OutlinedButton(
-                            onClick = onEmuModeClick,
-                            shape = shapes.control
-                        ) {
-                            Text(modeLabel)
+                            IconButton(onClick = onEditClick) {
+                                Icon(
+                                    imageVector = DsIcons.edit(),
+                                    contentDescription = stringResource(R.string.card_action_edit),
+                                    tint = secondaryTextColor
+                                )
+                            }
+                            IconButton(onClick = { showDeleteDialog = true }) {
+                                Icon(
+                                    imageVector = DsIcons.delete(),
+                                    contentDescription = stringResource(R.string.card_action_delete),
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
                         }
                     }
                 }
@@ -249,32 +396,21 @@ fun NfcCardItem(
         }
     }
 
-    if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            shape = shapes.panel,
-            title = { Text(stringResource(R.string.card_delete_title)) },
-            text = { Text(stringResource(R.string.card_delete_desc, card.name)) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showDeleteDialog = false
-                        onDeleteConfirmed()
-                    },
-                    shape = shapes.control,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    )
-                ) {
-                    Text(stringResource(R.string.card_action_delete))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) {
-                    Text(stringResource(R.string.card_add_cancel))
-                }
-            }
+    DsBottomSheet(
+        visible = showDeleteDialog,
+        onDismissRequest = { showDeleteDialog = false },
+        title = stringResource(R.string.card_delete_title),
+        confirmText = stringResource(R.string.card_action_delete),
+        onConfirm = {
+            showDeleteDialog = false
+            onDeleteConfirmed()
+        },
+        dismissText = stringResource(R.string.card_add_cancel)
+    ) {
+        DsText(
+            text = stringResource(R.string.card_delete_desc, card.name),
+            kind = DsTextKind.Body,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

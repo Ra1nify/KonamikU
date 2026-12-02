@@ -7,16 +7,15 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,13 +38,23 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.itos.coui.layout.CouiPageDefaults
+import com.itos.coui.text.CouiTextKind
+import com.itos.coui.text.Text as CouiText
+import com.itos.coui.theme.CouiTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.cf0x.konamiku.R
+import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.ui.theme.AppTokens
+import org.cf0x.konamiku.ui.theme.DsIcons
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
+import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import org.cf0x.konamiku.ui.theme.MonospaceNumericStyle
 
 data class ConverterField(
@@ -134,6 +143,122 @@ fun ReorderableConverter(
         }
     }
 
+    if (LocalDesignSystem.current == DesignSystem.COUI) {
+        val clipboard = LocalClipboard.current
+        val scope = rememberCoroutineScope()
+        var editingSource by remember { mutableStateOf(false) }
+        var editFieldValue by remember(editingSource, sourceIdx) {
+            mutableStateOf(TextFieldValue(values[sourceIdx]))
+        }
+
+        Column(
+            modifier = modifier,
+            verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
+        ) {
+            CouiText(
+                text = stringResource(R.string.tools_id_converter_title),
+                kind = CouiTextKind.GroupTitle,
+                color = CouiTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(
+                    start = CouiPageDefaults.horizontalMargin + KonamikuSpacing.xs
+                )
+            )
+            DsSegmentedControl(
+                items = fields.map { it.label },
+                selectedIndex = sourceIdx,
+                onSelectionChanged = { activateField(it) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = CouiPageDefaults.horizontalMargin)
+            )
+
+            AnimatedContent(
+                targetState = displayOrder,
+                transitionSpec = { fadeIn(motion.fast()) togetherWith fadeOut(motion.fast()) },
+                label = "coui_converter_reorder"
+            ) { order ->
+                val src = order[0]
+                Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)) {
+                    DsGroup {
+                        DsItem(
+                            title = fields[src].label,
+                            summary = values[src].ifBlank { fields[src].placeholder },
+                            showArrow = true,
+                            onClick = { editingSource = true }
+                        )
+                    }
+
+                    DsGroup {
+                        val targets = order.drop(1)
+                        targets.forEachIndexed { listIdx, idx ->
+                            var copied by remember(idx, values[idx]) { mutableStateOf(false) }
+                            val hasResult = isResult[idx] && values[idx].isNotEmpty()
+                            val summaryText = when {
+                                errors[idx] != null -> errors[idx]
+                                values[idx].isNotEmpty() && resultNotes[idx] != null ->
+                                    "${values[idx]} (${resultNotes[idx]})"
+                                values[idx].isNotEmpty() -> values[idx]
+                                else -> "—"
+                            }
+                            DsItem(
+                                title = fields[idx].label,
+                                summary = summaryText,
+                                trailing = if (hasResult) {
+                                    {
+                                        Icon(
+                                            imageVector = if (copied) DsIcons.check() else DsIcons.copy(),
+                                            contentDescription = "Copy",
+                                            tint = CouiTheme.colorScheme.accent
+                                        )
+                                    }
+                                } else null,
+                                onClick = {
+                                    if (hasResult) {
+                                        scope.launch {
+                                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("", values[idx])))
+                                            copied = true
+                                            delay(1600)
+                                            copied = false
+                                        }
+                                    } else {
+                                        activateField(idx)
+                                    }
+                                }
+                            )
+                            if (listIdx < targets.lastIndex) {
+                                DsDivider()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (editingSource) {
+            val field = fields[sourceIdx]
+            DsInputDialog(
+                value = editFieldValue,
+                onValueChange = { next ->
+                    val filtered = field.filter(next.text)
+                    editFieldValue = next.copy(text = filtered)
+                },
+                onDismissRequest = { editingSource = false },
+                title = field.label,
+                placeholder = field.placeholder,
+                confirmText = stringResource(R.string.card_add_confirm),
+                confirmEnabled = field.validate(editFieldValue.text),
+                onConfirm = {
+                    values[sourceIdx] = editFieldValue.text
+                    clearResults()
+                    editingSource = false
+                    doConvert()
+                },
+                dismissText = stringResource(R.string.card_add_cancel)
+            )
+        }
+        return
+    }
+
     Column(modifier = modifier) {
         AnimatedContent(
             targetState = displayOrder,
@@ -169,7 +294,7 @@ fun ReorderableConverter(
                         .height(48.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.SwapVert,
+                        imageVector = DsIcons.swap(),
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -273,7 +398,7 @@ private fun FieldItem(
                     }
                 ) {
                     Icon(
-                        imageVector = if (copied) Icons.Filled.Check else Icons.Outlined.ContentCopy,
+                        imageVector = if (copied) DsIcons.check() else DsIcons.copy(),
                         contentDescription = "Copy",
                         tint = MaterialTheme.colorScheme.primary
                     )

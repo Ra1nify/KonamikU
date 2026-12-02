@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,18 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.outlined.Colorize
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.RoundedCorner
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,6 +29,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.itos.coui.theme.CouiTheme
+import org.cf0x.konamiku.ui.components.DsBottomSheet
+import org.cf0x.konamiku.ui.components.DsItem
+import org.cf0x.konamiku.ui.components.DsRadioButton
+import org.cf0x.konamiku.ui.components.dsClickable
+import org.cf0x.konamiku.ui.theme.DsIcons
+import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
@@ -45,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import com.materialkolor.PaletteStyle
 import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.ColorSource
+import org.cf0x.konamiku.data.CouiColorMode
+import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.data.NavigationMode
 import org.cf0x.konamiku.data.ThemeMode
 import org.cf0x.konamiku.ui.components.ColorPickerWheel
@@ -55,6 +60,10 @@ import org.cf0x.konamiku.ui.theme.MonospaceNumericStyle
 @Composable
 fun SettingsAppearanceSection(
     supportsMonet: Boolean,
+    designSystem: DesignSystem,
+    onDesignSystemChange: (DesignSystem) -> Unit,
+    couiColorMode: CouiColorMode,
+    onCouiColorModeChange: (CouiColorMode) -> Unit,
     navMode: NavigationMode,
     onNavModeChange: (NavigationMode) -> Unit,
     themeMode: ThemeMode,
@@ -69,63 +78,108 @@ fun SettingsAppearanceSection(
     onExpressiveChange: (Boolean) -> Unit,
     languageItem: @Composable () -> Unit
 ) {
-    Column {
-        SettingsSectionHeader(stringResource(R.string.setting_personalization))
-        SettingsGroup(
-            items = listOf(
-                {
-                    SettingsSegmentedRow(
-                        icon = Icons.Outlined.Dashboard,
-                        title = stringResource(R.string.setting_nav_layout),
-                        options = listOf(
-                            stringResource(R.string.setting_nav_auto),
-                            stringResource(R.string.setting_nav_bottom),
-                            stringResource(R.string.setting_nav_rail)
-                        ),
-                        selectedIndex = navMode.ordinal,
-                        onSelect = { onNavModeChange(NavigationMode.entries[it]) }
-                    )
-                },
-                {
-                    SettingsSegmentedRow(
-                        icon = Icons.Filled.DarkMode,
-                        title = stringResource(R.string.setting_theme_mode),
-                        options = listOf(
-                            stringResource(R.string.setting_theme_system),
-                            stringResource(R.string.setting_theme_light),
-                            stringResource(R.string.setting_theme_dark)
-                        ),
-                        selectedIndex = themeMode.ordinal,
-                        onSelect = { onThemeModeChange(ThemeMode.entries[it]) }
-                    )
-                },
-                {
-                    ColorSourceItem(
-                        supportsMonet = supportsMonet,
-                        colorSource = colorSource,
-                        savedColor = savedColor,
-                        onColorSourceChange = onColorSourceChange,
-                        onSaveColor = onSaveColor
-                    )
-                },
-                {
+    val isCoui = designSystem == DesignSystem.COUI
+    val items = buildList<@Composable () -> Unit> {
+        add {
+            SettingsDropdownRow(
+                icon = DsIcons.designSystem(),
+                title = stringResource(R.string.setting_design_system),
+                options = listOf(
+                    stringResource(R.string.setting_design_material_you),
+                    stringResource(R.string.setting_design_coui)
+                ),
+                selectedIndex = designSystem.ordinal,
+                onSelect = { onDesignSystemChange(DesignSystem.entries[it]) }
+            )
+        }
+        add {
+            SettingsDropdownRow(
+                icon = DsIcons.navLayout(),
+                title = stringResource(R.string.setting_nav_layout),
+                options = listOf(
+                    stringResource(R.string.setting_nav_auto),
+                    stringResource(R.string.setting_nav_bottom),
+                    stringResource(R.string.setting_nav_rail)
+                ),
+                selectedIndex = navMode.ordinal,
+                onSelect = { onNavModeChange(NavigationMode.entries[it]) }
+            )
+        }
+        add {
+            SettingsDropdownRow(
+                icon = DsIcons.darkMode(),
+                title = stringResource(R.string.setting_theme_mode),
+                options = listOf(
+                    stringResource(R.string.setting_theme_system),
+                    stringResource(R.string.setting_theme_light),
+                    stringResource(R.string.setting_theme_dark)
+                ),
+                selectedIndex = themeMode.ordinal,
+                onSelect = { onThemeModeChange(ThemeMode.entries[it]) }
+            )
+        }
+        if (isCoui) {
+            add {
+                SettingsDropdownRow(
+                    icon = DsIcons.palette(),
+                    title = stringResource(R.string.setting_coui_color_mode),
+                    options = listOf(
+                        stringResource(R.string.setting_coui_color_native),
+                        stringResource(R.string.setting_coui_color_accent)
+                    ),
+                    selectedIndex = couiColorMode.ordinal,
+                    onSelect = { onCouiColorModeChange(CouiColorMode.entries[it]) }
+                )
+            }
+            add {
+                ColorSourceItem(
+                    supportsMonet = supportsMonet,
+                    colorSource = colorSource,
+                    savedColor = savedColor,
+                    onColorSourceChange = onColorSourceChange,
+                    onSaveColor = onSaveColor
+                )
+            }
+            if (couiColorMode == CouiColorMode.ACCENT) {
+                add {
                     PaletteStyleItem(
                         current = paletteStyle,
                         onSelect = onPaletteStyleChange
                     )
-                },
-                {
-                    SettingsSwitchRow(
-                        icon = Icons.Outlined.RoundedCorner,
-                        title = stringResource(R.string.setting_theme_expressive),
-                        subtitle = stringResource(R.string.setting_theme_expressive_desc),
-                        checked = isExpressive,
-                        onCheckedChange = onExpressiveChange
-                    )
-                },
-                languageItem
-            )
-        )
+                }
+            }
+        } else {
+            add {
+                ColorSourceItem(
+                    supportsMonet = supportsMonet,
+                    colorSource = colorSource,
+                    savedColor = savedColor,
+                    onColorSourceChange = onColorSourceChange,
+                    onSaveColor = onSaveColor
+                )
+            }
+            add {
+                PaletteStyleItem(
+                    current = paletteStyle,
+                    onSelect = onPaletteStyleChange
+                )
+            }
+            add {
+                SettingsSwitchRow(
+                    icon = DsIcons.expressive(),
+                    title = stringResource(R.string.setting_theme_expressive),
+                    subtitle = stringResource(R.string.setting_theme_expressive_desc),
+                    checked = isExpressive,
+                    onCheckedChange = onExpressiveChange
+                )
+            }
+        }
+        add(languageItem)
+    }
+
+    Column {
+        SettingsSectionHeader(stringResource(R.string.setting_personalization))
+        SettingsGroup(items = items)
     }
 }
 
@@ -151,60 +205,82 @@ private fun ColorSourceItem(
     }
     val selectedIndex = if (supportsMonet && colorSource == ColorSource.MONET) 0 else if (supportsMonet) 1 else 0
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = KonamikuSpacing.lg, vertical = KonamikuSpacing.md),
-        verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
-        ) {
-            androidx.compose.material3.Icon(
-                imageVector = Icons.Outlined.Palette,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
-            )
-            Text(
-                text = stringResource(R.string.setting_color_source),
-                style = MaterialTheme.typography.bodyLarge
-            )
-        }
-
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            colorOptions.forEachIndexed { index, label ->
-                SegmentedButton(
-                    selected = index == selectedIndex,
-                    onClick = {
-                        val next = if (supportsMonet && index == 0) ColorSource.MONET else ColorSource.PRESET
-                        onColorSourceChange(next)
-                        showPicker = next == ColorSource.PRESET && !showPicker
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = colorOptions.size),
-                    label = {
-                        Text(
-                            text = label,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelMedium
-                        )
+    if (LocalDesignSystem.current == DesignSystem.COUI) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            SettingsDropdownRow(
+                icon = DsIcons.painter(),
+                title = stringResource(R.string.setting_color_source),
+                options = colorOptions,
+                selectedIndex = selectedIndex,
+                onSelect = { index ->
+                    val next = if (supportsMonet && index == 0) ColorSource.MONET else ColorSource.PRESET
+                    onColorSourceChange(next)
+                    if (next == ColorSource.PRESET) {
+                        showPicker = true
+                    } else {
+                        showPicker = false
                     }
+                }
+            )
+            if (colorSource == ColorSource.PRESET) {
+                DsItem(
+                    title = stringResource(R.string.setting_color_custom),
+                    summary = "#%06X".format(savedColor.toArgb() and 0xFFFFFF),
+                    icon = {
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(savedColor)
+                        )
+                    },
+                    showArrow = true,
+                    onClick = { showPicker = true }
                 )
             }
         }
+        DsBottomSheet(
+            visible = showPicker,
+            onDismissRequest = { previewColor = savedColor; showPicker = false },
+            title = stringResource(R.string.setting_color_source),
+            confirmText = stringResource(R.string.card_add_confirm),
+            onConfirm = { onSaveColor(previewColor); showPicker = false },
+            dismissText = stringResource(R.string.card_add_cancel)
+        ) {
+            ColorPickerWheel(
+                initialColor = previewColor,
+                onColorChanged = { previewColor = it }
+            )
+        }
+        return
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        SettingsDropdownRow(
+            icon = DsIcons.painter(),
+            title = stringResource(R.string.setting_color_source),
+            options = colorOptions,
+            selectedIndex = selectedIndex,
+            onSelect = { index ->
+                val next = if (supportsMonet && index == 0) ColorSource.MONET else ColorSource.PRESET
+                onColorSourceChange(next)
+                showPicker = next == ColorSource.PRESET && !showPicker
+            }
+        )
 
         AnimatedVisibility(
             visible = colorSource == ColorSource.PRESET && !showPicker,
             enter = fadeIn(motion.fast()),
-            exit = fadeOut(motion.fast())
+            exit = fadeOut(motion.fast()),
+            modifier = Modifier.padding(horizontal = KonamikuSpacing.lg, vertical = KonamikuSpacing.sm)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { showPicker = true }
-                    .padding(vertical = KonamikuSpacing.xs),
+                    .dsClickable(shape = RoundedCornerShape(10.dp)) { showPicker = true }
+                    .padding(vertical = KonamikuSpacing.xs, horizontal = KonamikuSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
             ) {
@@ -270,7 +346,7 @@ private fun PaletteStyleItem(current: PaletteStyle, onSelect: (PaletteStyle) -> 
 
     Column {
         SettingsActionRow(
-            icon = Icons.Outlined.Colorize,
+            icon = DsIcons.colorize(),
             title = stringResource(R.string.setting_palette_style),
             subtitle = if (expanded) null else options.firstOrNull { it.first == current }?.second ?: "",
             expanded = expanded,
@@ -293,14 +369,13 @@ private fun PaletteStyleItem(current: PaletteStyle, onSelect: (PaletteStyle) -> 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { expanded = false; onSelect(style) }
-                            .padding(vertical = 6.dp),
+                            .dsClickable(shape = RoundedCornerShape(10.dp)) { expanded = false; onSelect(style) }
+                            .padding(vertical = 6.dp, horizontal = KonamikuSpacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
                     ) {
-                        RadioButton(
-                            selected = current == style,
-                            onClick = { expanded = false; onSelect(style) }
+                        DsRadioButton(
+                            selected = current == style
                         )
                         Text(text = label, style = MaterialTheme.typography.bodyMedium)
                     }

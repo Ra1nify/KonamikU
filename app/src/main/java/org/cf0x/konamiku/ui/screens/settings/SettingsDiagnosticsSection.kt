@@ -20,17 +20,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,6 +33,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
+import org.cf0x.konamiku.ui.components.DsAlertDialog
+import org.cf0x.konamiku.ui.components.DsDivider
+import org.cf0x.konamiku.ui.components.DsRadioButton
+import org.cf0x.konamiku.ui.components.dsClickable
+import org.cf0x.konamiku.ui.theme.DsIcons
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -170,9 +168,9 @@ fun SettingsExportImportGroup(context: Context) {
         items = listOf {
             Column {
                 SettingsActionRow(
-                    icon = Icons.Outlined.AccountBalanceWallet,
+                    icon = DsIcons.exportImport(),
                     title = stringResource(R.string.setting_export_import),
-                    subtitle = if (expanded) null else "${stringResource(R.string.setting_export)} · ${stringResource(R.string.setting_import)}",
+                    subtitle = "${stringResource(R.string.setting_export)} · ${stringResource(R.string.setting_import)}",
                     expanded = expanded,
                     onClick = { expanded = !expanded }
                 )
@@ -182,18 +180,15 @@ fun SettingsExportImportGroup(context: Context) {
                     exit = shrinkVertically(motion.contentSize()) + fadeOut(motion.fast())
                 ) {
                     Column {
-                        HorizontalDivider(
-                            thickness = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                        )
+                        DsDivider()
                         SettingsActionRow(
-                            icon = Icons.Outlined.AccountBalanceWallet,
+                            icon = DsIcons.exportFile(),
                             title = stringResource(R.string.setting_export),
                             subtitle = stringResource(R.string.setting_export_desc),
                             onClick = { exportLauncher.launch("konamiku_cards.json") }
                         )
                         SettingsActionRow(
-                            icon = Icons.Outlined.AccountBalanceWallet,
+                            icon = DsIcons.importFile(),
                             title = stringResource(R.string.setting_import),
                             subtitle = stringResource(R.string.setting_import_desc),
                             onClick = { importLauncher.launch(arrayOf("application/json")) }
@@ -221,12 +216,10 @@ fun SettingsLanguageItem(
 
     Column {
         SettingsActionRow(
-            icon = Icons.Outlined.Language,
+            icon = DsIcons.language(),
             title = stringResource(R.string.setting_language),
-            subtitle = if (expanded) null else {
-                options.firstOrNull { it.second == appLocale }?.first
-                    ?: stringResource(R.string.setting_language_en)
-            },
+            subtitle = options.firstOrNull { it.second == appLocale }?.first
+                ?: stringResource(R.string.setting_language_en),
             expanded = expanded,
             onClick = { expanded = !expanded }
         )
@@ -247,12 +240,12 @@ fun SettingsLanguageItem(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { pending = value }
-                            .padding(vertical = 6.dp),
+                            .dsClickable(shape = RoundedCornerShape(10.dp)) { pending = value }
+                            .padding(vertical = 6.dp, horizontal = KonamikuSpacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
                     ) {
-                        RadioButton(selected = pending == value, onClick = { pending = value })
+                        DsRadioButton(selected = pending == value)
                         Text(label, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
@@ -305,7 +298,7 @@ fun SettingsLogLevelItem(
 
     Column {
         SettingsActionRow(
-            icon = Icons.Filled.Build,
+            icon = DsIcons.log(),
             title = stringResource(R.string.setting_log_level),
             subtitle = stringResource(currentLabel),
             expanded = expanded,
@@ -334,12 +327,12 @@ fun SettingsLogLevelItem(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSelect(value) }
-                            .padding(vertical = 6.dp),
+                            .dsClickable(shape = RoundedCornerShape(10.dp)) { onSelect(value) }
+                            .padding(vertical = 6.dp, horizontal = KonamikuSpacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
                     ) {
-                        RadioButton(selected = level == value, onClick = { onSelect(value) })
+                        DsRadioButton(selected = level == value)
                         Text(stringResource(labelRes), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
@@ -357,46 +350,31 @@ fun SettingsOobeRerunItem(
     val scope = rememberCoroutineScope()
 
     if (showOobeDialog) {
-        AlertDialog(
+        DsAlertDialog(
             onDismissRequest = { showOobeDialog = false },
-            shape = AppTokens.shapes.panel,
-            icon = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_launcher_foreground),
-                    contentDescription = null,
-                    modifier = Modifier.size(32.dp)
-                )
-            },
-            title = { Text(stringResource(R.string.app_name)) },
-            text = { Text(stringResource(R.string.setting_oobe_rerun_confirm)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showOobeDialog = false
-                    scope.launch {
-                        dataStore.saveSetupVersion(-1L)
-                        (context as? Activity)?.let { act ->
-                            act.finishAffinity()
-                            act.startActivity(
-                                Intent(act, act::class.java).addFlags(
-                                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                                )
+            title = stringResource(R.string.app_name),
+            message = stringResource(R.string.setting_oobe_rerun_confirm),
+            confirmText = stringResource(R.string.card_add_confirm),
+            onConfirm = {
+                showOobeDialog = false
+                scope.launch {
+                    dataStore.saveSetupVersion(-1L)
+                    (context as? Activity)?.let { act ->
+                        act.finishAffinity()
+                        act.startActivity(
+                            Intent(act, act::class.java).addFlags(
+                                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                             )
-                        }
+                        )
                     }
-                }) {
-                    Text(stringResource(R.string.card_add_confirm))
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showOobeDialog = false }) {
-                    Text(stringResource(R.string.card_add_cancel))
-                }
-            }
+            dismissText = stringResource(R.string.card_add_cancel)
         )
     }
 
     SettingsActionRow(
-        icon = Icons.Outlined.Dashboard,
+        icon = DsIcons.restart(),
         title = stringResource(R.string.setting_oobe_rerun),
         subtitle = stringResource(R.string.setting_oobe_rerun_desc),
         onClick = { showOobeDialog = true }

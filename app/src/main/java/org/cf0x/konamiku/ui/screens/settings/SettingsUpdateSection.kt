@@ -19,16 +19,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,6 +37,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.shape.RoundedCornerShape
+import org.cf0x.konamiku.data.DesignSystem
+import org.cf0x.konamiku.ui.components.DsAlertDialog
+import org.cf0x.konamiku.ui.components.DsDivider
+import org.cf0x.konamiku.ui.components.DsGroup
+import org.cf0x.konamiku.ui.components.DsItem
+import org.cf0x.konamiku.ui.components.DsProgressIndicator
+import org.cf0x.konamiku.ui.components.dsClickable
+import org.cf0x.konamiku.ui.components.DsRadioButton
+import org.cf0x.konamiku.ui.components.DsText
+import org.cf0x.konamiku.ui.components.DsTextKind
+import org.cf0x.konamiku.ui.theme.DsIcons
+import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -113,79 +120,70 @@ fun SettingsUpdateGroup(
     )
 
     if (downloadState.phase == UpdateDownloadService.Phase.DOWNLOADING) {
-        AlertDialog(
+        DsAlertDialog(
             onDismissRequest = {},
-            shape = AppTokens.shapes.panel,
-            title = { Text(stringResource(R.string.update_title)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.update_downloading, downloadState.percent))
-                    Spacer(Modifier.height(KonamikuSpacing.md))
-                    LinearProgressIndicator(
-                        progress = { downloadState.percent / 100f },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { UpdateDownloadService.cancel(context) }) {
-                    Text(stringResource(R.string.update_cancel))
-                }
+            title = stringResource(R.string.update_title),
+            confirmText = stringResource(R.string.update_cancel),
+            onConfirm = { UpdateDownloadService.cancel(context) }
+        ) {
+            Text(stringResource(R.string.update_downloading, downloadState.percent))
+            Spacer(Modifier.height(KonamikuSpacing.md))
+            if (LocalDesignSystem.current == DesignSystem.COUI) {
+                DsProgressIndicator(
+                    progress = downloadState.percent / 100f,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+            } else {
+                LinearProgressIndicator(
+                    progress = { downloadState.percent / 100f },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
-        )
+        }
     } else if (downloadState.phase == UpdateDownloadService.Phase.INSTALLING) {
-        AlertDialog(
+        DsAlertDialog(
             onDismissRequest = {},
-            shape = AppTokens.shapes.panel,
-            title = { Text(stringResource(R.string.update_title)) },
-            text = { Text(stringResource(R.string.update_installing)) },
-            confirmButton = {
-                TextButton(onClick = { UpdateDownloadService.cancel(context) }) {
-                    Text(stringResource(R.string.update_cancel))
-                }
-            }
+            title = stringResource(R.string.update_title),
+            message = stringResource(R.string.update_installing),
+            confirmText = stringResource(R.string.update_cancel),
+            onConfirm = { UpdateDownloadService.cancel(context) }
         )
     }
 
     if (downloadState.phase == UpdateDownloadService.Phase.FAILED) {
-        AlertDialog(
+        DsAlertDialog(
             onDismissRequest = { UpdateDownloadService.consumeFailure() },
-            shape = AppTokens.shapes.panel,
-            title = { Text(stringResource(R.string.update_install_failed)) },
-            text = { Text(downloadState.message ?: stringResource(R.string.update_install_failed_desc)) },
-            confirmButton = {
-                TextButton(
-                    enabled = lastDownload != null,
-                    onClick = {
-                        val req = lastDownload ?: return@TextButton
-                        UpdateDownloadService.consumeFailure()
-                        UpdateDownloadService.start(context, req.first, req.second, req.third)
-                    }
-                ) { Text(stringResource(R.string.update_retry)) }
+            title = stringResource(R.string.update_install_failed),
+            message = downloadState.message ?: stringResource(R.string.update_install_failed_desc),
+            confirmText = stringResource(R.string.update_retry),
+            confirmEnabled = lastDownload != null,
+            onConfirm = {
+                val req = lastDownload ?: return@DsAlertDialog
+                UpdateDownloadService.consumeFailure()
+                UpdateDownloadService.start(context, req.first, req.second, req.third)
             },
-            dismissButton = {
-                Row {
-                    TextButton(
-                        enabled = !downloadState.sourceUrl.isNullOrBlank(),
+            dismissText = stringResource(R.string.update_dismiss),
+            onDismiss = { UpdateDownloadService.consumeFailure() }
+        ) {
+            val url = downloadState.sourceUrl
+            if (!url.isNullOrBlank()) {
+                DsGroup {
+                    DsItem(
+                        title = stringResource(R.string.update_open_browser),
+                        showArrow = true,
                         onClick = {
-                            val url = downloadState.sourceUrl
                             UpdateDownloadService.consumeFailure()
-                            if (!url.isNullOrBlank()) {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    )
-                                }
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
                             }
                         }
-                    ) { Text(stringResource(R.string.update_open_browser)) }
-                    TextButton(onClick = { UpdateDownloadService.consumeFailure() }) {
-                        Text(stringResource(R.string.update_dismiss))
-                    }
+                    )
                 }
             }
-        )
+        }
     }
 
     var currentChangelog by remember { mutableStateOf<Changelog?>(null) }
@@ -232,7 +230,7 @@ fun SettingsUpdateGroup(
                         val changelog = currentChangelog
                         if (changelog != null) {
                             Spacer(Modifier.height(KonamikuSpacing.sm))
-                            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                            DsDivider()
                             Spacer(Modifier.height(KonamikuSpacing.xs))
                             Text(
                                 "${changelog.version_name} · ${changelog.date}",
@@ -357,7 +355,7 @@ fun SettingsUpdateGroup(
         items = listOf(
             {
                 SettingsActionRow(
-                    icon = Icons.Outlined.SystemUpdate,
+                    icon = DsIcons.update(),
                     title = stringResource(R.string.setting_update_check_now),
                     subtitle = if (checking) "..." else stringResource(R.string.setting_update_check_now_desc),
                     onClick = {
@@ -397,12 +395,10 @@ fun SettingsUpdateGroup(
             {
                 Column {
                     SettingsActionRow(
-                        icon = Icons.Outlined.Schedule,
+                        icon = DsIcons.schedule(),
                         title = stringResource(R.string.setting_update_interval),
-                        subtitle = if (intervalExpanded) null else {
-                            intervalOptions.firstOrNull { it.first == interval }?.second
-                                ?: stringResource(R.string.setting_update_interval_off)
-                        },
+                        subtitle = intervalOptions.firstOrNull { it.first == interval }?.second
+                            ?: stringResource(R.string.setting_update_interval_off),
                         expanded = intervalExpanded,
                         onClick = { intervalExpanded = !intervalExpanded }
                     )
@@ -422,26 +418,19 @@ fun SettingsUpdateGroup(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable {
+                                        .dsClickable(shape = RoundedCornerShape(10.dp)) {
                                             intervalExpanded = false
                                             scope.launch {
                                                 dataStore.saveUpdateInterval(value)
                                                 UpdateManager.schedule(context, value)
                                             }
                                         }
-                                        .padding(vertical = 6.dp),
+                                        .padding(vertical = 6.dp, horizontal = KonamikuSpacing.xs),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
                                 ) {
-                                    RadioButton(
-                                        selected = interval == value,
-                                        onClick = {
-                                            intervalExpanded = false
-                                            scope.launch {
-                                                dataStore.saveUpdateInterval(value)
-                                                UpdateManager.schedule(context, value)
-                                            }
-                                        }
+                                    DsRadioButton(
+                                        selected = interval == value
                                     )
                                     Text(label, style = MaterialTheme.typography.bodyMedium)
                                 }
@@ -453,9 +442,9 @@ fun SettingsUpdateGroup(
             {
                 Column {
                     SettingsActionRow(
-                        icon = Icons.Outlined.Link,
+                        icon = DsIcons.link(),
                         title = stringResource(R.string.setting_update_urls),
-                        subtitle = if (urlExpanded) null else if (updateMode == UpdateMode.PROXY) "GH-Proxy" else "GitHub",
+                        subtitle = if (updateMode == UpdateMode.PROXY) "GH-Proxy" else "GitHub",
                         expanded = urlExpanded,
                         onClick = { urlExpanded = !urlExpanded }
                     )
@@ -532,11 +521,11 @@ private fun UpdateUrlEditor(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { selectedMode = mode }
-                    .padding(vertical = 6.dp),
+                    .dsClickable(shape = RoundedCornerShape(10.dp)) { selectedMode = mode }
+                    .padding(vertical = 6.dp, horizontal = KonamikuSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                RadioButton(selected = selectedMode == mode, onClick = { selectedMode = mode })
+                DsRadioButton(selected = selectedMode == mode)
                 Text(
                     text = label,
                     style = MaterialTheme.typography.bodyMedium,

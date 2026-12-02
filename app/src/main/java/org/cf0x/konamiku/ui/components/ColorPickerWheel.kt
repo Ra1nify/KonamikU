@@ -1,17 +1,22 @@
 package org.cf0x.konamiku.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +42,13 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.TextFieldValue
+import org.cf0x.konamiku.R
+import org.cf0x.konamiku.data.DesignSystem
+import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -93,13 +104,25 @@ fun ColorPickerWheel(
         }
     }
 
+    val isCoui = LocalDesignSystem.current == DesignSystem.COUI
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp
+    // CouiBottomSheet does not scroll vertically, so bound wheel size statically to fit with Hex row.
+    val wheelMaxSize = if (isCoui) {
+        (screenHeightDp * 0.30f).dp.coerceIn(180.dp, 250.dp)
+    } else {
+        (screenHeightDp * 0.36f).dp.coerceIn(200.dp, 300.dp)
+    }
+
     Column(
-        modifier            = modifier.fillMaxWidth(),
+        modifier            = modifier
+            .fillMaxWidth()
+            .then(if (isCoui) Modifier.padding(top = 4.dp) else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(if (isCoui) 12.dp else 16.dp)
     ) {
         BoxWithConstraints(
             modifier = Modifier
+                .widthIn(max = wheelMaxSize)
                 .fillMaxWidth()
                 .aspectRatio(1f)
         ) {
@@ -213,60 +236,108 @@ fun ColorPickerWheel(
             }
         }
 
-        Row(
-            modifier              = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment     = Alignment.CenterVertically
-        ) {
-            Surface(
-                modifier        = Modifier.size(48.dp),
-                shape           = org.cf0x.konamiku.ui.theme.AppTokens.shapes.control,
-                color           = currentColor,
-                border          = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {}
-
-            OutlinedTextField(
-                value         = hexInput,
-                onValueChange = { input ->
-                    isEditingHex = true
-                    hexError     = false
-                    val clean    = input.filter {
-                        it.isDigit() || it in 'A'..'F' || it in 'a'..'f' || it == '#'
-                    }
-                    hexInput = if (clean.startsWith("#")) clean.take(7)
-                    else "#${clean.take(6)}"
-                },
-                label          = { Text("Hex") },
-                placeholder    = { Text("#6750A4") },
-                singleLine     = true,
-                shape          = org.cf0x.konamiku.ui.theme.AppTokens.shapes.control,
-                isError        = hexError,
-                supportingText = if (hexError) {{ Text("Invalid hex, format: #RRGGBB") }} else null,
-                textStyle      = MaterialTheme.typography.bodyLarge.merge(
-                    org.cf0x.konamiku.ui.theme.MonospaceNumericStyle
-                ),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType   = KeyboardType.Ascii,
-                    capitalization = KeyboardCapitalization.Characters,
-                    imeAction      = ImeAction.Done
-                ),
-                keyboardActions = KeyboardActions(
-                    onDone = {
-                        val parsed = parseHexColor(hexInput)
+        if (LocalDesignSystem.current == DesignSystem.COUI) {
+            var editHexOpen by remember { mutableStateOf(false) }
+            var hexField by remember(editHexOpen) { mutableStateOf(TextFieldValue(hexInput)) }
+            DsGroup(modifier = Modifier.fillMaxWidth()) {
+                DsItem(
+                    title = "Hex",
+                    summary = hexInput,
+                    icon = {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .background(currentColor, CircleShape)
+                        )
+                    },
+                    showArrow = true,
+                    onClick = { editHexOpen = true }
+                )
+            }
+            if (editHexOpen) {
+                val parsed = parseHexColor(hexField.text)
+                DsInputDialog(
+                    value = hexField,
+                    onValueChange = { next ->
+                        val clean = next.text.filter {
+                            it.isDigit() || it in 'A'..'F' || it in 'a'..'f' || it == '#'
+                        }
+                        val formatted = if (clean.startsWith("#")) clean.take(7) else "#${clean.take(6)}"
+                        hexField = next.copy(text = formatted.uppercase())
+                    },
+                    onDismissRequest = { editHexOpen = false },
+                    title = "Hex",
+                    placeholder = "#6750A4",
+                    confirmText = stringResource(R.string.card_add_confirm),
+                    confirmEnabled = parsed != null,
+                    onConfirm = {
                         if (parsed != null) {
                             val arr = FloatArray(3)
                             android.graphics.Color.colorToHSV(parsed.toArgb(), arr)
-                            hue      = arr[0]; sat = arr[1]; bri = arr[2]
+                            hue = arr[0]; sat = arr[1]; bri = arr[2]
                             hexError = false
-                        } else {
-                            hexError = true
                         }
-                        isEditingHex = false
-                        focusManager.clearFocus()
-                    }
-                ),
-                modifier = Modifier.weight(1f)
-            )
+                        editHexOpen = false
+                    },
+                    dismissText = stringResource(R.string.card_add_cancel)
+                )
+            }
+        } else {
+            Row(
+                modifier              = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment     = Alignment.CenterVertically
+            ) {
+                Surface(
+                    modifier        = Modifier.size(48.dp),
+                    shape           = org.cf0x.konamiku.ui.theme.AppTokens.shapes.control,
+                    color           = currentColor,
+                    border          = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {}
+
+                OutlinedTextField(
+                    value         = hexInput,
+                    onValueChange = { input ->
+                        isEditingHex = true
+                        hexError     = false
+                        val clean    = input.filter {
+                            it.isDigit() || it in 'A'..'F' || it in 'a'..'f' || it == '#'
+                        }
+                        hexInput = if (clean.startsWith("#")) clean.take(7)
+                        else "#${clean.take(6)}"
+                    },
+                    label          = { Text("Hex") },
+                    placeholder    = { Text("#6750A4") },
+                    singleLine     = true,
+                    shape          = org.cf0x.konamiku.ui.theme.AppTokens.shapes.control,
+                    isError        = hexError,
+                    supportingText = if (hexError) {{ Text("Invalid hex, format: #RRGGBB") }} else null,
+                    textStyle      = MaterialTheme.typography.bodyLarge.merge(
+                        org.cf0x.konamiku.ui.theme.MonospaceNumericStyle
+                    ),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType   = KeyboardType.Ascii,
+                        capitalization = KeyboardCapitalization.Characters,
+                        imeAction      = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            val parsed = parseHexColor(hexInput)
+                            if (parsed != null) {
+                                val arr = FloatArray(3)
+                                android.graphics.Color.colorToHSV(parsed.toArgb(), arr)
+                                hue      = arr[0]; sat = arr[1]; bri = arr[2]
+                                hexError = false
+                            } else {
+                                hexError = true
+                            }
+                            isEditingHex = false
+                            focusManager.clearFocus()
+                        }
+                    ),
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }

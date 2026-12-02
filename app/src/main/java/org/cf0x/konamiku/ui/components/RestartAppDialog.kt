@@ -1,8 +1,5 @@
 package org.cf0x.konamiku.ui.components
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import org.cf0x.konamiku.R
@@ -21,14 +18,11 @@ import org.cf0x.konamiku.R
  */
 @Composable
 fun RestartAppDialog(onConfirm: () -> Unit) {
-    AlertDialog(
+    DsAlertDialog(
         onDismissRequest = {},
-        title   = { Text(stringResource(R.string.restart_app_dialog_title)) },
-        text    = { Text(stringResource(R.string.restart_app_dialog_msg)) },
-        confirmButton = {
-            Button(onClick = onConfirm) {
-                Text(stringResource(R.string.restart_app_dialog_confirm))
-            }
-        }
+        title = stringResource(R.string.restart_app_dialog_title),
+        message = stringResource(R.string.restart_app_dialog_msg),
+        confirmText = stringResource(R.string.restart_app_dialog_confirm),
+        onConfirm = onConfirm
     )
 }

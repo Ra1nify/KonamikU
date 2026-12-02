@@ -7,7 +7,7 @@
     <string name="card_add_title">Ajouter une carte</string>
     <string name="card_add_name_label">Nom de la carte</string>
     <string name="card_add_name_placeholder">ex. Ma Suica</string>
-    <string name="card_add_idm_label">IDm (16 caractères hex)</string>
+    <string name="card_add_idm_label">IDm</string>
     <string name="card_add_idm_placeholder">012E456789ABCDEF</string>
     <string name="card_add_idm_scanning">Scan…</string>
     <string name="card_add_idm_scanning_hint">Tenez la carte près du capteur NFC</string>
@@ -19,6 +19,8 @@
     <string name="cards_empty_title">Aucune carte</string>
     <string name="cards_empty_hint">Appuyez sur + pour ajouter une carte</string>
     <string name="card_action_delete">Supprimer</string>
+    <string name="card_action_edit">Modifier</string>
+    <string name="card_edit_title">Modifier la carte</string>
     <string name="card_action_activate">Activer</string>
     <string name="card_action_stop">Arrêter</string>
     <string name="card_delete_title">Supprimer la carte</string>
@@ -60,6 +62,12 @@
     <string name="setting_color_system">Accent système</string>
     <string name="setting_color_custom">Personnalisé</string>
     <string name="setting_personalization">Personnalisation</string>
+    <string name="setting_design_system">Langage visuel</string>
+    <string name="setting_design_material_you">Material You</string>
+    <string name="setting_design_coui">COUI-Kit</string>
+    <string name="setting_coui_color_mode">Mode COUI-Kit</string>
+    <string name="setting_coui_color_native">Native</string>
+    <string name="setting_coui_color_accent">Monet</string>
     <string name="setting_theme_mode">Mode thème</string>
     <string name="setting_theme_system">Suivre le système</string>
     <string name="setting_theme_light">Clair</string>
@@ -82,7 +90,7 @@
     <string name="setting_language">Langue de l\'appli</string>
     <string name="setting_language_system">Par défaut du système</string>
 
-    <string name="status_root">Statut Root</string>
+    <string name="status_root">Root</string>
     <string name="status_root_unknown_provider">Fournisseur inconnu</string>
     <string name="toast_nfc_already_on">NFC déjà activé</string>
     <string name="toast_nfc_enabling">Tentative d\'activation NFC…</string>
@@ -102,9 +110,9 @@
     <string name="toast_nfc_loaded">NFC chargé</string>
     <string name="oobe_status_loading">…</string>
     <string name="tools_id_converter_title">Convertisseur d\'ID</string>
-    <string name="tools_label_idm">IDm (16 hex)</string>
-    <string name="tools_label_kid">Konami ID (16 car.)</string>
-    <string name="tools_label_ac">Code d\'accès (20 chiffres)</string>
+    <string name="tools_label_idm">IDm</string>
+    <string name="tools_label_kid">Konami ID</string>
+    <string name="tools_label_ac">Code d\'accès</string>
     <string name="tools_warn_ambiguous">Deux résultats possibles ; affichage du positif.</string>
     <string name="tools_err_idm_empty">L\'IDm ne peut pas être vide</string>
     <string name="tools_err_idm_length">L\'IDm doit comporter 16 caractères hex</string>
@@ -115,6 +123,7 @@
     <string name="tools_err_kid_length">Doit comporter exactement 16 caractères</string>
     <string name="tools_err_kid_chars">Caractères invalides trouvés</string>
     <string name="tools_err_generic">Échec de la conversion</string>
+    <string name="tools_converter_tip">IDm et Konami ID sont généralement compatibles\nAccess Code ne correspond qu\'à certains serveurs privés\nVérifiez sur la borne concernée</string>
     <string name="greeting">Bonjour</string>
 
     <string name="oobe_welcome_title">Bienvenue sur KonamikU</string>
@@ -175,11 +184,12 @@
     <string name="toast_import_fail_validation">%d carte(s) ignorée(s) (IDm invalide)</string>
     <string name="toast_import_duplicate">%d carte(s) ignorée(s) (doublons)</string>
 
-    <string name="dialog_nfc_enable_title">Activer NFC</string>
+    <string name="dialog_nfc_enable_title">Actualiser NFC</string>
     <string name="dialog_nfc_enable_desc">Activer le service NFC via root ? L\'application peut ne pas répondre brièvement.</string>
-    <string name="dialog_nfc_restart_title">Redémarrer NFC</string>
+    <string name="dialog_nfc_restart_title">Redémarrer le service NFC</string>
     <string name="dialog_nfc_restart_desc">Redémarrer le service NFC via root ?\n\nCela tuera et redémarrera com.android.nfc.</string>
-    <string name="dialog_xposed_refresh_title">Actualiser LSPosed</string>
+    <string name="dialog_xposed_refresh_title">Actualiser l\'état du module</string>
+    <string name="status_xposed_hook">État Hook</string>
     <string name="dialog_xposed_refresh_desc">Re-vérifier l\'état du module LSPosed ?</string>
     <string name="toast_nfc_pid_killed">com.android.nfc pid %s terminé</string>
     <string name="toast_nfc_restarting">com.android.nfc redémarre</string>
@@ -198,4 +208,40 @@
     <string name="setting_background_emu">Émulation en arrière-plan</string>
     <string name="setting_background_emu_desc">Continuer l\'émulation en arrière-plan ou écran verrouillé. Désactiver pour n\'émuler que lorsque l\'application est ouverte.</string>
     <string name="setting_background_emu_warn">Peut causer des conflits avec d\'autres applications NFC. N\'activer que si l\'émulation sur écran verrouillé est nécessaire.</string>
+    <string name="card_search_title">Rechercher</string>
+    <string name="card_search_hint">Rechercher par nom, IDm ou mode</string>
+    <string name="card_search_empty">Aucune carte correspondante</string>
+    <string name="setting_about">À propos</string>
+    <string name="setting_nfc_emulation">NFC et émulation</string>
+    <string name="setting_update_section">Mises à jour</string>
+    <string name="status_native_hcef">HCE-F natif</string>
+    <string name="status_native_02fe_only">Disponible (02FE uniquement)</string>
+    <string name="status_nfc_service">Service NFC</string>
+    <string name="status_nfc_pid">Actif (PID %d)</string>
+    <string name="status_not_running">Arrêté</string>
+    <string name="status_stock_012e">Vérif. 012E stock</string>
+    <string name="status_012e_blocked">Bloqué (Hook requis)</string>
+    <string name="status_012e_allowed">Autorisé</string>
+    <string name="status_xposed_framework">Framework</string>
+    <string name="status_mode_unlock">Déverrouillage 012E</string>
+    <string name="status_unlocked">Déverrouillé</string>
+    <string name="status_locked_native">Verrouillé (02FE uniquement)</string>
+    <string name="mode_custom">Personnalisé</string>
+    <string name="card_adv_title">Émulation avancée</string>
+    <string name="card_adv_spoof_02fe">IDm Head Fallback</string>
+    <string name="card_adv_spoof_02fe_desc">Rétrograder le préfixe en 02FE pour compatibilité</string>
+    <string name="card_adv_felica_cmd">Gérer les trames FeliCa</string>
+    <string name="card_adv_felica_cmd_desc">Répondre à 0x06/0x08 avec les blocs 0x82/0x83</string>
+    <string name="card_adv_dfc">DFC émetteur</string>
+    <string name="card_adv_dfc_none">Par défaut (0000)</string>
+    <string name="card_adv_spad0">SPAD0 personnalisé</string>
+    <string name="card_adv_spad0_placeholder">32 hexadécimaux (optionnel)</string>
+    <string name="tools_diag_title">Diagnostics carte &amp; TLV</string>
+    <string name="tools_diag_tlv_label">Capture NCI PMm</string>
+    <string name="tools_diag_tlv_empty">Aucune capture NCI</string>
+    <string name="tools_diag_frames_empty">Aucune trame FeliCa capturée</string>
+    <string name="tools_diag_clear">Effacer</string>
+    <string name="card_spec_block_on">Réponse blocs</string>
+    <string name="card_spec_passthrough">Direct</string>
+    <string name="card_adv_locked_hint">Xposed requis pour désactiver le fallback</string>
 </resources>

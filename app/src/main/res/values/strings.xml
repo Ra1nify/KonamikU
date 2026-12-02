@@ -9,7 +9,7 @@
     <string name="card_add_title">Add New Card</string>
     <string name="card_add_name_label">Card Name</string>
     <string name="card_add_name_placeholder">e.g. My Suica</string>
-    <string name="card_add_idm_label">IDm (16 Hex chars)</string>
+    <string name="card_add_idm_label">IDm</string>
     <string name="card_add_idm_placeholder">012E456789ABCDEF</string>
     <string name="card_add_idm_scanning">Scanning…</string>
     <string name="card_add_idm_scanning_hint">Hold card near NFC sensor</string>
@@ -21,6 +21,8 @@
     <string name="cards_empty_title">No cards yet</string>
     <string name="cards_empty_hint">Tap + to add a card</string>
     <string name="card_action_delete">Delete</string>
+    <string name="card_action_edit">Edit</string>
+    <string name="card_edit_title">Edit Card</string>
     <string name="card_action_activate">Activate</string>
     <string name="card_action_stop">Stop</string>
     <string name="card_delete_title">Delete Card</string>
@@ -39,25 +41,37 @@
     <string name="notif_action_switch_mode">Switch Mode</string>
     <string name="notif_action_next_card">Next Card</string>
 
+    <string name="status_nfc">NFC</string>
+    <string name="status_nfc_status">Status</string>
     <string name="status_nfc_rf">NFC Radio</string>
     <string name="status_lsposed">LSPosed</string>
-    <string name="status_pmmtool">PMm Tool</string>
+    <string name="status_pmmtool">PMm</string>
     <string name="status_hcef">HCE-F</string>
+    <string name="status_hcef_unsupported">Not Support</string>
     <string name="status_available">Available</string>
     <string name="status_unavailable">Unavailable</string>
+    <string name="status_ready">Ready</string>
+    <string name="status_none">None</string>
+    <string name="status_on">ON</string>
+    <string name="status_off">OFF</string>
+    <string name="status_needs_restart_short">Restart NFC</string>
+    <string name="status_version">Version</string>
+    <string name="status_nfc_pid_label">NFC Pid</string>
+    <string name="status_nfc_chip">NFC Chip</string>
     <string name="status_injected">Injected</string>
     <string name="status_not_injected">Not injected</string>
-    <string name="status_pmm_installed">Injected</string>
-    <string name="status_pmm_waiting">Waiting for NFC stack</string>
-    <string name="status_pmm_no_symbol">Symbol not found</string>
-    <string name="status_pmm_hook_failed">Hook rejected</string>
-    <string name="status_pmm_idle">Not loaded</string>
-    <string name="status_pmm_jni_unavailable">JNI not bound</string>
-    <string name="status_pmm_jni_unavailable_hint">libpmm.so could not be bound in the NFC process. Check the Xposed scope and logcat.</string>
-    <string name="status_hcef_runtime">HCE-F service</string>
+    <string name="status_pmm_installed">Active</string>
+    <string name="status_pmm_waiting">Waiting</string>
+    <string name="status_pmm_no_symbol">No Symbol</string>
+    <string name="status_pmm_hook_failed">Hook Failed</string>
+    <string name="status_pmm_idle">Idle</string>
+    <string name="status_pmm_disabled">Disabled</string>
+    <string name="status_pmm_jni_unavailable">No JNI</string>
+    <string name="status_pmm_jni_unavailable_hint">libpmm.so not bound in NFC process.</string>
+    <string name="status_hcef_runtime">Runtime</string>
     <string name="status_pmm_waiting_hint">Tap a card once to finish setup.</string>
-    <string name="status_pmm_no_symbol_hint">This device\'s NFC stack does not export the target symbol; the hook cannot be installed here.</string>
-    <string name="status_pmm_hook_failed_hint">The symbol was found but the patch was refused. A ROM update may have changed the function.</string>
+    <string name="status_pmm_no_symbol_hint">Target symbol not exported by NFC stack.</string>
+    <string name="status_pmm_hook_failed_hint">Symbol found; patch rejected.</string>
     <string name="status_pmm_idle_hint">Disabled in settings.</string>
     <string name="status_rf_on">Enabled</string>
     <string name="status_rf_off">Disabled</string>
@@ -74,12 +88,18 @@
     <string name="setting_color_system">System Accent</string>
     <string name="setting_color_custom">Custom Pick</string>
     <string name="setting_personalization">Personalization</string>
+    <string name="setting_design_system">Design Language</string>
+    <string name="setting_design_material_you">Material You</string>
+    <string name="setting_design_coui">COUI-Kit</string>
+    <string name="setting_coui_color_mode">COUI-Kit Mode</string>
+    <string name="setting_coui_color_native">Native</string>
+    <string name="setting_coui_color_accent">Monet</string>
     <string name="setting_theme_mode">Theme Mode</string>
     <string name="setting_theme_system">Follow System</string>
     <string name="setting_theme_light">Light</string>
     <string name="setting_theme_dark">Dark</string>
     <string name="setting_theme_expressive">Material You Expressive</string>
-    <string name="setting_theme_expressive_desc">Enable bolder shapes and tighter, bold typography.</string>
+    <string name="setting_theme_expressive_desc">Expressive shapes and typography</string>
     <string name="setting_palette_style">Color Palette Style</string>
     <string name="setting_palette_style_tonalspot">Tonal Spot</string>
     <string name="setting_palette_style_neutral">Neutral</string>
@@ -89,12 +109,12 @@
     <string name="setting_palette_style_fidelity">Fidelity</string>
     <string name="setting_palette_style_rainbow">Rainbow</string>
     <string name="setting_nfc_default">Default Payment App</string>
-    <string name="setting_nfc_default_desc">Manage which app handles standard NFC payments.</string>
+    <string name="setting_nfc_default_desc">System default NFC payment app</string>
     <string name="status_xposed_needs_restart">Module active — restart NFC process to apply.</string>
 
     <string name="setting_background_emu">Background Emulation</string>
-    <string name="setting_background_emu_desc">Keep simulating when app is in background or screen is off. Disable to simulate only while the app is open.</string>
-    <string name="setting_background_emu_warn">May cause NFC service conflicts with other apps. Only enable if you need lock-screen emulation.</string>
+    <string name="setting_background_emu_desc">Keep emulating in background or lock screen</string>
+    <string name="setting_background_emu_warn">May conflict with other NFC apps</string>
 
     <string name="setting_language_system_managed">Managed by system settings</string>
     <string name="setting_language">App Language</string>
@@ -107,7 +127,7 @@
     <string name="setting_language_fr" translatable="false">Français</string>
     <string name="setting_language_en" translatable="false">English</string>
 
-    <string name="status_root">Root Status</string>
+    <string name="status_root">Root</string>
     <string name="status_root_unknown_provider">Unknown provider</string>
     <string name="toast_nfc_already_on">NFC is already enabled</string>
     <string name="toast_nfc_enabling">Attempting to enable NFC…</string>
@@ -115,18 +135,18 @@
     <string name="toast_nfc_enable_fail">Failed to enable NFC</string>
     <string name="toast_root_no_permission">No root permission</string>
     <string name="toast_nfc_was_dead">NFC service not running, restarting…</string>
-    <string name="toast_nfc_killed">NFC service terminated, restarting… (pid:%s)</string>
-    <string name="toast_nfc_restart_failed">Failed to restart NFC service (pid:%s)</string>
-    <string name="toast_nfc_restarted">NFC service restarted (pid:%1$s→%2$s)</string>
+    <string name="toast_nfc_killed">NFC restarting, PID %s</string>
+    <string name="toast_nfc_restart_failed">NFC restart failed, PID %s</string>
+    <string name="toast_nfc_restarted">NFC restarted: %1$s → %2$s</string>
     <string name="toast_xposed_refreshing">Refreshing module status…</string>
     <string name="toast_mode_locked">Module inactive · Native mode only</string>
     <string name="setting_dev_force_emu">Native HCE-F device</string>
-    <string name="setting_dev_force_emu_desc">Unlock all emulation modes on native HCE-F devices.</string>
+    <string name="setting_dev_force_emu_desc">Unlock all emulation modes</string>
 
     <string name="tools_id_converter_title">ID Converter</string>
-    <string name="tools_label_idm">IDm (16 hex chars)</string>
-    <string name="tools_label_kid">Konami ID (16 chars)</string>
-    <string name="tools_label_ac">Access Code (20 digits)</string>
+    <string name="tools_label_idm">IDm</string>
+    <string name="tools_label_kid">Konami ID</string>
+    <string name="tools_label_ac">Access Code</string>
     <string name="tools_warn_ambiguous">Two results possible; showing positive.</string>
     <string name="tools_err_idm_empty">IDm cannot be empty</string>
     <string name="tools_err_idm_length">IDm must be 16 hex chars</string>
@@ -137,6 +157,7 @@
     <string name="tools_err_kid_length">Must be exactly 16 chars</string>
     <string name="tools_err_kid_chars">Invalid characters found</string>
     <string name="tools_err_generic">Conversion failed</string>
+    <string name="tools_converter_tip">IDm and Konami ID are generally compatible\nAccess Code only matches certain private servers\nCab verification required</string>
     <string name="tile_label" translatable="false">KonamikU</string>
     <string name="toast_idm_scanned">IDm: %1$s</string>
     <string name="toast_nfc_loaded">NFC Loaded</string>
@@ -174,26 +195,27 @@
     <string name="setting_update_latency">Check Latency</string>
     <string name="setting_update_latency_testing">Testing...</string>
     <string name="setting_update_new_title">Update Available</string>
-    <string name="setting_update_new_msg">KonamikU %s is now available. Open browser to download?</string>
-    <string name="setting_update_no_update">You\'re up to date</string>
+    <string name="setting_update_new_msg">KonamikU %s available</string>
+    <string name="setting_update_no_update">Up to date</string>
     <string name="setting_update_download">Download</string>
     <string name="setting_update_later">Later</string>
-    <string name="setting_update_err_network">Network unreachable. Check your connection, or switch the update source in Settings.</string>
-    <string name="setting_update_err_blocked">The update source refused the request (rate-limited). Try again later, or switch the update source.</string>
-    <string name="setting_update_err_not_found">Update information not found. The server has not published it yet.</string>
-    <string name="setting_update_err_invalid">The update information is malformed. This is a server-side problem, please report it.</string>
+    <string name="setting_update_err_network">Network unreachable.</string>
+    <string name="setting_update_err_blocked">Update source rate-limited.</string>
+    <string name="setting_update_err_not_found">Update manifest not found.</string>
+    <string name="setting_update_err_invalid">Malformed update manifest.</string>
     <string name="setting_update_err_nourl">No update URL configured.</string>
-    <string name="update_title">KonamikU update</string>
+    <string name="update_title">KonamikU Update</string>
     <string name="update_downloading">Downloading… %1$d%%</string>
     <string name="update_downloading_retry">Mirror unavailable, retrying direct… %1$d%%</string>
     <string name="update_installing">Installing…</string>
     <string name="update_cancel">Cancel</string>
     <string name="update_retry">Retry</string>
     <string name="update_open_browser">Open in browser</string>
-    <string name="update_dismiss">Dismiss</string>    <string name="update_install_failed">Update failed</string>
-    <string name="update_install_failed_desc">The package could not be installed.</string>
-        <string name="update_err_timeout">Download stalled for 30 seconds. Switch the update source, or open the page in a browser.</string>
-<string name="update_err_download">Download failed. Check your network or switch the update source.</string>
+    <string name="update_dismiss">Dismiss</string>
+    <string name="update_install_failed">Update failed</string>
+    <string name="update_install_failed_desc">Package installation failed.</string>
+    <string name="update_err_timeout">Download timed out.</string>
+    <string name="update_err_download">Download failed.</string>
     <string name="update_err_permission">Allow KonamikU to install unknown apps, then try again.</string>
     <string name="update_err_install">Installation was rejected by the system.</string>
     <string name="notif_channel_update">App updates</string>
@@ -217,14 +239,15 @@
     <string name="toast_export_empty">No cards to export</string>
     <string name="toast_import_success">Imported %d card(s)</string>
     <string name="toast_import_fail_parse">Invalid JSON file</string>
-    <string name="toast_import_fail_validation">%d card(s) skipped (invalid IDm)</string>
-    <string name="toast_import_duplicate">%d card(s) skipped (duplicates)</string>
+    <string name="toast_import_fail_validation">%d skipped, invalid IDm</string>
+    <string name="toast_import_duplicate">%d skipped, duplicate</string>
 
-    <string name="dialog_nfc_enable_title">Enable NFC</string>
-    <string name="dialog_nfc_enable_desc">Enable NFC service via root? The app may become unresponsive briefly.</string>
-    <string name="dialog_nfc_restart_title">Restart NFC</string>
-    <string name="dialog_nfc_restart_desc">Restart NFC service via root?\n\nThis will kill and restart com.android.nfc.</string>
-    <string name="dialog_xposed_refresh_title">Refresh LSPosed</string>
+    <string name="dialog_nfc_enable_title">Refresh NFC</string>
+    <string name="dialog_nfc_enable_desc">Enable NFC service via root?</string>
+    <string name="dialog_nfc_restart_title">Restart NFC Service</string>
+    <string name="dialog_nfc_restart_desc">Kill and restart com.android.nfc via root?</string>
+    <string name="dialog_xposed_refresh_title">Refresh Module Status</string>
+    <string name="status_xposed_hook">Hook Status</string>
     <string name="dialog_xposed_refresh_desc">Re-check LSPosed module status?</string>
     <string name="toast_nfc_pid_killed">com.android.nfc pid %s killed</string>
     <string name="toast_nfc_restarting">com.android.nfc restarting</string>
@@ -236,7 +259,7 @@
     <string name="restart_app_dialog_title">Restart needed</string>
 
     <string name="setting_log_level">Log level</string>
-    <string name="setting_log_level_desc">Off by default to save power. Raise it only while investigating.</string>
+    <string name="setting_log_level_desc">Diagnostic log verbosity</string>
     <string name="setting_log_none">None</string>
     <string name="setting_log_error">Error</string>
     <string name="setting_log_warning">Warning</string>
@@ -245,7 +268,47 @@
     <string name="setting_log_verbose">Verbose</string>
 
     <string name="setting_pmm_title">PMm Tool</string>
-    <string name="setting_pmm_desc">Replaces PMm parameters. Required for certain card readers.</string>
+    <string name="setting_pmm_desc">Patch FeliCa PMm bytes</string>
 
     <string name="setting_pmm_restart_msg">Restart NFC service for the change to take effect?</string>
+    <string name="card_search_title">Search</string>
+    <string name="card_search_hint">Search by name, IDm, or mode</string>
+    <string name="card_search_empty">No matching cards</string>
+    <string name="setting_about">About</string>
+    <string name="setting_nfc_emulation">NFC &amp; Emulation</string>
+    <string name="setting_update_section">Updates</string>
+    <string name="status_native_hcef">Native HCE-F</string>
+    <string name="status_native_02fe_only">02FE only</string>
+    <string name="status_nfc_service">NFC Service</string>
+    <string name="status_nfc_pid">PID %d</string>
+    <string name="status_not_running">Stopped</string>
+    <string name="status_stock_012e">Stock 012E</string>
+    <string name="status_012e_blocked">Blocked</string>
+    <string name="status_012e_allowed">Allowed</string>
+    <string name="status_xposed_framework">Framework</string>
+    <string name="status_mode_unlock">012E Unlock</string>
+    <string name="status_unlocked">Unlocked</string>
+    <string name="status_locked_native">02FE only</string>
+    <string name="mode_custom">Custom</string>
+    <string name="card_adv_title">Advanced Emulation</string>
+    <string name="card_adv_spoof_02fe">IDm Head Override</string>
+    <string name="card_adv_spoof_02fe_desc">Select NFCID2 head prefix</string>
+    <string name="card_adv_felica_cmd">Response Format</string>
+    <string name="card_adv_felica_cmd_desc">Protocol response for read/write commands</string>
+    <string name="card_adv_dfc">Issuer DFC</string>
+    <string name="card_adv_dfc_none">Default 0000</string>
+    <string name="card_adv_spad0">Custom SPAD0</string>
+    <string name="card_adv_spad0_placeholder">32 Hex chars</string>
+    <string name="tools_diag_title">Card &amp; TLV Diagnostics</string>
+    <string name="tools_diag_tlv_label">NCI PMm Snapshot</string>
+    <string name="tools_diag_tlv_empty">No NCI snapshot captured yet</string>
+    <string name="tools_diag_frames_empty">No FeliCa frames captured yet</string>
+    <string name="tools_diag_clear">Clear</string>
+    <string name="card_spec_block_on">FeliCa</string>
+    <string name="card_spec_passthrough">Native</string>
+    <string name="card_spec_dfc_default">Default</string>
+    <string name="card_spec_spad0_blank">Blank</string>
+    <string name="card_adv_format_native">Native (0x06/0x08)</string>
+    <string name="card_adv_format_felica">FeliCa (0x82/0x83)</string>
+    <string name="card_adv_locked_hint">Requires Xposed to disable fallback</string>
 </resources>

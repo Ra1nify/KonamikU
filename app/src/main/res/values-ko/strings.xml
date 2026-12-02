@@ -7,7 +7,7 @@
     <string name="card_add_title">새 카드 추가</string>
     <string name="card_add_name_label">카드 이름</string>
     <string name="card_add_name_placeholder">예: 내 Suica</string>
-    <string name="card_add_idm_label">IDm (16자리 16진수)</string>
+    <string name="card_add_idm_label">IDm</string>
     <string name="card_add_idm_placeholder">012E456789ABCDEF</string>
     <string name="card_add_idm_scanning">스캔 중…</string>
     <string name="card_add_idm_scanning_hint">카드를 NFC 센서에 가까이 대십시오</string>
@@ -19,6 +19,8 @@
     <string name="cards_empty_title">카드가 없습니다</string>
     <string name="cards_empty_hint">+를 눌러 카드 추가</string>
     <string name="card_action_delete">삭제</string>
+    <string name="card_action_edit">편집</string>
+    <string name="card_edit_title">카드 편집</string>
     <string name="card_action_activate">활성화</string>
     <string name="card_action_stop">중지</string>
     <string name="card_delete_title">카드 삭제</string>
@@ -60,6 +62,12 @@
     <string name="setting_color_system">시스템 악센트</string>
     <string name="setting_color_custom">사용자 지정</string>
     <string name="setting_personalization">개인 설정</string>
+    <string name="setting_design_system">디자인 언어</string>
+    <string name="setting_design_material_you">Material You</string>
+    <string name="setting_design_coui">COUI-Kit</string>
+    <string name="setting_coui_color_mode">COUI-Kit 모드</string>
+    <string name="setting_coui_color_native">기본</string>
+    <string name="setting_coui_color_accent">모네</string>
     <string name="setting_theme_mode">테마 모드</string>
     <string name="setting_theme_system">시스템 따르기</string>
     <string name="setting_theme_light">라이트</string>
@@ -82,7 +90,7 @@
     <string name="setting_language">앱 언어</string>
     <string name="setting_language_system">시스템 기본값</string>
 
-    <string name="status_root">Root 상태</string>
+    <string name="status_root">Root</string>
     <string name="status_root_unknown_provider">알 수 없는 제공자</string>
     <string name="toast_nfc_already_on">NFC가 이미 활성화되어 있습니다</string>
     <string name="toast_nfc_enabling">NFC를 활성화하는 중…</string>
@@ -102,9 +110,9 @@
     <string name="toast_nfc_loaded">NFC 로드됨</string>
     <string name="oobe_status_loading">…</string>
     <string name="tools_id_converter_title">ID 변환기</string>
-    <string name="tools_label_idm">IDm (16자리 16진수)</string>
-    <string name="tools_label_kid">Konami ID (16자리)</string>
-    <string name="tools_label_ac">액세스 코드 (20자리)</string>
+    <string name="tools_label_idm">IDm</string>
+    <string name="tools_label_kid">Konami ID</string>
+    <string name="tools_label_ac">액세스 코드</string>
     <string name="tools_warn_ambiguous">두 결과 가능; 양성 결과를 표시합니다.</string>
     <string name="tools_err_idm_empty">IDm이 비어 있습니다</string>
     <string name="tools_err_idm_length">IDm은 16자리 16진수여야 합니다</string>
@@ -115,6 +123,7 @@
     <string name="tools_err_kid_length">정확히 16자리여야 합니다</string>
     <string name="tools_err_kid_chars">잘못된 문자를 찾았습니다</string>
     <string name="tools_err_generic">변환 실패</string>
+    <string name="tools_converter_tip">IDm과 Konami ID는 대체로 호환됩니다\nAccess Code는 일부 사설 서버에서만 일치합니다\n해당 기체에서 확인하세요</string>
     <string name="greeting">안녕하세요</string>
 
     <string name="oobe_welcome_title">KonamikU에 오신 것을 환영합니다</string>
@@ -175,11 +184,12 @@
     <string name="toast_import_fail_validation">%d장의 카드 건너뜀 (IDm 무효)</string>
     <string name="toast_import_duplicate">%d장의 카드 건너뜀 (중복)</string>
 
-    <string name="dialog_nfc_enable_title">NFC 활성화</string>
+    <string name="dialog_nfc_enable_title">NFC 새로고침</string>
     <string name="dialog_nfc_enable_desc">root로 NFC 서비스를 활성화할까요? 앱이 일시적으로 응답하지 않을 수 있습니다.</string>
-    <string name="dialog_nfc_restart_title">NFC 재시작</string>
+    <string name="dialog_nfc_restart_title">NFC 서비스 재시작</string>
     <string name="dialog_nfc_restart_desc">root로 NFC 서비스를 재시작할까요?\n\ncom.android.nfc를 종료하고 다시 시작합니다.</string>
-    <string name="dialog_xposed_refresh_title">LSPosed 새로고침</string>
+    <string name="dialog_xposed_refresh_title">모듈 상태 새로고침</string>
+    <string name="status_xposed_hook">Hook 상태</string>
     <string name="dialog_xposed_refresh_desc">LSPosed 모듈 상태를 다시 확인할까요?</string>
     <string name="toast_nfc_pid_killed">com.android.nfc pid %s 종료됨</string>
     <string name="toast_nfc_restarting">com.android.nfc 재시작 중</string>
@@ -198,4 +208,40 @@
     <string name="setting_background_emu">백그라운드 에뮬레이션</string>
     <string name="setting_background_emu_desc">백그라운드나 잠금 화면에서도 카드 에뮬레이션을 계속합니다. 끄면 앱이 실행 중일 때만 시뮬레이션합니다.</string>
     <string name="setting_background_emu_warn">다른 NFC 앱과 서비스 충돌이 발생할 수 있습니다. 잠금 화면 에뮬레이션이 필요한 경우에만 켜십시오.</string>
+    <string name="card_search_title">검색</string>
+    <string name="card_search_hint">이름, IDm 또는 모드로 검색</string>
+    <string name="card_search_empty">일치하는 카드가 없습니다</string>
+    <string name="setting_about">정보</string>
+    <string name="setting_nfc_emulation">NFC 및 에뮬레이션</string>
+    <string name="setting_update_section">업데이트</string>
+    <string name="status_native_hcef">기본 HCE-F</string>
+    <string name="status_native_02fe_only">사용 가능 (02FE 전용)</string>
+    <string name="status_nfc_service">NFC 서비스</string>
+    <string name="status_nfc_pid">실행 중 (PID %d)</string>
+    <string name="status_not_running">실행 안 됨</string>
+    <string name="status_stock_012e">기본 012E 검사</string>
+    <string name="status_012e_blocked">차단됨 (Hook 필요)</string>
+    <string name="status_012e_allowed">허용됨</string>
+    <string name="status_xposed_framework">프레임워크</string>
+    <string name="status_mode_unlock">012E / 모드 잠금 해제</string>
+    <string name="status_unlocked">잠금 해제됨</string>
+    <string name="status_locked_native">잠김 (02FE 전용)</string>
+    <string name="mode_custom">사용자 지정</string>
+    <string name="card_adv_title">고급 에뮬레이션</string>
+    <string name="card_adv_spoof_02fe">IDm Head Fallback</string>
+    <string name="card_adv_spoof_02fe_desc">호환성을 위해 앞 4자리를 02FE로 폴백</string>
+    <string name="card_adv_felica_cmd">FeliCa 블록 응답 처리</string>
+    <string name="card_adv_felica_cmd_desc">0x06/0x08에 Block 0x82/0x83으로 응답</string>
+    <string name="card_adv_dfc">발급사 DFC</string>
+    <string name="card_adv_dfc_none">기본값 (0000)</string>
+    <string name="card_adv_spad0">사용자 지정 SPAD0</string>
+    <string name="card_adv_spad0_placeholder">32자리 Hex (선택)</string>
+    <string name="tools_diag_title">카드 및 TLV 진단</string>
+    <string name="tools_diag_tlv_label">NCI PMm 스냅샷</string>
+    <string name="tools_diag_tlv_empty">수집된 NCI 기록 없음</string>
+    <string name="tools_diag_frames_empty">수집된 FeliCa 프레임 없음</string>
+    <string name="tools_diag_clear">지우기</string>
+    <string name="card_spec_block_on">블록 응답</string>
+    <string name="card_spec_passthrough">패스스루</string>
+    <string name="card_adv_locked_hint">폴백 해제는 Xposed 필요</string>
 </resources>

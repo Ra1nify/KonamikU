@@ -25,6 +25,8 @@ import kotlinx.coroutines.launch
 import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.AppLocale
 import org.cf0x.konamiku.data.ColorSource
+import org.cf0x.konamiku.data.CouiColorMode
+import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.data.ThemeMode
 import org.cf0x.konamiku.notification.LiveUpdateManager
 import org.cf0x.konamiku.system.UpdateDownloadService
@@ -60,13 +62,17 @@ class MainActivity : ComponentActivity() {
             val presetColor     by dataStore.presetColor.collectAsState(initial = Color(0xFF6750A4))
             val themeExpressive by dataStore.themeExpressive.collectAsState(initial = true)
             val paletteStyle    by dataStore.paletteStyle.collectAsState(initial = PaletteStyle.TonalSpot)
+            val designSystem    by dataStore.designSystem.collectAsState(initial = DesignSystem.MATERIAL_YOU)
+            val couiColorMode   by dataStore.couiColorMode.collectAsState(initial = CouiColorMode.NATIVE)
 
             KonamikuTheme(
-                themeMode    = themeMode,
-                colorSource  = colorSource,
-                seedColor    = presetColor,
-                isExpressive = themeExpressive,
-                paletteStyle = paletteStyle,
+                themeMode     = themeMode,
+                colorSource   = colorSource,
+                seedColor     = presetColor,
+                isExpressive  = themeExpressive,
+                paletteStyle  = paletteStyle,
+                designSystem  = designSystem,
+                couiColorMode = couiColorMode,
             ) {
                 MainLayout(dataStore = dataStore)
             }
@@ -159,19 +165,15 @@ class MainActivity : ComponentActivity() {
         runCatching { nfcAdapter?.disableReaderMode(this) }
     }
 
-    /** 同 MainScreen.deactivateCard()：断路由 + 清激活状态 + 取消通知 */
+    /** Disables HCE-F routing, clears active card state, and cancels notification. */
     private suspend fun stopEmulation() {
         val activeId = dataStore.activeCardId.first() ?: return
 
-        // 1. 禁用 HCE-F 路由
         runCatching {
             nfcAdapter?.let { NfcFCardEmulation.getInstance(it) }?.disableService(this)
         }
-
-        // 2. 清除激活状态（MainScreen 会响应并更新 UI）
         dataStore.saveActiveCardId(null)
-
-        // 3. 取消通知栏
+        org.cf0x.konamiku.nfc.EmuCard.invalidateCard()
         LiveUpdateManager.cancel(this)
     }
 }

@@ -18,27 +18,26 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -48,9 +47,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.AppDataStore
+import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.data.NavigationMode
 import org.cf0x.konamiku.navigation.Screen
 import org.cf0x.konamiku.navigation.navDestinations
+import com.itos.coui.theme.CouiTheme
+import org.cf0x.konamiku.ui.components.DsNavAction
+import org.cf0x.konamiku.ui.components.LocalOuterBottomPadding
+import org.cf0x.konamiku.ui.theme.DsIcons
+import org.cf0x.konamiku.ui.theme.LocalDesignSystem
+import org.cf0x.konamiku.ui.components.DsNavItem
+import org.cf0x.konamiku.ui.components.DsNavigationBar
+import org.cf0x.konamiku.ui.components.DsScaffold
 import org.cf0x.konamiku.ui.screens.MainScreen
 import org.cf0x.konamiku.ui.screens.SettingScreen
 import org.cf0x.konamiku.ui.screens.SetupScreen
@@ -58,8 +66,6 @@ import org.cf0x.konamiku.ui.screens.ToolsScreen
 import org.cf0x.konamiku.ui.theme.AppTokens
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
 import org.cf0x.konamiku.ui.viewmodels.StatusViewModel
-
-private const val NAV_DEBOUNCE_MS = 350L
 
 @SuppressLint("ConfigurationScreenWidthHeight")
 @Composable
@@ -97,21 +103,14 @@ fun MainLayout(
         return
     }
 
-    var navLocked by remember { mutableStateOf(false) }
-    LaunchedEffect(navLocked) {
-        if (navLocked) {
-            delay(NAV_DEBOUNCE_MS)
-            navLocked = false
-        }
-    }
-
     fun navigate(screen: Screen) {
-        if (navLocked || currentDestination?.route == screen.route) return
-        navLocked = true
+        if (currentDestination?.route == screen.route) return
         navController.navigate(screen.route) {
-            popUpTo(navController.graph.id) { inclusive = true }
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
             launchSingleTop = true
-            restoreState = false
+            restoreState = true
         }
     }
 
@@ -123,53 +122,82 @@ fun MainLayout(
         )
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentWindowInsets = WindowInsets.safeDrawing,
+    val navItems = navDestinations.map { screen ->
+        val isSelected =
+            currentDestination?.hierarchy?.any { it.route == screen.route } == true
+        val label = stringResource(labelRes[screen.route] ?: R.string.app_name)
+        val (selIcon, unselIcon) = when (screen) {
+            Screen.Main -> DsIcons.navCards(true) to DsIcons.navCards(false)
+            Screen.Tools -> DsIcons.navTools(true) to DsIcons.navTools(false)
+            Screen.Settings -> DsIcons.navSettings(true) to DsIcons.navSettings(false)
+            else -> screen.selectedIcon to screen.unselectedIcon
+        }
+        DsNavItem(
+            label = label,
+            selectedIcon = selIcon,
+            unselectedIcon = unselIcon,
+            selected = isSelected,
+            onClick = { navigate(screen) }
+        )
+    }
+
+    var addCardRequest by remember { mutableIntStateOf(0) }
+    var searchToggleRequest by remember { mutableIntStateOf(0) }
+    val isOnMain = currentDestination?.hierarchy?.any { it.route == Screen.Main.route } == true
+    val isCoui = LocalDesignSystem.current == DesignSystem.COUI
+
+    DsScaffold(
+        containerColor = if (isCoui) CouiTheme.colorScheme.background else MaterialTheme.colorScheme.surface,
+        contentWindowInsets = WindowInsets(0),
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                    navDestinations.forEach { screen ->
-                        val isSelected =
-                            currentDestination?.hierarchy?.any { it.route == screen.route } == true
-                        val label = stringResource(labelRes[screen.route] ?: R.string.app_name)
-                        NavigationBarItem(
-                            selected = isSelected,
-                            onClick = { navigate(screen) },
-                            icon = {
-                                Icon(
-                                    imageVector = if (isSelected) screen.selectedIcon else screen.unselectedIcon,
-                                    contentDescription = label
-                                )
-                            },
-                            label = { Text(text = label, style = MaterialTheme.typography.labelMedium) }
+                DsNavigationBar(
+                    items = navItems,
+                    leftAction = if (isCoui) {
+                        DsNavAction(
+                            icon = DsIcons.search(),
+                            contentDescription = stringResource(R.string.card_search_title),
+                            visible = isOnMain,
+                            onClick = { searchToggleRequest++ }
                         )
-                    }
-                }
+                    } else null,
+                    action = if (isCoui) {
+                        DsNavAction(
+                            icon = DsIcons.add(),
+                            contentDescription = stringResource(R.string.card_add_title),
+                            visible = isOnMain,
+                            onClick = { addCardRequest++ }
+                        )
+                    } else null
+                )
             }
         }
-    ) { innerPadding ->
+    ) { outerPadding ->
         Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
+            modifier = Modifier.fillMaxSize(),
             horizontalArrangement = Arrangement.Center
         ) {
             if (!showBottomBar) {
                 NavigationRail(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    containerColor = if (isCoui) CouiTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
                     header = { Spacer(Modifier.height(KonamikuSpacing.sm)) }
                 ) {
                     navDestinations.forEach { screen ->
                         val isSelected =
                             currentDestination?.hierarchy?.any { it.route == screen.route } == true
                         val label = stringResource(labelRes[screen.route] ?: R.string.app_name)
+                        val iconVec = when (screen) {
+                            Screen.Main -> DsIcons.navCards(isSelected)
+                            Screen.Tools -> DsIcons.navTools(isSelected)
+                            Screen.Settings -> DsIcons.navSettings(isSelected)
+                            else -> if (isSelected) screen.selectedIcon else screen.unselectedIcon
+                        }
                         NavigationRailItem(
                             selected = isSelected,
                             onClick = { navigate(screen) },
                             icon = {
                                 Icon(
-                                    imageVector = if (isSelected) screen.selectedIcon else screen.unselectedIcon,
+                                    imageVector = iconVec,
                                     contentDescription = label
                                 )
                             },
@@ -183,18 +211,12 @@ fun MainLayout(
                 modifier = Modifier
                     .weight(1f)
                     .widthIn(max = KonamikuSpacing.maxContentWidth)
-                    .then(
-                        if (navLocked) Modifier.pointerInput(Unit) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-                                }
-                            }
-                        } else Modifier
-                    )
             ) {
                 val motion = AppTokens.motion
-                NavHost(
+                CompositionLocalProvider(
+                    LocalOuterBottomPadding provides outerPadding.calculateBottomPadding()
+                ) {
+                    NavHost(
                     navController = navController,
                     startDestination = Screen.Main.route,
                     enterTransition = {
@@ -205,7 +227,15 @@ fun MainLayout(
                     }
                 ) {
                     composable(Screen.Main.route) {
-                        MainScreen(dataStore = dataStore, statusViewModel = statusViewModel)
+                        MainScreen(
+                            dataStore = dataStore,
+                            statusViewModel = statusViewModel,
+                            addCardTrigger = addCardRequest,
+                            searchToggleTrigger = searchToggleRequest,
+                            onAddCardConsumed = { addCardRequest = 0 },
+                            onSearchToggleConsumed = { searchToggleRequest = 0 },
+                            showFloatingFab = !(isCoui && showBottomBar)
+                        )
                     }
                     composable(Screen.Tools.route) {
                         ToolsScreen()
@@ -213,6 +243,7 @@ fun MainLayout(
                     composable(Screen.Settings.route) {
                         SettingScreen(dataStore = dataStore)
                     }
+                }
                 }
             }
         }
