@@ -72,7 +72,7 @@ android {
 
     defaultConfig {
         applicationId = "org.cf0x.konamiku"
-        minSdk        = 29
+        minSdk        = 31
         targetSdk     = 37
         versionCode = releaseVersionCode
         versionName = releaseVersionName
@@ -161,6 +161,10 @@ dependencies {
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.material3)
+    implementation(libs.coui)
+    implementation(libs.coui.material3)
+    implementation(libs.coui.icons)
+    implementation(libs.lucide.icons)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.viewmodel)
     implementation(libs.androidx.lifecycle.runtime)
@@ -179,6 +183,7 @@ dependencies {
 
     implementation(libs.hiddenapibypass)
     implementation(libs.shadowhook)
+    implementation(libs.dexkit)
 
     testImplementation(kotlin("test"))
     testImplementation(kotlin("test-junit"))

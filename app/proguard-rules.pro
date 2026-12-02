@@ -3,6 +3,8 @@
 -keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.AnnotationsKt
 -keep,includedescriptorclasses class org.cf0x.konamiku.data.NfcCard { *; }
+-keep,includedescriptorclasses class org.cf0x.konamiku.data.IssuerDfc { *; }
+-keep class org.luckypray.dexkit.** { *; }
 
 # HiddenApiBypass — used at runtime for NFC hidden API fallback
 -keep class org.lsposed.hiddenapibypass.** { *; }
