@@ -8,6 +8,8 @@ import android.content.IntentFilter
 import android.net.Uri
 import android.nfc.cardemulation.NfcFCardEmulation
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.ModuleLoadedParam
 import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
@@ -130,7 +132,7 @@ class KonamikuModule : XposedModule() {
             override fun onReceive(c: Context, intent: Intent) {
                 when (intent.action) {
                     ACTION_LOG_LEVEL_CHANGED -> refreshLogLevel(intent.getIntExtra("level", 0))
-                    ACTION_PMM_CONFIG_CHANGED -> refreshPmmEnabled()
+                    ACTION_PMM_CONFIG_CHANGED -> ensurePmm()
                 }
             }
         }
@@ -147,18 +149,6 @@ class KonamikuModule : XposedModule() {
             configReceiverRegistered = true
         }.onFailure {
             Log.w("KonamikU", "Cannot register config receivers: ${it.message}")
-        }
-    }
-
-    private fun refreshPmmEnabled() {
-        if (!pmmInjected) return
-        val enabled = isPmmEnabled()
-        pmmUserEnabled = enabled
-        runCatching { nativeSetPmmEnabled(enabled) }
-            .onFailure { Log.w("KonamikU", "nativeSetPmmEnabled failed: ${it.message}") }
-        if (!enabled && pmmState != PmmState.NOT_ATTEMPTED) {
-            pmmState = PmmState.NOT_ATTEMPTED
-            sendHookedBroadcast(nfcContext(), false)
         }
     }
 
@@ -265,6 +255,8 @@ class KonamikuModule : XposedModule() {
         }
     }
 
+    /** Callers run on the main thread, binder threads and receivers; one at a time. */
+    @Synchronized
     private fun ensurePmm() {
         refreshLogLevel()
         val enabled = isPmmEnabled()
@@ -367,6 +359,17 @@ class KonamikuModule : XposedModule() {
     }.getOrElse { e ->
         Log.critical("KonamikU", "nativePmmHooked unavailable: ${e.message}")
         PmmState.NOT_ATTEMPTED
+    }
+
+    /**
+     * Called by libpmm from inside the dlopen of an NCI library when the hook
+     * state changes there (WAITING_NCI -> INSTALLED, the usual case). The
+     * linker lock is held at that point, so only queue the report.
+     */
+    @Suppress("unused")
+    private fun onNativePmmState(code: Int) {
+        Log.i("KonamikU", "native PMm state -> ${PmmState.fromCode(code)}")
+        Handler(Looper.getMainLooper()).post { ensurePmm() }
     }
 
     private external fun nativePmmHooked(): Int

@@ -5,7 +5,7 @@ project("konamiku" C)
 find_package(shadowhook REQUIRED CONFIG)
 
 # ── libpmm.so ────────────────────────────────────────────────────────────
-add_library(pmm SHARED bridge.c)
+add_library(pmm SHARED bridge.c elf_lookup.c)
 
 target_link_libraries(pmm
         shadowhook::shadowhook

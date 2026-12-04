@@ -1,4 +1,6 @@
 #include <jni.h>
+#include <link.h>
+#include <pthread.h>
 #include <stdatomic.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -6,6 +8,8 @@
 #include <string.h>
 #include <android/log.h>
 #include <shadowhook.h>
+
+#include "elf_lookup.h"
 
 #define TAG     "KonamikU_pmm"
 
@@ -25,15 +29,16 @@ static const uint8_t TARGET_PMM[8] = {
     0x00, 0xF1, 0x00, 0x00, 0x00, 0x01, 0x43, 0x00
 };
 
-/* Android 14+ keeps the NCI stack in libnfc_nci_jni.so; older releases used
- * libnfc-nci.so. ShadowHook registers by library + symbol name, so it can be
- * installed before the target library is mapped (SHADOWHOOK_ERRNO_PENDING)
- * and the callback fires once the library is loaded. */
+/*
+ * The NCI stack's library name is vendor-specific: AOSP 14+ ships
+ * libnfc_nci_jni.so, older releases libnfc-nci.so, ST builds (Xiaomi 15
+ * Ultra, Nfc_st.apk) libstnfc_nci_jni.so mapped straight out of the APK, in
+ * the NFC app's own linker namespace. Hooking by a fixed library name left
+ * the hook pending forever on the last one. Instead the symbol is looked up in
+ * memory in whatever is loaded, and any later object whose file name contains
+ * both "nfc" and "nci" is checked as soon as the linker initialises it.
+ */
 #define TARGET_SYMBOL "_Z23nfa_dm_check_set_confighPhb"
-static const char *const TARGET_LIBS[] = {
-    "libnfc_nci_jni.so",
-    "libnfc-nci.so",
-};
 
 /*
  * Real signature:
@@ -44,13 +49,13 @@ static const char *const TARGET_LIBS[] = {
  * 8-byte windows that fit inside the buffer.
  */
 typedef int (*nfa_dm_check_set_config_t)(uint8_t tlv_len, uint8_t *tlv, int flags);
-/* Written by ShadowHook on the dl_init thread, read by the NCI thread. */
+/* Written by ShadowHook before the hook goes live, read by the NCI thread. */
 static void *g_orig_func = NULL;
 
 /*
  * Hook state, returned to Kotlin as an int. Values are mirrored in
- * KonamikuModule.PmmState. WAITING_NCI is temporary; NO_SYMBOL / HOOK_FAILED
- * are not.
+ * KonamikuModule.PmmState. WAITING_NCI and NO_SYMBOL are re-checked when
+ * another NCI library loads or Kotlin asks again; HOOK_FAILED is final.
  */
 #define PMM_STATE_NOT_ATTEMPTED 0
 #define PMM_STATE_INSTALLED     1
@@ -59,8 +64,21 @@ static void *g_orig_func = NULL;
 #define PMM_STATE_HOOK_FAILED   4
 
 static atomic_int g_hook_state = PMM_STATE_NOT_ATTEMPTED;
-static void *g_hook_stub = NULL;          /* guarded by __atomic CAS */
-static atomic_int g_hook_lib_index = 0;
+
+/*
+ * Serialises hook installation. The dl_init callback runs with the linker
+ * lock held and only ever trylocks this, because a Kotlin caller holding it
+ * may itself be waiting for the linker lock (dl_iterate_phdr, dladdr). When
+ * the trylock fails it sets g_recheck, and that caller looks again after
+ * unlocking, by which time the new library is visible.
+ */
+static pthread_mutex_t g_hook_lock = PTHREAD_MUTEX_INITIALIZER;
+static atomic_int g_recheck = 0;
+
+/* Reports a state change made by the dl_init callback back to Kotlin. */
+static JavaVM *g_vm = NULL;
+static jobject g_module = NULL;           /* global ref, set once */
+static jmethodID g_on_state = NULL;
 
 /*
  * Runtime enable flag. ShadowHook can unhook(), but rewriting the function's
@@ -146,100 +164,140 @@ static int hooked_nfa_dm_check_set_config(uint8_t tlv_len, uint8_t *tlv, int fla
     return ((nfa_dm_check_set_config_t) orig)(tlv_len, tlv, flags);
 }
 
-/* Called by ShadowHook when the deferred hook actually goes live (or fails). */
-static void pmm_hooked_callback(int error_number, const char *lib_name,
-                                const char *sym_name, void *sym_addr,
-                                void *new_addr, void *orig_addr, void *arg) {
-    (void) new_addr;
-    (void) arg;
-    if (error_number == SHADOWHOOK_ERRNO_OK) {
-        /*
-         * orig_addr is the void** storage passed to the hook call, not the
-         * original function address itself. ShadowHook has already written the
-         * real address through it; do not assign this pointer to g_orig_func.
-         */
-        atomic_store(&g_hook_state, PMM_STATE_INSTALLED);
-        __android_log_print(ANDROID_LOG_INFO, TAG, "hook live via %s @ %p (%s), orig=%p",
-                            lib_name, sym_addr, sym_name,
-                            __atomic_load_n(&g_orig_func, __ATOMIC_ACQUIRE));
-    } else if (error_number == SHADOWHOOK_ERRNO_PENDING) {
-        atomic_store(&g_hook_state, PMM_STATE_WAITING_NCI);
-        __android_log_print(ANDROID_LOG_INFO, TAG, "hook pending for %s (%s)", lib_name, sym_name);
+static int is_terminal(int state) {
+    return state == PMM_STATE_INSTALLED || state == PMM_STATE_HOOK_FAILED;
+}
+
+static const char *file_name(const char *path) {
+    const char *slash = strrchr(path, '/');
+    return slash != NULL ? slash + 1 : path;
+}
+
+static int is_nci_object(const char *name) {
+    return strstr(name, "nfc") != NULL && strstr(name, "nci") != NULL;
+}
+
+/* Caller holds g_hook_lock. Explicit UNIQUE mode: another module's default
+ * ShadowHook mode must not change our proxy contract. */
+static int install_at_locked(void *addr, const char *object) {
+    void *stub = shadowhook_hook_sym_addr_2(
+            addr, (void *) hooked_nfa_dm_check_set_config, (void **) &g_orig_func,
+            SHADOWHOOK_HOOK_WITH_UNIQUE_MODE);
+    int err = shadowhook_get_errno();
+    int state = stub != NULL ? PMM_STATE_INSTALLED : PMM_STATE_HOOK_FAILED;
+    atomic_store(&g_hook_state, state);
+    if (stub != NULL) {
+        __android_log_print(ANDROID_LOG_INFO, TAG, "hook live in %s @ %p, orig=%p",
+                            object, addr, __atomic_load_n(&g_orig_func, __ATOMIC_ACQUIRE));
     } else {
-        atomic_store(&g_hook_state, PMM_STATE_HOOK_FAILED);
-        __android_log_print(ANDROID_LOG_WARN, TAG, "hook failed: %d - %s",
-                            error_number, shadowhook_to_errmsg(error_number));
+        __android_log_print(ANDROID_LOG_WARN, TAG, "hook failed in %s @ %p: %d - %s",
+                            object, addr, err, shadowhook_to_errmsg(err));
     }
+    return state;
 }
 
 /**
- * Register the PMm hook. Explicit UNIQUE mode avoids depending on whichever
- * mode another module happened to initialize ShadowHook with. A failed or
- * corrupted task clears g_hook_stub so the next call can try the other NCI
- * library instead of being stuck on a dead stub forever.
+ * Find the symbol in every loaded object and hook it. Without a definition
+ * the answer is NO_SYMBOL when an NCI library is already loaded, otherwise
+ * WAITING_NCI until on_dl_init sees one.
  */
 static int try_install_hook(void) {
-    int state = atomic_load(&g_hook_state);
-    if (state == PMM_STATE_INSTALLED) return state;
-    if (g_hook_stub != NULL && state != PMM_STATE_HOOK_FAILED) return state;
+    for (;;) {
+        int state = atomic_load(&g_hook_state);
+        if (is_terminal(state)) return state;
 
-    const int lib_count = (int) (sizeof(TARGET_LIBS) / sizeof(TARGET_LIBS[0]));
-    if (state == PMM_STATE_HOOK_FAILED) {
-        int next = atomic_load(&g_hook_lib_index) + 1;
-        if (next >= lib_count) return state;
-        atomic_store(&g_hook_lib_index, next);
-        __atomic_store_n(&g_hook_stub, NULL, __ATOMIC_RELEASE);
-        atomic_store(&g_hook_state, PMM_STATE_NOT_ATTEMPTED);
-    }
+        /* Outside g_hook_lock: both walk the loaded objects under the linker lock. */
+        const char *object = NULL;
+        void *addr = elf_find_loaded_symbol(TARGET_SYMBOL, &object);
+        int nci_loaded = addr != NULL || elf_loaded_object_matching(is_nci_object);
 
-    /* CAS guard: concurrent callers must not register the same symbol twice. */
-    void *expected = NULL;
-    if (!__atomic_compare_exchange_n(&g_hook_stub, &expected, (void *) 1, 0,
-                                     __ATOMIC_ACQ_REL, __ATOMIC_RELAXED)) {
-        return atomic_load(&g_hook_state);
-    }
-
-    int idx = atomic_load(&g_hook_lib_index);
-    const char *lib = TARGET_LIBS[idx];
-    void *stub = shadowhook_hook_sym_name_callback_2(
-            lib, TARGET_SYMBOL,
-            (void *) hooked_nfa_dm_check_set_config,
-            (void **) &g_orig_func,
-            SHADOWHOOK_HOOK_WITH_UNIQUE_MODE,
-            pmm_hooked_callback, NULL);
-    int err = shadowhook_get_errno();
-
-    if (stub != NULL) {
-        __atomic_store_n(&g_hook_stub, stub, __ATOMIC_RELEASE);
-        int cb_state = atomic_load(&g_hook_state);
-        if (cb_state != PMM_STATE_INSTALLED && cb_state != PMM_STATE_WAITING_NCI) {
-            state = (err == SHADOWHOOK_ERRNO_PENDING)
-                    ? PMM_STATE_WAITING_NCI
-                    : ((err == SHADOWHOOK_ERRNO_OK) ? PMM_STATE_INSTALLED : PMM_STATE_HOOK_FAILED);
-            atomic_store(&g_hook_state, state);
-        } else {
-            state = cb_state;
+        pthread_mutex_lock(&g_hook_lock);
+        state = atomic_load(&g_hook_state);
+        if (!is_terminal(state)) {
+            if (addr != NULL) {
+                state = install_at_locked(addr, object);
+            } else {
+                state = nci_loaded ? PMM_STATE_NO_SYMBOL : PMM_STATE_WAITING_NCI;
+                atomic_store(&g_hook_state, state);
+            }
         }
-        LOGI("hook registered in %s (%d - %s) -> %s",
-             lib, err, shadowhook_to_errmsg(err), state_name(state));
-        return state;
-    }
+        pthread_mutex_unlock(&g_hook_lock);
 
-    __atomic_store_n(&g_hook_stub, NULL, __ATOMIC_RELEASE);
-    LOGW("hook_sym_name failed in %s: %d - %s", lib, err, shadowhook_to_errmsg(err));
-    if (err == SHADOWHOOK_ERRNO_NOT_FOUND && idx + 1 >= lib_count) {
-        state = PMM_STATE_NO_SYMBOL;
-    } else {
-        state = PMM_STATE_HOOK_FAILED;   /* next call advances to the other library */
+        if (!atomic_exchange(&g_recheck, 0)) {
+            LOGI("try_install_hook -> %s", state_name(state));
+            return state;
+        }
     }
-    atomic_store(&g_hook_state, state);
-    return state;
+}
+
+static void notify_java(int state) {
+    jobject module = __atomic_load_n(&g_module, __ATOMIC_ACQUIRE);
+    if (g_vm == NULL || module == NULL || g_on_state == NULL) return;
+
+    JNIEnv *env = NULL;
+    int attached = 0;
+    jint got = (*g_vm)->GetEnv(g_vm, (void **) &env, JNI_VERSION_1_6);
+    if (got == JNI_EDETACHED) {
+        if ((*g_vm)->AttachCurrentThread(g_vm, &env, NULL) != JNI_OK) return;
+        attached = 1;
+    } else if (got != JNI_OK) {
+        return;
+    }
+    (*env)->CallVoidMethod(env, module, g_on_state, (jint) state);
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
+    }
+    if (attached) {
+        (*g_vm)->DetachCurrentThread(g_vm);
+    }
+}
+
+/*
+ * Runs after the linker has initialised a newly loaded object, still inside
+ * its dlopen and before anything in that library can be called. This is the
+ * earliest point the NCI symbol exists, so the hook is live before NFC init
+ * sends its first CORE_SET_CONFIG.
+ */
+static void on_dl_init(struct dl_phdr_info *info, size_t size, void *data) {
+    (void) size;
+    (void) data;
+    if (is_terminal(atomic_load(&g_hook_state))) return;
+    const char *path = info->dlpi_name;
+    if (path == NULL || !is_nci_object(file_name(path))) return;
+
+    void *addr = elf_object_symbol(info, TARGET_SYMBOL);
+    if (pthread_mutex_trylock(&g_hook_lock) != 0) {
+        atomic_store(&g_recheck, 1);
+        return;
+    }
+    int before = atomic_load(&g_hook_state);
+    int state = before;
+    if (!is_terminal(before)) {
+        if (addr != NULL) {
+            state = install_at_locked(addr, path);
+        } else {
+            state = PMM_STATE_NO_SYMBOL;
+            atomic_store(&g_hook_state, state);
+        }
+    }
+    pthread_mutex_unlock(&g_hook_lock);
+
+    LOGI("NCI library initialised: %s -> %s", path, state_name(state));
+    if (state != before) {
+        notify_java(state);
+    }
 }
 
 JNIEXPORT jint JNICALL
 Java_org_cf0x_konamiku_xposed_KonamikuModule_nativePmmHooked(JNIEnv *env, jobject thiz) {
-    (void) env;
-    (void) thiz;
+    if (__atomic_load_n(&g_module, __ATOMIC_ACQUIRE) == NULL) {
+        jobject ref = (*env)->NewGlobalRef(env, thiz);
+        jobject expected = NULL;
+        if (!__atomic_compare_exchange_n(&g_module, &expected, ref, 0,
+                                         __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+            (*env)->DeleteGlobalRef(env, ref);
+        }
+    }
     return try_install_hook();
 }
 
@@ -294,6 +352,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
     if ((*vm)->GetEnv(vm, (void **) &env, JNI_VERSION_1_6) != JNI_OK) {
         return JNI_ERR;
     }
+    g_vm = vm;
 
     /* shadowhook_init() already returns the init errno. The separate
      * shadowhook_get_init_errno() accessor is declared in newer headers but is
@@ -314,12 +373,21 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
         } else {
             __android_log_print(ANDROID_LOG_INFO, TAG, "natives registered");
         }
+        g_on_state = (*env)->GetMethodID(env, cls, "onNativePmmState", "(I)V");
+        if (g_on_state == NULL) {
+            (*env)->ExceptionClear(env);
+            __android_log_print(ANDROID_LOG_ERROR, TAG, "onNativePmmState(I)V not found");
+        }
         (*env)->DeleteLocalRef(env, cls);
     } else {
         __android_log_print(ANDROID_LOG_ERROR, TAG, "KonamikuModule class not found from library loader");
     }
 
     if (init_ret == 0) {
+        /* Register before the first lookup so no NCI library slips between. */
+        int cb = shadowhook_register_dl_init_callback(NULL, on_dl_init, NULL);
+        __android_log_print(ANDROID_LOG_INFO, TAG, "dl_init callback=%d (%s)",
+                            cb, shadowhook_to_errmsg(cb));
         try_install_hook();
     }
     return JNI_VERSION_1_6;

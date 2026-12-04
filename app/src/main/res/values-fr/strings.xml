@@ -262,7 +262,7 @@
     <string name="card_adv_format_native">Natif (0x06/0x08)</string>
     <string name="card_spec_dfc_default">Par défaut</string>
     <string name="card_spec_spad0_blank">Vide</string>
-    <string name="notif_channel_update">Mises à jour de l'app</string>
+    <string name="notif_channel_update">Mises à jour de l\'app</string>
     <string name="setting_log_debug">Debug</string>
     <string name="setting_log_error">Erreur</string>
     <string name="setting_log_info">Info</string>
@@ -294,7 +294,7 @@
     <string name="status_pmm_jni_unavailable">Pas de JNI</string>
     <string name="status_pmm_jni_unavailable_hint">libpmm.so non lié dans le processus NFC.</string>
     <string name="status_pmm_no_symbol">Pas de symbole</string>
-    <string name="status_pmm_no_symbol_hint">Le symbole cible n'est pas exporté par la pile NFC.</string>
+    <string name="status_pmm_no_symbol_hint">Le symbole cible n\'est pas exporté par la pile NFC.</string>
     <string name="status_pmm_waiting">En attente</string>
     <string name="status_pmm_waiting_hint">Touchez une carte une fois pour terminer la configuration.</string>
     <string name="status_ready">Prêt</string>
@@ -308,7 +308,7 @@
     <string name="update_err_permission">Autorisez KonamikU à installer des apps inconnues, puis réessayez.</string>
     <string name="update_err_timeout">Téléchargement expiré.</string>
     <string name="update_install_failed">Échec de la mise à jour</string>
-    <string name="update_install_failed_desc">L'installation du paquet a échoué.</string>
+    <string name="update_install_failed_desc">L\'installation du paquet a échoué.</string>
     <string name="update_installing">Installation…</string>
     <string name="update_open_browser">Ouvrir dans le navigateur</string>
     <string name="update_retry">Réessayer</string>
