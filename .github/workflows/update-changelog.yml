@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -83,7 +83,10 @@ jobs:
             # NUL-delimited commit extraction
             git log "$RANGE" --reverse --format='%H%x00%s%x00%b%x00' 2>/dev/null > "/tmp/raw_${TAG}.txt"
             jq -Rs '
-              [split("\u0000") | .[0:-1] | _nwise(3) | {hash: .[0], title: .[1], body: .[2]}]
+              def nwise(n):
+                . as $in
+                | [range(0; length; n) | $in[.:.+n]];
+              [split("\u0000") | .[0:-1] | nwise(3)[] | {hash: .[0], title: .[1], body: .[2]}]
             ' "/tmp/raw_${TAG}.txt" > "/tmp/commits_${TAG}.json"
 
             COUNT=$(jq length "/tmp/commits_${TAG}.json")
