@@ -27,6 +27,7 @@ class KonamikuModule : XposedModule() {
         private const val TARGET_NFC_PKG = "com.android.nfc"
         private const val KONAMIKU_PKG = "org.cf0x.konamiku"
         private const val PROVIDER_AUTHORITY = "org.cf0x.konamiku.pmmconfig"
+        private const val MIUI_TSM_PKG = "com.miui.tsmclient"
     }
 
     private data class ResolvedNfcHooks(
@@ -47,6 +48,10 @@ class KonamikuModule : XposedModule() {
     @Volatile
     private var configReceiverRegistered = false
 
+    /** True while KonamikU's HCE-F service is the enabled one, as NfcService sees it. */
+    @Volatile
+    private var konamikuFServiceEnabled = false
+
     override fun onModuleLoaded(param: ModuleLoadedParam) {
         Log.i("KonamikU", "Loaded in ${param.processName}")
     }
@@ -61,6 +66,7 @@ class KonamikuModule : XposedModule() {
         hookForegroundValidation(resolved?.isInForegroundMethods.orEmpty())
         hookNfcAppForPmmtool(param, resolved?.entryOnCreateMethods.orEmpty())
         hookNfcFServiceChanges(param)
+        hookMiuiSwipeCardPopup()
     }
 
     /** Resolves internal NFC classes/methods dynamically via DexKit. */
@@ -267,6 +273,7 @@ class KonamikuModule : XposedModule() {
                 hook(method).intercept { chain ->
                     val service = chain.args.firstOrNull { it is ComponentName } as ComponentName?
                     val enabled = service?.packageName == KONAMIKU_PKG
+                    konamikuFServiceEnabled = enabled
                     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                         setListenFOnly(enabled)
                     }
@@ -276,6 +283,34 @@ class KonamikuModule : XposedModule() {
             Log.i("KonamikU", "HCE-F service hook installed: ${cls.name}")
         }.onFailure { e ->
             Log.w("KonamikU", "HCE-F service hook unavailable: ${e.message}")
+        }
+    }
+
+    /**
+     * MIUI's NfcService (builds without FeliCa support, card emulation location set to the secure
+     * element) starts com.miui.tsmclient's swipe-card service on every reader field, tagged
+     * event_source=key_rf_on. Its DoubleClickActivity takes the foreground, ForegroundUtils then
+     * calls EnabledNfcFServices.onUidToBackground and KonamikU's HCE-F service is disabled
+     * mid-read; the secure element's door card answers NFC-A from then on. While KonamikU's HCE-F
+     * service is enabled, that one start is dropped.
+     */
+    private fun hookMiuiSwipeCardPopup() {
+        runCatching {
+            val method = Class.forName("android.app.ContextImpl")
+                .getDeclaredMethod("startService", Intent::class.java)
+            hook(method).intercept { chain ->
+                val intent = chain.args.firstOrNull() as? Intent
+                if (konamikuFServiceEnabled && intent?.`package` == MIUI_TSM_PKG &&
+                    intent.getStringExtra("event_source") == "key_rf_on"
+                ) {
+                    Log.i("KonamikU", "Dropped MIUI swipe-card popup (${intent.action}) while KonamikU emulates")
+                    null
+                } else {
+                    chain.proceed()
+                }
+            }
+        }.onFailure { e ->
+            Log.w("KonamikU", "MIUI swipe-card hook unavailable: ${e.message}")
         }
     }
 
