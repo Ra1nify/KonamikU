@@ -19,6 +19,10 @@
    - 读卡器拿到 `IDm` 后，若需要验证卡内数据，会继续发送 `Read Without Encryption (0x06)` 等指令读取指定 Block（如 `0x00 SPAD0`、`0x82 ID`、`0x83 D_ID`）。
    - 系统通过 `HostNfcFService`（`EmuCard.processNfcFPacket`）将指令转发给 KonamikU 应用层处理并返回响应帧。
 
+> **只以 NFC-F 应答**：手机上有 HCE 服务（支付应用、数字钥匙、互传等）时，也会以 ISO-DEP 应答 NFC-A 轮询。同时轮询 A 和 F 的读卡器会选先应答的那个，通常是 A，FeliCa 交互就不会开始。Android 15+ 上，卡片激活且 KonamikU 在前台时，应用调用 `NfcAdapter.setDiscoveryTechnology`，让手机只监听 NFC-F，同时停止读取标签；离开应用后恢复系统默认，开启后台模拟时手机仍会应答 A。Android 14 及以下没有这个 API，改由 LSPosed 模块在 NFC 服务内做同样的限制：只要 KonamikU 的卡模拟处于启用状态就生效，后台模拟也包括在内。没有模块时，这些版本仍会应答 A。
+
+> **MIUI 刷卡弹窗**：国行 MIUI 把卡片模拟位置设为安全芯片时，每次靠近读卡器都会弹出小米钱包的刷卡界面。KonamikU 因此退到后台，系统随即在读卡中途停用它的卡模拟，改由安全芯片里的门卡应答。KonamikU 的卡模拟处于启用状态时，LSPosed 模块会阻止 NFC 服务弹出这个界面。
+
 ---
 
 ## 二、各项参数原理与作用

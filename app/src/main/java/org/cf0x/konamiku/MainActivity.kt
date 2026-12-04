@@ -22,7 +22,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.materialkolor.PaletteStyle
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.AppLocale
@@ -31,6 +33,7 @@ import org.cf0x.konamiku.data.CouiColorMode
 import org.cf0x.konamiku.data.CouiMaterialStyle
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.data.ThemeMode
+import org.cf0x.konamiku.nfc.FelicaListenOnly
 import org.cf0x.konamiku.notification.LiveUpdateManager
 import org.cf0x.konamiku.system.UpdateDownloadService
 import org.cf0x.konamiku.ui.layout.MainLayout
@@ -93,6 +96,14 @@ class MainActivity : ComponentActivity() {
         }
 
         handleNfcIntent(intent)
+
+        // While a card is active, answer NFC-F only, so a reader polling A and F cannot pick
+        // the phone's HCE ISO-DEP instead of the FeliCa card. See FelicaListenOnly.
+        lifecycleScope.launch {
+            dataStore.activeCardId.map { it != null }.distinctUntilChanged().collect { active ->
+                FelicaListenOnly.setCardActive(this@MainActivity, active)
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

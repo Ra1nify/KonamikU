@@ -95,6 +95,7 @@ import org.cf0x.konamiku.data.ResponseFormat
 import org.cf0x.konamiku.data.SUPPORTED_ACTIVATE_ICONS
 import org.cf0x.konamiku.data.normalizeSpad0Hex
 import org.cf0x.konamiku.nfc.EmuCard
+import org.cf0x.konamiku.nfc.FelicaListenOnly
 import org.cf0x.konamiku.nfc.FelicaTagReader
 import org.cf0x.konamiku.nfc.registerSystemCodeWithFallback
 import org.cf0x.konamiku.nfc.resolveActiveIdm
@@ -706,13 +707,18 @@ private fun AddCardDialog(
         val options = android.os.Bundle().apply {
             putInt(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 5000)
         }
+        // Reader mode and the active card's NFC-F-only discovery exclude each other on one activity.
+        FelicaListenOnly.suspendForReaderMode(act)
         nfcAdapter?.enableReaderMode(
             act,
             callback,
             NfcAdapter.FLAG_READER_NFC_F or NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK,
             options
         )
-        onDispose { nfcAdapter?.disableReaderMode(act) }
+        onDispose {
+            nfcAdapter?.disableReaderMode(act)
+            FelicaListenOnly.resumeAfterReaderMode(act)
+        }
     }
 
     if (LocalDesignSystem.current == DesignSystem.COUI) {
