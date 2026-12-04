@@ -1,0 +1,213 @@
+{
+  "version_name": "260630",
+  "date": "2026-06-19",
+  "previous_changelog": null,
+  "next_changelog": "https://raw.githubusercontent.com/Ra1nify/KonamikU/info/changelog-260651.json",
+  "commits": [
+    {
+      "hash": "1f9bed33df4c84f9358855e80e7a490511911113",
+      "title": "Initial commit",
+      "body": ""
+    },
+    {
+      "hash": "\n8bf9accb03a1b059cc4f04ab4b6c144a9518d722",
+      "title": "via upload",
+      "body": "still wip\n"
+    },
+    {
+      "hash": "\n48bf142f27d7119a5bc86cb3d3ef1f781fc25d5e",
+      "title": "support set as default payment app",
+      "body": "idk if really required, might be removed.. maybe?\n"
+    },
+    {
+      "hash": "\n2b8279649f0f3fdee17f95fd93a7d4eee78225f2",
+      "title": "bump a toast when scanned.",
+      "body": ""
+    },
+    {
+      "hash": "\na91102d0a16e25f783d2d8c06e4347adf05876a9",
+      "title": "rm unused res",
+      "body": ""
+    },
+    {
+      "hash": "\n5ca5a16cb3e2b017d624196657fe5649a60f0548",
+      "title": "optimize via ide",
+      "body": ""
+    },
+    {
+      "hash": "\nbc5dae348ce4d06e364eb2a1d56b40dc91acf37c",
+      "title": "i18nify",
+      "body": ""
+    },
+    {
+      "hash": "\n12ef0d0f0360285d9b2eeb82c5d7c5577399001f",
+      "title": "Support 02FE native",
+      "body": "inspired form https://github.com/juchan1220/eAMEMu_RN\n"
+    },
+    {
+      "hash": "\nde6a4482cfc782ea885239fd41cf73b575da0655",
+      "title": "still wip",
+      "body": ""
+    },
+    {
+      "hash": "\n3ed4891681c353b7aa66ba9b66c32d332ae0da9f",
+      "title": "rm unused src",
+      "body": ""
+    },
+    {
+      "hash": "\n85cc982e39795a6eecd17d7a5ac33fe8af135dda",
+      "title": "support manual update, refactor converter GUI",
+      "body": ""
+    },
+    {
+      "hash": "\n122a5bdc5a8da641e0cad2697cc80d4ffa02c655",
+      "title": "Finally?",
+      "body": ""
+    },
+    {
+      "hash": "\na1b967dbdc6524cd3a317681af99df8943522a3f",
+      "title": "new icon, bring root detect back,more long press",
+      "body": ""
+    },
+    {
+      "hash": "\nb3c442f71cb6ef24ca0cd69c6e3d82d3d1fc3a0d",
+      "title": "refactor the NFC Restart and root detect",
+      "body": ""
+    },
+    {
+      "hash": "\n2df7582ce88a9fa9cd7e5c239e257a108d5f7519",
+      "title": "update versioncode and xposed description",
+      "body": ""
+    },
+    {
+      "hash": "\nc32a7609e007cac85df52432bcec21cdbc9c0118",
+      "title": "fix something..",
+      "body": ""
+    },
+    {
+      "hash": "\n96063e13eb14568b318e734c4a3dc8f1c1b96b44",
+      "title": "better logic when inactive",
+      "body": ""
+    },
+    {
+      "hash": "\nb5b2c4523b58523d6204d56f7866c78a41261c0c",
+      "title": "using r8",
+      "body": ""
+    },
+    {
+      "hash": "\n56c1e8ba58f8795c1f9d0b6054ac8fce7b2d3dac",
+      "title": "done?",
+      "body": ""
+    },
+    {
+      "hash": "\n4ddb081b526aaf1cdfaa1895749a9eb1ec5980af",
+      "title": "add switch when notified",
+      "body": ""
+    },
+    {
+      "hash": "\n2fec096b1277020fd01637f3cec7e8260ba9b925",
+      "title": "fix",
+      "body": ""
+    },
+    {
+      "hash": "\nb5121240acb0bc19076e8253b5b1aebb89b4460b",
+      "title": "betterLogic",
+      "body": ""
+    },
+    {
+      "hash": "\n75751fbe4e6e028623e26de7ebf2e193aa0e3e9b",
+      "title": "finally revert....",
+      "body": ""
+    },
+    {
+      "hash": "\n4f6b0f4c6f577dfa332202fe5fd318f5dde2c2f0",
+      "title": "refresh",
+      "body": ""
+    },
+    {
+      "hash": "\nb02f148c15221416ee961a7c3143712ecf34f82d",
+      "title": "rm default nfc switch",
+      "body": ""
+    },
+    {
+      "hash": "\n114b893f1a1deca552c0ac80e7cf1dafbb3b19fb",
+      "title": "upgrade to md3e",
+      "body": ""
+    },
+    {
+      "hash": "\n2f694ef42a59235f3b73bc74ed2fe4e4782fd472",
+      "title": "md3/md3e switch",
+      "body": ""
+    },
+    {
+      "hash": "\nae677642b12c0f029242b48c569c687113c42e7d",
+      "title": "more md3/md3e",
+      "body": ""
+    },
+    {
+      "hash": "\n2b62ea3448a92b72b1102d3e0e24bf14caf4d2cf",
+      "title": "idk",
+      "body": ""
+    },
+    {
+      "hash": "\ne5f9805b31e72b85e5334ed9ab578a3dbd225514",
+      "title": "finally nfc fixed",
+      "body": ""
+    },
+    {
+      "hash": "\n7a926cc6af12e9515b61ffdb365b3d9e9c6a210a",
+      "title": "better theme",
+      "body": ""
+    },
+    {
+      "hash": "\ne4fe9d18c36a908938a22c42ab9a80e1cf240afb",
+      "title": "refresh",
+      "body": ""
+    },
+    {
+      "hash": "\n5a94e3b738bde10fedebcd54d8b7ea0802ed6967",
+      "title": "fix an err",
+      "body": ""
+    },
+    {
+      "hash": "\n01cc269368e9734a9f6d40e3071f57b4f8e333a0",
+      "title": "major update",
+      "body": ""
+    },
+    {
+      "hash": "\na6784597b8f6dc195dd9e0bd8c9889da36a439cd",
+      "title": "upgrade i18n",
+      "body": ""
+    },
+    {
+      "hash": "\n7a6da7896b16aae5327b4a1381c3d57670a0a851",
+      "title": "fix a minor err",
+      "body": ""
+    },
+    {
+      "hash": "\n953c559c8db9b822dc7a014801847c1e07454bb3",
+      "title": "better i18n, and using submodule",
+      "body": ""
+    },
+    {
+      "hash": "\n18feeaec0ead09885cbd8f4094bae152d4a8db1a",
+      "title": "seamless lang switch & initial oobe support",
+      "body": ""
+    },
+    {
+      "hash": "\n04a2dd6d2f2784d7704aa5f274edfd9f1cd8ba1e",
+      "title": "more of oobe, and better detect",
+      "body": ""
+    },
+    {
+      "hash": "\n247ba100ce1d8b58a15f12261e6f8250d59bf2e9",
+      "title": " inital version check",
+      "body": ""
+    },
+    {
+      "hash": "\nbef91745b073a524faeab5bf5a794b8a1cbddbb6",
+      "title": "more of update check",
+      "body": ""
+    }
+  ]
+}

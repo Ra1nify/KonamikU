@@ -1,0 +1,98 @@
+{
+  "version_name": "261212",
+  "date": "2026-12-04",
+  "previous_changelog": "https://raw.githubusercontent.com/Ra1nify/KonamikU/info/changelog-260743.json",
+  "next_changelog": null,
+  "commits": [
+    {
+      "hash": "a4c4bd97243b003743754abce3d22db271629b4f",
+      "title": "feat(update): rebuild update pipeline with mirrors and honest dialogs",
+      "body": ""
+    },
+    {
+      "hash": "\n191ac5abbee05e05c682a97afebdbc9529be6ec3",
+      "title": "fix(data): make cards.json read-modify-write atomic",
+      "body": ""
+    },
+    {
+      "hash": "\n973b922f2a155bc89f03762d80eaa5fa11f47a1b",
+      "title": "fix(nfc): keep HCE-F alive across card switches and NFC restarts",
+      "body": ""
+    },
+    {
+      "hash": "\n1aee0027c5dfa78ff7ce8e096a0884c05c347b17",
+      "title": "staging(nativehook):dobby adapted for android17",
+      "body": ""
+    },
+    {
+      "hash": "\n26876ecf7d0b77c9468d9c31fa96d097c5b99e75",
+      "title": "chore(build): auto-increment debug versionCode for LSPosed hook refresh",
+      "body": ""
+    },
+    {
+      "hash": "\n1fd0818677841b9dbe456ec5a3fa7a73948515e9",
+      "title": "migrate(nativehook): move the PMm hook from Dobby to ShadowHook",
+      "body": "Dobby's ELF symbol resolver is broken on Android 17 (CinnamonBun).\n\nObserved on RMX8899 / ColorOS (Android 17, API 37):\n  DobbySymbolResolver\n    -> resolve_elf_internal_symbol\n      -> elf_ctx_init\n        -> SIGSEGV (SEGV_MAPERR)\n\nThe crash happens in JNI_OnLoad, immediately after libpmm.so is dlopen'd and\nthe JNI natives are registered. It kills com.android.nfc at every process\nstart and the system restarts it in a loop. Tombstone: C:\\dump\\tombstone_04.txt\n\nThis is not our patch logic or the classloader: the JNI methods bind fine\n(\"natives registered\"); Dobby cannot parse the Android 17 linker's ELF state.\nThe LSPosed Dobby fork is unmaintained and upstream Dobby does not target\nAndroid, so replace the native hook stack with ByteDance ShadowHook, which\nsupports Android 17 and provides shadowhook_unhook() plus deferred hooking for\nELFs that are not yet mapped.\n\nKeep the staging(nativehook) commit as the pre-migration baseline.\n"
+    },
+    {
+      "hash": "\nff4f53dba8b357448dc9111bc9338cafd4df5747",
+      "title": "fix: harden hook security, NFC routing and update pipeline",
+      "body": "Source-review fixes from the post-ShadowHook audit. UI/Compose work is not included.\n\nNative / Xposed:\n- Force ShadowHook UNIQUE mode via the _2 API and guard the orig pointer with\n  atomics; a failed hook task now advances to the other NCI library instead of\n  sticking on a dead stub.\n- Authenticate the NFC hook ping with a nonce only com.android.nfc can read from\n  our UID-restricted provider, so a forged broadcast cannot unlock NORMAL/COMPAT.\n- Remove the dead app-process validation hook: the module scope only contains\n  com.android.nfc.\n- Address config broadcasts to com.android.nfc (self-package could never reach\n  the module), register log-level and PMm-switch receivers in both NFC startup\n  paths, mirror the log level into our own logger, and fail closed when the\n  provider is unreachable.\n- Persist flushed hook state, and clear stale \"PMm installed\" whenever the\n  module is not loaded in com.android.nfc.\n\nNFC:\n- Re-register the active HCE-F card after an NFC process restart through a\n  foreground Activity; the reachability probe now requires the expected IDm\n  instead of treating a null (lost) registration as \"reachable\", with a delay\n  between the two attempts.\n- Roll back card/mode changes when registration fails, and only invalidate the\n  card cache after the system accepted the new registration.\n- Save and restore the real System Code around the FFFF hook probe.\n- Swipe-dismiss now fully disables HCE-F instead of only clearing DataStore.\n- Keep activeCardId across our process restarts: HCE-F routing lives in\n  com.android.nfc, not in our process.\n- Serialize MainActivity pause/resume emulation work and read the current card\n  after the scan-pulse delay instead of a stale snapshot.\n\nData / updates:\n- Abort cards.json writes on parse failure instead of overwriting a damaged\n  file with an empty snapshot.\n- Make download cancellation actually stop the blocking transfer and prevent\n  install; create the foreground notification channel before startForeground.\n- Compare updates against a logical release versionCode (debug builds use\n  epoch seconds for LSPosed reloads); replace periodic work only when the\n  interval actually changes; distinguish retryable from permanent worker\n  failures.\n- Provide the exact APK size hint, report PENDING_USER_ACTION failures, and\n  support a real release signing config (debug key kept only as a warned\n  fallback).\n"
+    },
+    {
+      "hash": "\n0f344e4789760e8923f70558a595fd309e78186d",
+      "title": "chore(deps): upgrade Compose BOM, Material3 1.5.0, MaterialKolor 6.1.0, and compileSdk 37.2",
+      "body": "- Update composeBom to 2026.11.01, material3 to 1.5.0, and material-kolor-material3 to 6.1.0\n\n- Update compileSdk to 37.2 (minorApiLevel = 2)\n\n- Adapt AppDataStore PaletteStyle serialization to MaterialKolor 6.1.0 sealed interface\n\n- Fix explicit Activity receiver in NfcActionActivity withContext block\n"
+    },
+    {
+      "hash": "\n5b9d68d9308692c081aeac0dfe884fbbc2c66928",
+      "title": "refactor(ui): rebuild GUI layer with MD3 and M3 Expressive",
+      "body": "- Unify semantic color, shape, spacing, motion, and typography tokens in KonamikuTokens/Theme/Type\n\n- Replace card-heavy layout with connected list groups and adaptive NavigationBar/Rail\n\n- Redesign StatusIndicatorBar with labeled segments and explicit panel actions\n\n- Refine NfcCardItem collapsed/expanded hierarchy and primary activate/stop control\n\n- Expose Tools ID converter directly without accordion wrapping\n\n- Modularize SettingScreen into grouped Personalization, NFC, Update, and Debug sections\n"
+    },
+    {
+      "hash": "\n015ef3f4e03fc3ac85022654b6986e0fa96708c7",
+      "title": "build(deps): update Gradle wrapper, dependencies, and ProGuard rules",
+      "body": ""
+    },
+    {
+      "hash": "\nb2252ff6828dc9fde37579126e0ab9543550c5cf",
+      "title": "feat(xposed): migrate NFC hook resolution to DexKit and probe NFC chip",
+      "body": ""
+    },
+    {
+      "hash": "\n45014d5c98e0e147d5adf8579f459920978604eb",
+      "title": "feat(nfc): refactor card config to 4-spec model with SPAD0 and diagnostics",
+      "body": ""
+    },
+    {
+      "hash": "\nc85ce5594cf6fde830016af68837f1212a1706a5",
+      "title": "feat(ui): integrate COUI-Kit design system, spotlight clicks, and 4-spec card UI",
+      "body": ""
+    },
+    {
+      "hash": "\n2b305941fb3643c15738ea85651e40ff7a465d9f",
+      "title": "docs: rewrite README and remove outdated screenshots and spec",
+      "body": ""
+    },
+    {
+      "hash": "\nd45eeb7bd2243e9f0a096d891f05860d63d70889",
+      "title": "fix(system): probe persist.sys.nfc.chip_name and preserve KernelSU version",
+      "body": ""
+    },
+    {
+      "hash": "\n6f2d4da455f33d03c88e728c3892aa588e85ef01",
+      "title": "feat(ui): polish COUI settings, cards, icons, and launcher accent",
+      "body": "- Add COUI material style 3-state control and expand spotlight usage\n- Keep import/export expanded and switch language selector to bottom sheet\n- Simplify add/edit card sheet to half-height scrollable layout\n- Replace COUI card activation switch with circular motion+spotlight icon button\n- Support per-card custom activation icon (waves-shark-fin, fox-face-tail, droplets, play-stop)\n- Use smartphone_nfc icon for NFC indicator and drop redundant active subtitle\n- Make launcher icon background follow system accent color\n- Support custom activate icon in Material theme mode with play-stop default\n"
+    },
+    {
+      "hash": "\n6a7a17819d4eb03de71988b8b7c34f9382f9c19b",
+      "title": "chore(build): read version digits from konamiku.ver.* local properties",
+      "body": ""
+    },
+    {
+      "hash": "\n8117edf8dd6eb473c0c5e155ef898645aad6cc7d",
+      "title": "readme(feat):",
+      "body": ""
+    }
+  ]
+}
