@@ -2,6 +2,7 @@ package org.cf0x.konamiku.xposed
 
 import android.app.Application
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -59,6 +60,7 @@ class KonamikuModule : XposedModule() {
         val resolved = resolveHooksWithDexKit(param)
         hookForegroundValidation(resolved?.isInForegroundMethods.orEmpty())
         hookNfcAppForPmmtool(param, resolved?.entryOnCreateMethods.orEmpty())
+        hookNfcFServiceChanges(param)
     }
 
     /** Resolves internal NFC classes/methods dynamically via DexKit. */
@@ -241,6 +243,54 @@ class KonamikuModule : XposedModule() {
         }
     }
 
+    /**
+     * RegisteredT3tIdentifiersCache hears every enable and disable of the foreground HCE-F service
+     * (a null component on disable), so it tells whether KonamikU is emulating right now.
+     *
+     * Android 14 and older have no NfcAdapter.setDiscoveryTechnology (FelicaListenOnly uses it on
+     * 15+), so a phone with HCE services also answers NFC-A polls and a reader polling A and F
+     * often activates A. There, while KonamikU's HCE-F service is the enabled one, libpmm keeps only
+     * listen NFC-F in RF_DISCOVER. NfcService re-registers the T3T identifier and restarts discovery
+     * after this callback, so the next RF_DISCOVER already sees the flag. Unlike the API, this also
+     * covers background emulation.
+     */
+    private fun hookNfcFServiceChanges(param: PackageLoadedParam) {
+        runCatching {
+            val cls = Class.forName(
+                "com.android.nfc.cardemulation.RegisteredT3tIdentifiersCache",
+                false,
+                param.defaultClassLoader
+            )
+            val methods = cls.declaredMethods.filter { it.name == "onEnabledForegroundNfcFServiceChanged" }
+            check(methods.isNotEmpty()) { "onEnabledForegroundNfcFServiceChanged not found" }
+            for (method in methods) {
+                hook(method).intercept { chain ->
+                    val service = chain.args.firstOrNull { it is ComponentName } as ComponentName?
+                    val enabled = service?.packageName == KONAMIKU_PKG
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                        setListenFOnly(enabled)
+                    }
+                    chain.proceed()
+                }
+            }
+            Log.i("KonamikU", "HCE-F service hook installed: ${cls.name}")
+        }.onFailure { e ->
+            Log.w("KonamikU", "HCE-F service hook unavailable: ${e.message}")
+        }
+    }
+
+    @Synchronized
+    private fun setListenFOnly(on: Boolean) {
+        if (!on && !pmmInjected) return
+        if (!ensureNativeLoaded(pmmUserEnabled ?: isPmmEnabled())) return
+        runCatching {
+            nativeSetListenFOnly(on)
+            Log.i("KonamikU", "Listen NFC-F only=$on, discover hook ${PmmState.fromCode(nativeDiscoverHooked())}")
+        }.onFailure { e ->
+            Log.w("KonamikU", "nativeSetListenFOnly failed: ${e.message}")
+        }
+    }
+
     enum class PmmState(val code: Int) {
         NOT_ATTEMPTED(0),
         INSTALLED(1),
@@ -279,13 +329,10 @@ class KonamikuModule : XposedModule() {
 
         if (pmmState == PmmState.INSTALLED) return
 
-        if (!pmmInjected) {
-            if (!injectPmmtool()) {
-                pmmState = PmmState.JNI_UNAVAILABLE
-                sendHookedBroadcast(nfcContext(), false)
-                return
-            }
-            pmmInjected = true
+        if (!ensureNativeLoaded(enabled)) {
+            pmmState = PmmState.JNI_UNAVAILABLE
+            sendHookedBroadcast(nfcContext(), false)
+            return
         }
 
         val state = tryInstallPmmHook()
@@ -344,6 +391,20 @@ class KonamikuModule : XposedModule() {
         return false
     }
 
+    /**
+     * Loads libpmm once, for the PMm hook or the listen-F hook. JNI_OnLoad already installs the PMm
+     * hook with patching on, so the user's PMm setting is applied right after loading.
+     */
+    private fun ensureNativeLoaded(pmmEnabled: Boolean): Boolean {
+        if (pmmInjected) return true
+        if (!injectPmmtool()) return false
+        pmmInjected = true
+        pmmUserEnabled = pmmEnabled
+        runCatching { nativeSetPmmEnabled(pmmEnabled) }
+            .onFailure { Log.w("KonamikU", "nativeSetPmmEnabled failed: ${it.message}") }
+        return true
+    }
+
     private fun injectPmmtool(): Boolean {
         if (!loadModuleNativeLibrary("pmm")) return false
         runCatching { nativePmmHooked() }.onFailure { e ->
@@ -375,5 +436,7 @@ class KonamikuModule : XposedModule() {
     private external fun nativePmmHooked(): Int
     private external fun nativeSetPmmEnabled(enabled: Boolean)
     private external fun nativeSetLogLevel(level: Int)
+    private external fun nativeSetListenFOnly(enabled: Boolean)
+    private external fun nativeDiscoverHooked(): Int
     private external fun nativeGetLastPmmSnapshot(): String?
 }

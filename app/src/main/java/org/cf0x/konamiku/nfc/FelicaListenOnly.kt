@@ -17,7 +17,8 @@ import org.cf0x.konamiku.util.KonamikuLog as Log
  * drops it when the activity pauses and re-applies it on resume, so background emulation still listens on
  * every technology. It and `enableReaderMode` exclude each other on the same activity (each throws
  * IllegalStateException while the other is set), so the physical-card scan brackets its reader mode with
- * [suspendForReaderMode] and [resumeAfterReaderMode].
+ * [suspendForReaderMode] and [resumeAfterReaderMode]. Android 14 and older have no such API; there
+ * `KonamikuModule` (LSPosed, in the NFC process) filters RF_DISCOVER instead.
  *
  * Main thread only.
  */

@@ -49,21 +49,56 @@ static const uint8_t TARGET_PMM[8] = {
  * 8-byte windows that fit inside the buffer.
  */
 typedef int (*nfa_dm_check_set_config_t)(uint8_t tlv_len, uint8_t *tlv, int flags);
-/* Written by ShadowHook before the hook goes live, read by the NCI thread. */
-static void *g_orig_func = NULL;
 
 /*
- * Hook state, returned to Kotlin as an int. Values are mirrored in
+ * Real signature:
+ *   uint8_t nci_snd_discover_cmd(uint8_t num, tNCI_DISCOVER_PARAMS *p_param)
+ *
+ * Builds RF_DISCOVER_CMD from num {type, frequency} pairs and queues it; the
+ * pairs are copied, so a filtered copy can be passed instead. Exported by the
+ * NXP (libsn100nfc-nci.so, Android 14) and ST (libstnfc_nci_jni.so) stacks.
+ */
+#define DISCOVER_SYMBOL "_Z20nci_snd_discover_cmdhP20tNCI_DISCOVER_PARAMS"
+
+typedef struct {
+    uint8_t type;
+    uint8_t frequency;
+} nci_discover_param_t;
+typedef uint8_t (*nci_snd_discover_cmd_t)(uint8_t num, nci_discover_param_t *params);
+
+#define NCI_DISCOVERY_TYPE_LISTEN_F 0x82
+#define NCI_STATUS_FAILED           0x03
+
+/*
+ * Hook state per target, returned to Kotlin as an int. Values are mirrored in
  * KonamikuModule.PmmState. WAITING_NCI and NO_SYMBOL are re-checked when
  * another NCI library loads or Kotlin asks again; HOOK_FAILED is final.
  */
-#define PMM_STATE_NOT_ATTEMPTED 0
-#define PMM_STATE_INSTALLED     1
-#define PMM_STATE_WAITING_NCI   2
-#define PMM_STATE_NO_SYMBOL     3
-#define PMM_STATE_HOOK_FAILED   4
+#define HOOK_STATE_NOT_ATTEMPTED 0
+#define HOOK_STATE_INSTALLED     1
+#define HOOK_STATE_WAITING_NCI   2
+#define HOOK_STATE_NO_SYMBOL     3
+#define HOOK_STATE_HOOK_FAILED   4
 
-static atomic_int g_hook_state = PMM_STATE_NOT_ATTEMPTED;
+struct hook_target {
+    const char *symbol;
+    void *proxy;
+    /* Written by ShadowHook before the hook goes live, read by the NCI thread. */
+    void *orig;
+    atomic_int state;
+};
+
+static int hooked_nfa_dm_check_set_config(uint8_t tlv_len, uint8_t *tlv, int flags);
+static uint8_t hooked_nci_snd_discover_cmd(uint8_t num, nci_discover_param_t *params);
+
+static struct hook_target g_pmm_hook = {
+    TARGET_SYMBOL, (void *) hooked_nfa_dm_check_set_config, NULL, HOOK_STATE_NOT_ATTEMPTED
+};
+static struct hook_target g_discover_hook = {
+    DISCOVER_SYMBOL, (void *) hooked_nci_snd_discover_cmd, NULL, HOOK_STATE_NOT_ATTEMPTED
+};
+static struct hook_target *const g_targets[] = { &g_pmm_hook, &g_discover_hook };
+#define TARGET_COUNT (sizeof(g_targets) / sizeof(g_targets[0]))
 
 /*
  * Serialises hook installation. The dl_init callback runs with the linker
@@ -86,6 +121,16 @@ static jmethodID g_on_state = NULL;
  * risky; toggling the setting only skips the patch and forwards the TLV.
  */
 static atomic_int g_pmm_enabled = 1;
+
+/*
+ * Set by KonamikuModule on Android 14 and older while KonamikU's HCE-F service
+ * is the enabled one. Every RF_DISCOVER sent meanwhile keeps listen NFC-F only,
+ * what NfcAdapter.setDiscoveryTechnology does on Android 15+: a phone with HCE
+ * services otherwise also answers NFC-A polls, and a reader polling A and F
+ * activates whichever answers first.
+ */
+static atomic_int g_listen_f_only = 0;
+
 static atomic_flag g_snapshot_lock = ATOMIC_FLAG_INIT;
 static char g_last_pmm_snapshot[96] = {0};
 
@@ -112,10 +157,10 @@ static void record_pmm_snapshot(const uint8_t *orig, int len, int patched) {
 
 static const char *state_name(int state) {
     switch (state) {
-        case PMM_STATE_INSTALLED:   return "INSTALLED";
-        case PMM_STATE_WAITING_NCI: return "WAITING_NCI";
-        case PMM_STATE_NO_SYMBOL:   return "NO_SYMBOL";
-        case PMM_STATE_HOOK_FAILED: return "HOOK_FAILED";
+        case HOOK_STATE_INSTALLED:   return "INSTALLED";
+        case HOOK_STATE_WAITING_NCI: return "WAITING_NCI";
+        case HOOK_STATE_NO_SYMBOL:   return "NO_SYMBOL";
+        case HOOK_STATE_HOOK_FAILED: return "HOOK_FAILED";
         default:                    return "NOT_ATTEMPTED";
     }
 }
@@ -157,15 +202,37 @@ static int hooked_nfa_dm_check_set_config(uint8_t tlv_len, uint8_t *tlv, int fla
     int enabled = atomic_load(&g_pmm_enabled);
     patch_pmm_in_buffer(tlv, (int) tlv_len, enabled);
 
-    void *orig = __atomic_load_n(&g_orig_func, __ATOMIC_ACQUIRE);
+    void *orig = __atomic_load_n(&g_pmm_hook.orig, __ATOMIC_ACQUIRE);
     if (orig == NULL) {
         return 0;
     }
     return ((nfa_dm_check_set_config_t) orig)(tlv_len, tlv, flags);
 }
 
+static uint8_t hooked_nci_snd_discover_cmd(uint8_t num, nci_discover_param_t *params) {
+    void *orig = __atomic_load_n(&g_discover_hook.orig, __ATOMIC_ACQUIRE);
+    if (orig == NULL) {
+        return NCI_STATUS_FAILED;
+    }
+    if (atomic_load(&g_listen_f_only) && params != NULL) {
+        nci_discover_param_t kept[UINT8_MAX];
+        uint8_t count = 0;
+        for (int i = 0; i < num; ++i) {
+            if (params[i].type == NCI_DISCOVERY_TYPE_LISTEN_F) {
+                kept[count++] = params[i];
+            }
+        }
+        /* Without a listen F entry there is nothing to keep: send it as is. */
+        if (count > 0 && count < num) {
+            LOGI("RF_DISCOVER: %u -> %u entries, listen NFC-F only", num, count);
+            return ((nci_snd_discover_cmd_t) orig)(count, kept);
+        }
+    }
+    return ((nci_snd_discover_cmd_t) orig)(num, params);
+}
+
 static int is_terminal(int state) {
-    return state == PMM_STATE_INSTALLED || state == PMM_STATE_HOOK_FAILED;
+    return state == HOOK_STATE_INSTALLED || state == HOOK_STATE_HOOK_FAILED;
 }
 
 static const char *file_name(const char *path) {
@@ -179,53 +246,61 @@ static int is_nci_object(const char *name) {
 
 /* Caller holds g_hook_lock. Explicit UNIQUE mode: another module's default
  * ShadowHook mode must not change our proxy contract. */
-static int install_at_locked(void *addr, const char *object) {
+static int install_at_locked(struct hook_target *target, void *addr, const char *object) {
     void *stub = shadowhook_hook_sym_addr_2(
-            addr, (void *) hooked_nfa_dm_check_set_config, (void **) &g_orig_func,
-            SHADOWHOOK_HOOK_WITH_UNIQUE_MODE);
+            addr, target->proxy, &target->orig, SHADOWHOOK_HOOK_WITH_UNIQUE_MODE);
     int err = shadowhook_get_errno();
-    int state = stub != NULL ? PMM_STATE_INSTALLED : PMM_STATE_HOOK_FAILED;
-    atomic_store(&g_hook_state, state);
+    int state = stub != NULL ? HOOK_STATE_INSTALLED : HOOK_STATE_HOOK_FAILED;
+    atomic_store(&target->state, state);
     if (stub != NULL) {
-        __android_log_print(ANDROID_LOG_INFO, TAG, "hook live in %s @ %p, orig=%p",
-                            object, addr, __atomic_load_n(&g_orig_func, __ATOMIC_ACQUIRE));
+        __android_log_print(ANDROID_LOG_INFO, TAG, "hook %s live in %s @ %p, orig=%p",
+                            target->symbol, object, addr,
+                            __atomic_load_n(&target->orig, __ATOMIC_ACQUIRE));
     } else {
-        __android_log_print(ANDROID_LOG_WARN, TAG, "hook failed in %s @ %p: %d - %s",
-                            object, addr, err, shadowhook_to_errmsg(err));
+        __android_log_print(ANDROID_LOG_WARN, TAG, "hook %s failed in %s @ %p: %d - %s",
+                            target->symbol, object, addr, err, shadowhook_to_errmsg(err));
     }
     return state;
 }
 
 /**
- * Find the symbol in every loaded object and hook it. Without a definition
- * the answer is NO_SYMBOL when an NCI library is already loaded, otherwise
- * WAITING_NCI until on_dl_init sees one.
+ * Find every target's symbol in the loaded objects and hook it. Without a
+ * definition a target is NO_SYMBOL when an NCI library is already loaded,
+ * otherwise WAITING_NCI until on_dl_init sees one. All targets are looked up
+ * in one pass, so a g_recheck raised meanwhile covers each of them.
  */
-static int try_install_hook(void) {
+static void try_install_hooks(void) {
     for (;;) {
-        int state = atomic_load(&g_hook_state);
-        if (is_terminal(state)) return state;
+        void *addr[TARGET_COUNT] = {0};
+        const char *object[TARGET_COUNT] = {0};
+        int missing = 0;
 
         /* Outside g_hook_lock: both walk the loaded objects under the linker lock. */
-        const char *object = NULL;
-        void *addr = elf_find_loaded_symbol(TARGET_SYMBOL, &object);
-        int nci_loaded = addr != NULL || elf_loaded_object_matching(is_nci_object);
+        for (size_t i = 0; i < TARGET_COUNT; ++i) {
+            if (is_terminal(atomic_load(&g_targets[i]->state))) continue;
+            addr[i] = elf_find_loaded_symbol(g_targets[i]->symbol, &object[i]);
+            if (addr[i] == NULL) missing = 1;
+        }
+        int nci_loaded = missing && elf_loaded_object_matching(is_nci_object);
 
         pthread_mutex_lock(&g_hook_lock);
-        state = atomic_load(&g_hook_state);
-        if (!is_terminal(state)) {
-            if (addr != NULL) {
-                state = install_at_locked(addr, object);
+        for (size_t i = 0; i < TARGET_COUNT; ++i) {
+            struct hook_target *target = g_targets[i];
+            if (is_terminal(atomic_load(&target->state))) continue;
+            if (addr[i] != NULL) {
+                install_at_locked(target, addr[i], object[i]);
             } else {
-                state = nci_loaded ? PMM_STATE_NO_SYMBOL : PMM_STATE_WAITING_NCI;
-                atomic_store(&g_hook_state, state);
+                atomic_store(&target->state,
+                             nci_loaded ? HOOK_STATE_NO_SYMBOL : HOOK_STATE_WAITING_NCI);
             }
         }
         pthread_mutex_unlock(&g_hook_lock);
 
         if (!atomic_exchange(&g_recheck, 0)) {
-            LOGI("try_install_hook -> %s", state_name(state));
-            return state;
+            LOGI("try_install_hooks -> pmm %s, discover %s",
+                 state_name(atomic_load(&g_pmm_hook.state)),
+                 state_name(atomic_load(&g_discover_hook.state)));
+            return;
         }
     }
 }
@@ -261,30 +336,39 @@ static void notify_java(int state) {
 static void on_dl_init(struct dl_phdr_info *info, size_t size, void *data) {
     (void) size;
     (void) data;
-    if (is_terminal(atomic_load(&g_hook_state))) return;
+    int pending = 0;
+    for (size_t i = 0; i < TARGET_COUNT; ++i) {
+        if (!is_terminal(atomic_load(&g_targets[i]->state))) pending = 1;
+    }
+    if (!pending) return;
     const char *path = info->dlpi_name;
     if (path == NULL || !is_nci_object(file_name(path))) return;
 
-    void *addr = elf_object_symbol(info, TARGET_SYMBOL);
+    void *addr[TARGET_COUNT];
+    for (size_t i = 0; i < TARGET_COUNT; ++i) {
+        addr[i] = elf_object_symbol(info, g_targets[i]->symbol);
+    }
     if (pthread_mutex_trylock(&g_hook_lock) != 0) {
         atomic_store(&g_recheck, 1);
         return;
     }
-    int before = atomic_load(&g_hook_state);
-    int state = before;
-    if (!is_terminal(before)) {
-        if (addr != NULL) {
-            state = install_at_locked(addr, path);
+    int pmm_before = atomic_load(&g_pmm_hook.state);
+    for (size_t i = 0; i < TARGET_COUNT; ++i) {
+        struct hook_target *target = g_targets[i];
+        if (is_terminal(atomic_load(&target->state))) continue;
+        if (addr[i] != NULL) {
+            install_at_locked(target, addr[i], path);
         } else {
-            state = PMM_STATE_NO_SYMBOL;
-            atomic_store(&g_hook_state, state);
+            atomic_store(&target->state, HOOK_STATE_NO_SYMBOL);
         }
     }
+    int pmm_state = atomic_load(&g_pmm_hook.state);
     pthread_mutex_unlock(&g_hook_lock);
 
-    LOGI("NCI library initialised: %s -> %s", path, state_name(state));
-    if (state != before) {
-        notify_java(state);
+    LOGI("NCI library initialised: %s -> pmm %s, discover %s", path, state_name(pmm_state),
+         state_name(atomic_load(&g_discover_hook.state)));
+    if (pmm_state != pmm_before) {
+        notify_java(pmm_state);
     }
 }
 
@@ -298,7 +382,8 @@ Java_org_cf0x_konamiku_xposed_KonamikuModule_nativePmmHooked(JNIEnv *env, jobjec
             (*env)->DeleteGlobalRef(env, ref);
         }
     }
-    return try_install_hook();
+    try_install_hooks();
+    return atomic_load(&g_pmm_hook.state);
 }
 
 JNIEXPORT void JNICALL
@@ -308,6 +393,23 @@ Java_org_cf0x_konamiku_xposed_KonamikuModule_nativeSetPmmEnabled(
     (void) thiz;
     atomic_store(&g_pmm_enabled, enabled == JNI_TRUE ? 1 : 0);
     LOGI("PMm runtime enabled=%d", enabled == JNI_TRUE);
+}
+
+JNIEXPORT void JNICALL
+Java_org_cf0x_konamiku_xposed_KonamikuModule_nativeSetListenFOnly(
+        JNIEnv *env, jobject thiz, jboolean enabled) {
+    (void) env;
+    (void) thiz;
+    atomic_store(&g_listen_f_only, enabled == JNI_TRUE ? 1 : 0);
+    LOGI("listen NFC-F only=%d", enabled == JNI_TRUE);
+}
+
+JNIEXPORT jint JNICALL
+Java_org_cf0x_konamiku_xposed_KonamikuModule_nativeDiscoverHooked(JNIEnv *env, jobject thiz) {
+    (void) env;
+    (void) thiz;
+    try_install_hooks();
+    return atomic_load(&g_discover_hook.state);
 }
 
 JNIEXPORT void JNICALL
@@ -342,6 +444,10 @@ static JNINativeMethod g_native_methods[] = {
       (void *) Java_org_cf0x_konamiku_xposed_KonamikuModule_nativeSetPmmEnabled },
     { "nativeSetLogLevel", "(I)V",
       (void *) Java_org_cf0x_konamiku_xposed_KonamikuModule_nativeSetLogLevel },
+    { "nativeSetListenFOnly", "(Z)V",
+      (void *) Java_org_cf0x_konamiku_xposed_KonamikuModule_nativeSetListenFOnly },
+    { "nativeDiscoverHooked", "()I",
+      (void *) Java_org_cf0x_konamiku_xposed_KonamikuModule_nativeDiscoverHooked },
     { "nativeGetLastPmmSnapshot", "()Ljava/lang/String;",
       (void *) Java_org_cf0x_konamiku_xposed_KonamikuModule_nativeGetLastPmmSnapshot },
 };
@@ -388,7 +494,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
         int cb = shadowhook_register_dl_init_callback(NULL, on_dl_init, NULL);
         __android_log_print(ANDROID_LOG_INFO, TAG, "dl_init callback=%d (%s)",
                             cb, shadowhook_to_errmsg(cb));
-        try_install_hook();
+        try_install_hooks();
     }
     return JNI_VERSION_1_6;
 }
