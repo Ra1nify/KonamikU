@@ -2,6 +2,8 @@ package org.cf0x.konamiku.ui.theme
 
 import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -10,9 +12,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.itos.coui.effect.LocalCouiContourGlowEnabled
 import com.itos.coui.material3.CouiMaterial3Style
+import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.itos.coui.theme.CouiTheme
 import com.itos.coui.theme.CouiTypography
 import com.itos.coui.theme.LocalCouiDarkTheme
@@ -20,10 +25,12 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.material3.DynamicMaterialTheme
 import org.cf0x.konamiku.data.ColorSource
 import org.cf0x.konamiku.data.CouiColorMode
+import org.cf0x.konamiku.data.CouiMaterialStyle
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.data.ThemeMode
 
 val LocalDesignSystem = staticCompositionLocalOf { DesignSystem.MATERIAL_YOU }
+val LocalCouiMaterialStyle = staticCompositionLocalOf { CouiMaterialStyle.BLUR }
 
 /** Root theme wrapper supporting Material You and COUI-Kit design languages. */
 @Composable
@@ -35,6 +42,7 @@ fun KonamikuTheme(
     paletteStyle: PaletteStyle = PaletteStyle.TonalSpot,
     designSystem: DesignSystem = DesignSystem.MATERIAL_YOU,
     couiColorMode: CouiColorMode = CouiColorMode.NATIVE,
+    couiMaterialStyle: CouiMaterialStyle = CouiMaterialStyle.BLUR,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -71,6 +79,7 @@ fun KonamikuTheme(
 
     CompositionLocalProvider(
         LocalDesignSystem provides designSystem,
+        LocalCouiMaterialStyle provides couiMaterialStyle,
         LocalKonamikuTokens provides tokens,
         LocalExpressiveMode provides effectiveExpressive,
         LocalReducedMotion provides reduceMotion
@@ -113,11 +122,16 @@ fun KonamikuTheme(
                                 typography = couiTypography,
                                 materialTint = Color.Transparent
                             ) {
-                                CompositionLocalProvider(LocalCouiDarkTheme provides isDark) {
-                                    Surface(
-                                        color = palette.background,
-                                        content = content
-                                    )
+                                CompositionLocalProvider(
+                                    LocalCouiDarkTheme provides isDark,
+                                    LocalCouiContourGlowEnabled provides (couiMaterialStyle == CouiMaterialStyle.GLASS)
+                                ) {
+                                    CouiMaterialPageRoot(usesBackdrop = couiMaterialStyle != CouiMaterialStyle.SOLID) {
+                                        Surface(
+                                            color = palette.background,
+                                            content = content
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -153,17 +167,41 @@ fun KonamikuTheme(
                                 typography = couiDefaults.typography,
                                 materialTint = Color.Transparent
                             ) {
-                                CompositionLocalProvider(LocalCouiDarkTheme provides isDark) {
-                                    Surface(
-                                        color = couiColors.background,
-                                        content = content
-                                    )
+                                CompositionLocalProvider(
+                                    LocalCouiDarkTheme provides isDark,
+                                    LocalCouiContourGlowEnabled provides (couiMaterialStyle == CouiMaterialStyle.GLASS)
+                                ) {
+                                    CouiMaterialPageRoot(usesBackdrop = couiMaterialStyle != CouiMaterialStyle.SOLID) {
+                                        Surface(
+                                            color = couiColors.background,
+                                            content = content
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+/** Provides menu backdrop sampling when COUI material style uses blur or glass. */
+@Composable
+private fun CouiMaterialPageRoot(
+    usesBackdrop: Boolean,
+    content: @Composable () -> Unit
+) {
+    if (usesBackdrop) {
+        ProvideCouiMenuBackdrop { backdropModifier ->
+            Box(modifier = Modifier.fillMaxSize().then(backdropModifier)) {
+                content()
+            }
+        }
+    } else {
+        Box(modifier = Modifier.fillMaxSize()) {
+            content()
         }
     }
 }

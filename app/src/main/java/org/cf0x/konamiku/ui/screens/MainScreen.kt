@@ -22,6 +22,9 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +40,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,8 +68,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -78,12 +85,14 @@ import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.CardEmuConfig
 import org.cf0x.konamiku.data.CardListRefreshEvent
+import org.cf0x.konamiku.data.DEFAULT_ACTIVATE_ICON
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.data.IdmHeadOverride
 import org.cf0x.konamiku.data.IssuerDfc
 import org.cf0x.konamiku.data.JsonManager
 import org.cf0x.konamiku.data.NfcCard
 import org.cf0x.konamiku.data.ResponseFormat
+import org.cf0x.konamiku.data.SUPPORTED_ACTIVATE_ICONS
 import org.cf0x.konamiku.data.normalizeSpad0Hex
 import org.cf0x.konamiku.nfc.EmuCard
 import org.cf0x.konamiku.nfc.FelicaTagReader
@@ -94,6 +103,7 @@ import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.theme.CouiTheme
 import org.cf0x.konamiku.ui.components.DsBottomSheet
 import org.cf0x.konamiku.ui.components.DsDivider
+import org.cf0x.konamiku.ui.components.dsVerticalScroll
 import org.cf0x.konamiku.ui.components.DsDropdownButton
 import org.cf0x.konamiku.ui.components.LocalOuterBottomPadding
 import org.cf0x.konamiku.ui.components.DsFloatingActionButton
@@ -453,7 +463,7 @@ fun MainScreen(
                                     imageVector = DsIcons.creditCardEmpty(),
                                     contentDescription = null,
                                     modifier = Modifier.size(56.dp),
-                                    tint = if (isCoui) CouiTheme.colorScheme.accent.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outlineVariant
+                                    tint = if (isCoui) CouiTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant
                                 )
                                 DsText(
                                     text = stringResource(R.string.cards_empty_title),
@@ -481,7 +491,7 @@ fun MainScreen(
                                     imageVector = DsIcons.search(),
                                     contentDescription = null,
                                     modifier = Modifier.size(48.dp),
-                                    tint = if (isCoui) CouiTheme.colorScheme.accent.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outlineVariant
+                                    tint = if (isCoui) CouiTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant
                                 )
                                 DsText(
                                     text = stringResource(R.string.card_search_empty),
@@ -544,15 +554,20 @@ fun MainScreen(
                     initialName = editing?.name ?: "",
                     initialIdm = editing?.idm ?: "",
                     initialConfig = editing?.resolvedConfig(defaultIdmHead = defaultHead) ?: defaultNewConfig,
+                    initialActivateIcon = editing?.activateIcon ?: DEFAULT_ACTIVATE_ICON,
                     idmHeadUnlocked = idmHeadUnlocked,
                     titleRes = if (editing != null) R.string.card_edit_title else R.string.card_add_title,
                     onDismiss = {
                         showDialog = false
                         editingCard = null
                     },
-                    onConfirm = { name, idm, config ->
+                    onConfirm = { name, idm, config, activateIcon ->
                         if (editing != null) {
-                            val updated = editing.copy(name = name, idm = idm).withAtomicConfig(config)
+                            val updated = editing.copy(
+                                name = name,
+                                idm = idm,
+                                activateIcon = activateIcon
+                            ).withAtomicConfig(config)
                             cards = cards.map { if (it.id == editing.id) updated else it }
                             scope.launch(Dispatchers.IO) {
                                 jsonManager.updateCards { list ->
@@ -564,7 +579,12 @@ fun MainScreen(
                             }
                             editingCard = null
                         } else {
-                            val newCard = NfcCard(UUID.randomUUID().toString(), name, idm).withAtomicConfig(config)
+                            val newCard = NfcCard(
+                                id = UUID.randomUUID().toString(),
+                                name = name,
+                                idm = idm,
+                                activateIcon = activateIcon
+                            ).withAtomicConfig(config)
                             cards += newCard
                             scope.launch(Dispatchers.IO) {
                                 jsonManager.updateCards { it + newCard }
@@ -617,10 +637,11 @@ private fun AddCardDialog(
     initialName: String = "",
     initialIdm: String = "",
     initialConfig: CardEmuConfig = CardEmuConfig(),
+    initialActivateIcon: String = DEFAULT_ACTIVATE_ICON,
     idmHeadUnlocked: Boolean = true,
     titleRes: Int = R.string.card_add_title,
     onDismiss: () -> Unit,
-    onConfirm: (name: String, idm: String, config: CardEmuConfig) -> Unit
+    onConfirm: (name: String, idm: String, config: CardEmuConfig, activateIcon: String) -> Unit
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -628,6 +649,7 @@ private fun AddCardDialog(
 
     var name by remember(visible, initialName) { mutableStateOf(initialName) }
     var idm by remember(visible, initialIdm) { mutableStateOf(initialIdm) }
+    var activateIcon by remember(visible, initialActivateIcon) { mutableStateOf(initialActivateIcon) }
     var idmHeadOverride by remember(visible, initialConfig, idmHeadUnlocked) {
         mutableStateOf(if (idmHeadUnlocked) initialConfig.idmHeadOverride else IdmHeadOverride.IDM_02FE)
     }
@@ -700,74 +722,85 @@ private fun AddCardDialog(
         var nameField by remember(editNameOpen) { mutableStateOf(TextFieldValue(name)) }
         var idmField by remember(editIdmOpen) { mutableStateOf(TextFieldValue(idm)) }
         var spad0Field by remember(editSpad0Open) { mutableStateOf(TextFieldValue(cleanSpad0)) }
+        val sheetContentHeight = (LocalConfiguration.current.screenHeightDp * 0.50f).dp
 
         DsBottomSheet(
             visible = visible,
             onDismissRequest = { isScanning = false; onDismiss() },
             title = stringResource(titleRes),
             confirmText = stringResource(R.string.card_add_confirm),
-            onConfirm = { onConfirm(name, idm, buildConfig()) },
+            onConfirm = { onConfirm(name, idm, buildConfig(), activateIcon) },
             confirmEnabled = isConfirmEnabled,
             dismissText = stringResource(R.string.card_add_cancel)
         ) {
-            DsGroup {
-                DsItem(
-                    title = stringResource(R.string.card_add_name_label),
-                    summary = name.ifBlank { stringResource(R.string.card_add_name_placeholder) },
-                    showArrow = true,
-                    onClick = { editNameOpen = true }
-                )
-                DsDivider()
-                DsItem(
-                    title = stringResource(R.string.card_add_idm_label),
-                    summary = when {
-                        isScanning -> stringResource(R.string.card_add_idm_scanning)
-                        idm.isNotEmpty() -> idm
-                        else -> stringResource(R.string.card_add_idm_placeholder)
-                    },
-                    showArrow = !isScanning,
-                    enabled = !isScanning,
-                    onClick = { editIdmOpen = true }
-                )
-                DsDivider()
-                DsItem(
-                    title = stringResource(R.string.card_add_scanning),
-                    summary = "${idm.length} / 16",
-                    icon = { Icon(DsIcons.nfc(isScanning), contentDescription = null) },
-                    trailing = {
-                        DsSwitch(
-                            checked = isScanning,
-                            onCheckedChange = { checked ->
-                                isScanning = checked
-                                if (checked) idm = ""
-                            }
-                        )
-                    },
-                    onClick = {
-                        isScanning = !isScanning
-                        if (isScanning) idm = ""
-                    }
-                )
-                DsDivider()
-                DsItem(
-                    title = stringResource(R.string.card_adv_title),
-                    trailing = {
-                        Icon(
-                            imageVector = DsIcons.chevronDown(),
-                            contentDescription = null,
-                            tint = CouiTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.graphicsLayer { rotationZ = if (advancedExpanded) 180f else 0f }
-                        )
-                    },
-                    onClick = { advancedExpanded = !advancedExpanded }
-                )
-                if (advancedExpanded) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(sheetContentHeight)
+                    .dsVerticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
+            ) {
+                DsGroup {
+                    DsItem(
+                        title = stringResource(R.string.card_add_name_label),
+                        summary = name.ifBlank { stringResource(R.string.card_add_name_placeholder) },
+                        icon = { Icon(DsIcons.cardName(), contentDescription = null) },
+                        showArrow = true,
+                        onClick = { editNameOpen = true }
+                    )
                     DsDivider()
+                    DsItem(
+                        title = stringResource(R.string.card_add_idm_label),
+                        summary = when {
+                            isScanning -> stringResource(R.string.card_add_idm_scanning)
+                            idm.isNotEmpty() -> idm
+                            else -> stringResource(R.string.card_add_idm_placeholder)
+                        },
+                        icon = { Icon(DsIcons.cardIdm(), contentDescription = null) },
+                        showArrow = !isScanning,
+                        enabled = !isScanning,
+                        onClick = { editIdmOpen = true }
+                    )
+                    DsDivider()
+                    DsItem(
+                        title = stringResource(R.string.card_add_scan_title),
+                        summary = stringResource(
+                            if (isScanning) R.string.card_add_scanning else R.string.card_add_scan_idle
+                        ),
+                        icon = { Icon(DsIcons.nfc(isScanning), contentDescription = null) },
+                        trailing = {
+                            DsSwitch(
+                                checked = isScanning,
+                                onCheckedChange = { checked ->
+                                    isScanning = checked
+                                    if (checked) idm = ""
+                                }
+                            )
+                        },
+                        onClick = {
+                            isScanning = !isScanning
+                            if (isScanning) idm = ""
+                        }
+                    )
+                    DsDivider()
+                    DsItem(
+                        title = stringResource(R.string.card_add_activate_icon),
+                        trailing = {
+                            ActivateIconSelector(
+                                selectedIcon = activateIcon,
+                                onSelect = { activateIcon = it }
+                            )
+                        }
+                    )
+                }
+
+                DsGroup(title = stringResource(R.string.card_adv_title)) {
                     DsItem(
                         title = stringResource(R.string.card_adv_spoof_02fe),
                         summary = stringResource(
                             if (idmHeadUnlocked) R.string.card_adv_spoof_02fe_desc else R.string.card_adv_locked_hint
                         ),
+                        icon = { Icon(DsIcons.headOverride(), contentDescription = null) },
                         trailing = {
                             val selectedHead = if (idmHeadUnlocked) idmHeadOverride else IdmHeadOverride.IDM_02FE
                             DsDropdownButton(
@@ -784,6 +817,7 @@ private fun AddCardDialog(
                     DsItem(
                         title = stringResource(R.string.card_adv_felica_cmd),
                         summary = stringResource(R.string.card_adv_felica_cmd_desc),
+                        icon = { Icon(DsIcons.compareArrows(), contentDescription = null) },
                         trailing = {
                             DsDropdownButton(
                                 options = formatOptions,
@@ -795,6 +829,7 @@ private fun AddCardDialog(
                     DsDivider()
                     DsItem(
                         title = stringResource(R.string.card_adv_dfc),
+                        icon = { Icon(DsIcons.issuerDfc(), contentDescription = null) },
                         trailing = {
                             DsDropdownButton(
                                 options = dfcLabels,
@@ -807,6 +842,7 @@ private fun AddCardDialog(
                     DsItem(
                         title = stringResource(R.string.card_adv_spad0),
                         summary = cleanSpad0.ifEmpty { stringResource(R.string.card_adv_spad0_placeholder) },
+                        icon = { Icon(DsIcons.spad0(), contentDescription = null) },
                         showArrow = true,
                         onClick = { editSpad0Open = true }
                     )
@@ -885,7 +921,7 @@ private fun AddCardDialog(
         onDismissRequest = { isScanning = false; onDismiss() },
         title = stringResource(titleRes),
         confirmText = stringResource(R.string.card_add_confirm),
-        onConfirm = { onConfirm(name, idm, buildConfig()) },
+        onConfirm = { onConfirm(name, idm, buildConfig(), activateIcon) },
         confirmEnabled = isConfirmEnabled,
         dismissText = stringResource(R.string.card_add_cancel)
     ) {
@@ -1054,6 +1090,76 @@ private fun AddCardDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = KonamikuSpacing.lg, vertical = KonamikuSpacing.sm)
+                )
+            }
+        }
+
+        DsGroup {
+            DsItem(
+                title = stringResource(R.string.card_add_activate_icon),
+                trailing = {
+                    ActivateIconSelector(
+                        selectedIcon = activateIcon,
+                        onSelect = { activateIcon = it }
+                    )
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActivateIconSelector(
+    selectedIcon: String,
+    onSelect: (String) -> Unit
+) {
+    val isCoui = LocalDesignSystem.current == DesignSystem.COUI
+    val activeBg = if (isCoui) {
+        CouiTheme.colorScheme.accent.copy(alpha = 0.16f)
+    } else {
+        MaterialTheme.colorScheme.primaryContainer
+    }
+    val inactiveBg = if (isCoui) {
+        CouiTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val activeTint = if (isCoui) {
+        CouiTheme.colorScheme.accent
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+    val inactiveTint = if (isCoui) {
+        CouiTheme.colorScheme.onSurfaceVariant
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SUPPORTED_ACTIVATE_ICONS.forEach { iconId ->
+            val selected = selectedIcon == iconId
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(if (selected) activeBg else inactiveBg)
+                    .then(
+                        if (selected) {
+                            Modifier.border(1.5.dp, activeTint, CircleShape)
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .clickable { onSelect(iconId) },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = DsIcons.cardActivateIcon(iconId, filled = selected),
+                    contentDescription = iconId,
+                    tint = if (selected) activeTint else inactiveTint,
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }

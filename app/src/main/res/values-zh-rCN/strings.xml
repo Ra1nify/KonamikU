@@ -14,6 +14,8 @@
     <string name="card_add_idm_scanning_hint">请将卡片靠近 NFC 感应区</string>
     <string name="card_add_err_invalid_hex">包含无效的十六进制字符</string>
     <string name="card_add_scanning">扫描中</string>
+    <string name="card_add_scan_title">通过NFC识别</string>
+    <string name="card_add_activate_icon">激活按钮图标</string>
     <string name="card_add_confirm">确认</string>
     <string name="card_add_cancel">取消</string>
 
@@ -45,7 +47,12 @@
     <string name="status_pmmtool">PMm</string>
         <string name="status_nfc">NFC</string>
     <string name="status_nfc_status">状态</string>
-    <string name="status_hcef_unsupported">不支持</string>
+        <string name="status_hcef_unsupported">Null</string>
+    <string name="status_hcef_info_title">HCE-F 兼容性说明</string>
+    <string name="status_hcef_info_msg">012E 与 02FE 均为 HCE-F 类型。012E 常见于 FeliCa 地区，02FE 适用于所有支持 HCE-F 的地区；Null 表示设备不支持 HCE-F。&#10;&#10;判定依据：android.hardware.nfc.hcef 特性、NfcFCardEmulation 运行时及系统 NFCID2 校验。</string>
+    <string name="card_add_scan_idle">贴近卡片读取 IDm</string>
+    <string name="card_tab_basic">基础</string>
+    <string name="card_tab_advanced">高级</string>
     <string name="status_ready">就绪</string>
     <string name="status_none">无</string>
     <string name="status_on">开启</string>
@@ -92,7 +99,11 @@
     <string name="setting_design_coui">COUI-Kit</string>
     <string name="setting_coui_color_mode">COUI-Kit 模式</string>
     <string name="setting_coui_color_native">原生</string>
-    <string name="setting_coui_color_accent">莫奈</string>
+        <string name="setting_coui_color_accent">莫奈</string>
+    <string name="setting_coui_material_style">材质风格</string>
+    <string name="setting_coui_material_solid">纯色</string>
+    <string name="setting_coui_material_blur">模糊</string>
+    <string name="setting_coui_material_glass">玻璃</string>
     <string name="setting_theme_mode">主题模式</string>
     <string name="setting_theme_system">跟随系统</string>
     <string name="setting_theme_light">浅色</string>
@@ -261,7 +272,7 @@
     <string name="setting_background_emu_desc">后台与锁屏持续模拟</string>
     <string name="setting_background_emu_warn">可能与其他 NFC 应用冲突</string>
     <string name="card_search_title">搜索</string>
-    <string name="card_search_hint">按名称、卡号或模式搜索</string>
+    <string name="card_search_hint">名称/卡号/模式</string>
     <string name="card_search_empty">未找到匹配的卡片</string>
     <string name="setting_about">关于</string>
     <string name="setting_nfc_emulation">NFC 与模拟</string>

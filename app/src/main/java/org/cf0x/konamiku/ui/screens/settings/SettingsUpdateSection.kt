@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,6 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.ui.components.DsAlertDialog
+import org.cf0x.konamiku.ui.components.DsBottomSheet
 import org.cf0x.konamiku.ui.components.DsDivider
 import org.cf0x.konamiku.ui.components.DsGroup
 import org.cf0x.konamiku.ui.components.DsItem
@@ -393,46 +395,63 @@ fun SettingsUpdateGroup(
                 )
             },
             {
-                Column {
-                    SettingsActionRow(
+                if (LocalDesignSystem.current == DesignSystem.COUI) {
+                    val selectedIndex = intervalOptions.indexOfFirst { it.first == interval }.coerceAtLeast(0)
+                    SettingsDropdownRow(
                         icon = DsIcons.schedule(),
                         title = stringResource(R.string.setting_update_interval),
-                        subtitle = intervalOptions.firstOrNull { it.first == interval }?.second
-                            ?: stringResource(R.string.setting_update_interval_off),
-                        expanded = intervalExpanded,
-                        onClick = { intervalExpanded = !intervalExpanded }
+                        options = intervalOptions.map { it.second },
+                        selectedIndex = selectedIndex,
+                        onSelect = { idx ->
+                            val value = intervalOptions.getOrNull(idx)?.first ?: return@SettingsDropdownRow
+                            scope.launch {
+                                dataStore.saveUpdateInterval(value)
+                                UpdateManager.schedule(context, value)
+                            }
+                        }
                     )
-                    AnimatedVisibility(
-                        visible = intervalExpanded,
-                        enter = expandVertically(motion.contentSize()) + fadeIn(motion.fast()),
-                        exit = shrinkVertically(motion.contentSize()) + fadeOut(motion.fast())
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(
-                                start = KonamikuSpacing.lg,
-                                end = KonamikuSpacing.lg,
-                                bottom = KonamikuSpacing.md
-                            )
+                } else {
+                    Column {
+                        SettingsActionRow(
+                            icon = DsIcons.schedule(),
+                            title = stringResource(R.string.setting_update_interval),
+                            subtitle = intervalOptions.firstOrNull { it.first == interval }?.second
+                                ?: stringResource(R.string.setting_update_interval_off),
+                            expanded = intervalExpanded,
+                            onClick = { intervalExpanded = !intervalExpanded }
+                        )
+                        AnimatedVisibility(
+                            visible = intervalExpanded,
+                            enter = expandVertically(motion.contentSize()) + fadeIn(motion.fast()),
+                            exit = shrinkVertically(motion.contentSize()) + fadeOut(motion.fast())
                         ) {
-                            intervalOptions.forEach { (value, label) ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .dsClickable(shape = RoundedCornerShape(10.dp)) {
-                                            intervalExpanded = false
-                                            scope.launch {
-                                                dataStore.saveUpdateInterval(value)
-                                                UpdateManager.schedule(context, value)
+                            Column(
+                                modifier = Modifier.padding(
+                                    start = KonamikuSpacing.lg,
+                                    end = KonamikuSpacing.lg,
+                                    bottom = KonamikuSpacing.md
+                                )
+                            ) {
+                                intervalOptions.forEach { (value, label) ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .dsClickable(shape = RoundedCornerShape(10.dp)) {
+                                                intervalExpanded = false
+                                                scope.launch {
+                                                    dataStore.saveUpdateInterval(value)
+                                                    UpdateManager.schedule(context, value)
+                                                }
                                             }
-                                        }
-                                        .padding(vertical = 6.dp, horizontal = KonamikuSpacing.xs),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
-                                ) {
-                                    DsRadioButton(
-                                        selected = interval == value
-                                    )
-                                    Text(label, style = MaterialTheme.typography.bodyMedium)
+                                            .padding(vertical = 6.dp, horizontal = KonamikuSpacing.xs),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
+                                    ) {
+                                        DsRadioButton(
+                                            selected = interval == value
+                                        )
+                                        Text(label, style = MaterialTheme.typography.bodyMedium)
+                                    }
                                 }
                             }
                         }
@@ -440,31 +459,54 @@ fun SettingsUpdateGroup(
                 }
             },
             {
-                Column {
+                if (LocalDesignSystem.current == DesignSystem.COUI) {
                     SettingsActionRow(
                         icon = DsIcons.link(),
                         title = stringResource(R.string.setting_update_urls),
                         subtitle = if (updateMode == UpdateMode.PROXY) "GH-Proxy" else "GitHub",
-                        expanded = urlExpanded,
-                        onClick = { urlExpanded = !urlExpanded }
+                        expanded = null,
+                        onClick = { urlExpanded = true }
                     )
-                    AnimatedVisibility(
+                    CouiUpdateUrlSheet(
                         visible = urlExpanded,
-                        enter = expandVertically(motion.contentSize()) + fadeIn(motion.fast()),
-                        exit = shrinkVertically(motion.contentSize()) + fadeOut(motion.fast())
-                    ) {
-                        UpdateUrlEditor(
-                            updateMode = updateMode,
-                            customBase = customBase,
-                            githubBase = githubBase,
-                            mirrorBase = mirrorBase,
-                            scope = scope,
-                            onDismiss = { urlExpanded = false },
-                            onSave = { selected ->
-                                urlExpanded = false
-                                scope.launch { dataStore.saveUpdateMode(selected) }
-                            }
+                        updateMode = updateMode,
+                        customBase = customBase,
+                        githubBase = githubBase,
+                        mirrorBase = mirrorBase,
+                        scope = scope,
+                        onDismiss = { urlExpanded = false },
+                        onSave = { selected ->
+                            urlExpanded = false
+                            scope.launch { dataStore.saveUpdateMode(selected) }
+                        }
+                    )
+                } else {
+                    Column {
+                        SettingsActionRow(
+                            icon = DsIcons.link(),
+                            title = stringResource(R.string.setting_update_urls),
+                            subtitle = if (updateMode == UpdateMode.PROXY) "GH-Proxy" else "GitHub",
+                            expanded = urlExpanded,
+                            onClick = { urlExpanded = !urlExpanded }
                         )
+                        AnimatedVisibility(
+                            visible = urlExpanded,
+                            enter = expandVertically(motion.contentSize()) + fadeIn(motion.fast()),
+                            exit = shrinkVertically(motion.contentSize()) + fadeOut(motion.fast())
+                        ) {
+                            UpdateUrlEditor(
+                                updateMode = updateMode,
+                                customBase = customBase,
+                                githubBase = githubBase,
+                                mirrorBase = mirrorBase,
+                                scope = scope,
+                                onDismiss = { urlExpanded = false },
+                                onSave = { selected ->
+                                    urlExpanded = false
+                                    scope.launch { dataStore.saveUpdateMode(selected) }
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -583,6 +625,93 @@ private fun UpdateUrlEditor(
                     Text(stringResource(R.string.card_add_confirm))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CouiUpdateUrlSheet(
+    visible: Boolean,
+    updateMode: UpdateMode,
+    customBase: String,
+    githubBase: String,
+    mirrorBase: String,
+    scope: CoroutineScope,
+    onDismiss: () -> Unit,
+    onSave: (UpdateMode) -> Unit
+) {
+    var selectedMode by remember(visible, updateMode) { mutableStateOf(updateMode) }
+    var latencyGitHub by remember(visible) { mutableStateOf(-1L) }
+    var latencyProxy by remember(visible) { mutableStateOf(-1L) }
+    var validGitHub by remember(visible) { mutableStateOf(false) }
+    var validProxy by remember(visible) { mutableStateOf(false) }
+    var testingLatency by remember(visible) { mutableStateOf(false) }
+    var cooldown by remember(visible) { mutableStateOf(0) }
+
+    LaunchedEffect(cooldown) {
+        if (cooldown > 0) {
+            delay(1000)
+            cooldown--
+        }
+    }
+
+    val gitHubUrl = githubBase.ifBlank {
+        "https://raw.githubusercontent.com/Ra1nify/KonamikU/info/update.json"
+    }
+    val mirrorPrefix = mirrorBase.ifBlank { "https://gh-proxy.com/" }
+    val proxiedUrl = "${mirrorPrefix.trimEnd('/')}/${gitHubUrl.trimStart('/')}"
+    val directUrl = if (customBase.isNotBlank()) customBase else gitHubUrl
+    val proxyUrl = if (customBase.isNotBlank()) customBase else proxiedUrl
+
+    DsBottomSheet(
+        visible = visible,
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.setting_update_urls),
+        confirmText = stringResource(R.string.card_add_confirm),
+        onConfirm = { onSave(selectedMode) },
+        dismissText = stringResource(R.string.card_add_cancel)
+    ) {
+        DsGroup {
+            listOf(
+                UpdateMode.GITHUB to validGitHub,
+                UpdateMode.PROXY to validProxy
+            ).forEachIndexed { idx, (mode, isValid) ->
+                if (idx > 0) DsDivider()
+                val label = if (mode == UpdateMode.PROXY) "GH-Proxy" else "GitHub"
+                val latMs = if (mode == UpdateMode.GITHUB) latencyGitHub else latencyProxy
+                val latencyText = when {
+                    testingLatency -> "…"
+                    latMs >= 0 && isValid -> "${latMs}ms"
+                    latMs >= 0 && !isValid -> "invalid"
+                    else -> null
+                }
+                DsItem(
+                    title = label,
+                    summary = latencyText,
+                    trailing = { DsRadioButton(selected = selectedMode == mode) },
+                    onClick = { selectedMode = mode }
+                )
+            }
+            DsDivider()
+            DsItem(
+                title = stringResource(R.string.setting_update_latency),
+                icon = { Icon(DsIcons.refresh(), contentDescription = null) },
+                enabled = !testingLatency && cooldown == 0,
+                showArrow = true,
+                onClick = {
+                    testingLatency = true
+                    cooldown = 5
+                    scope.launch {
+                        val gh = UpdateChecker.testAndValidate(directUrl)
+                        val pr = UpdateChecker.testAndValidate(proxyUrl)
+                        latencyGitHub = gh?.first ?: -1
+                        validGitHub = gh?.second ?: false
+                        latencyProxy = pr?.first ?: -1
+                        validProxy = pr?.second ?: false
+                        testingLatency = false
+                    }
+                }
+            )
         }
     }
 }

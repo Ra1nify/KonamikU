@@ -338,7 +338,7 @@ private fun PanelHcef(nfc: StatusDetector.NfcStatus?, onActionClick: () -> Unit)
     val runtimeOk = nfc?.hcefRuntimeOk == true
     val hcefText = when {
         !hcefSupported -> stringResource(R.string.status_hcef_unsupported)
-        stock012e -> "012E"
+        stock012e -> "012E/02FE"
         else -> "02FE"
     }
     Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)) {
@@ -413,7 +413,7 @@ private fun PanelXposed(
     val versionDetail = when {
         xposed == null || (!xposed.active && !xposed.needsRestart) ->
             stringResource(R.string.status_unavailable)
-        else -> xposed.provider.ifBlank { "Xposed" }
+        else -> xposed.version.ifBlank { stringResource(R.string.status_unavailable) }
     }
     val unlockDetail = when {
         xposed?.needsRestart == true -> stringResource(R.string.status_needs_restart_short)
@@ -554,7 +554,7 @@ private fun CouiStatusDetailItems(
                 val runtimeOk = nfc?.hcefRuntimeOk == true
                 val hcefText = when {
                     !hcefSupported -> stringResource(R.string.status_hcef_unsupported)
-                    stock012e -> "012E"
+                    stock012e -> "012E/02FE"
                     else -> "02FE"
                 }
                 DsItem(
@@ -612,7 +612,7 @@ private fun CouiStatusDetailItems(
                     title = stringResource(R.string.status_version),
                     summary = when {
                         xposed == null || (!xposed.active && !xposed.needsRestart) -> unavailable
-                        else -> xposed.provider.ifBlank { "Xposed" }
+                        else -> xposed.version.ifBlank { unavailable }
                     }
                 )
                 DsDivider()

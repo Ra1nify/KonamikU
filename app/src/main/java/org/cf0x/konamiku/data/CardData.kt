@@ -76,6 +76,9 @@ fun normalizeSpad0Hex(raw: String?): String? {
     return if (clean.all { it in '0'..'9' || it in 'A'..'F' }) clean else null
 }
 
+const val DEFAULT_ACTIVATE_ICON = "play-stop"
+val SUPPORTED_ACTIVATE_ICONS = listOf("play-stop", "waves-shark-fin", "fox-face-tail", "droplets")
+
 data class ActiveCard(val card: NfcCard, val config: CardEmuConfig)
 
 @Serializable
@@ -88,7 +91,8 @@ data class NfcCard(
     val idmHeadOverride: IdmHeadOverride? = null,
     val responseFormat: ResponseFormat? = null,
     val issuerDfc: IssuerDfc? = null,
-    val spad0Hex: String? = null
+    val spad0Hex: String? = null,
+    val activateIcon: String = DEFAULT_ACTIVATE_ICON
 ) {
     /** Resolves atomic emulation specs, falling back to [defaultIdmHead] or legacy [emuMode] when absent. */
     @Suppress("DEPRECATION")

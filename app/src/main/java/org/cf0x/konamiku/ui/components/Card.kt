@@ -3,13 +3,16 @@ package org.cf0x.konamiku.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,9 +46,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.itos.coui.effect.rememberCouiSpotlight
+import com.itos.coui.motion.couiPressMotion
+import com.itos.coui.motion.couiTouchMotion
+import com.itos.coui.motion.rememberCouiPressMotion
+import com.itos.coui.motion.rememberCouiTouchMotion
 import com.itos.coui.theme.CouiTheme
 import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.DesignSystem
@@ -113,7 +125,7 @@ fun NfcCardItem(
         DsGroup(modifier = modifier.animateContentSize(animationSpec = motion.contentSize())) {
             DsItem(
                 title = card.name,
-                summary = if (isActive) stringResource(R.string.card_badge_on) else null,
+                summary = null,
                 icon = {
                     Icon(
                         imageVector = DsIcons.nfc(isActive),
@@ -122,10 +134,56 @@ fun NfcCardItem(
                     )
                 },
                 trailing = {
-                    DsSwitch(
-                        checked = isActive,
-                        onCheckedChange = { onActivateClick() }
+                    val touchMotion = rememberCouiTouchMotion(expanded = false)
+                    val pressMotion = rememberCouiPressMotion()
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val (spotlightModifier, drawSpotlight) = rememberCouiSpotlight(
+                        interactive = true,
+                        preset = SpotlightPreset.OpaqueSmall1,
+                        dark = CouiTheme.isDark
                     )
+                    val containerColor by animateColorAsState(
+                        targetValue = if (isActive) {
+                            CouiTheme.colorScheme.accent.copy(alpha = 0.14f)
+                        } else {
+                            CouiTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+                        },
+                        label = "activate_btn_bg"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .graphicsLayer {
+                                translationX = touchMotion.translationX.value
+                                translationY = touchMotion.translationY.value
+                                val sX = touchMotion.scaleX.value + pressMotion.scale.value - 1f
+                                val sY = touchMotion.scaleY.value + pressMotion.scale.value - 1f
+                                scaleX = sX
+                                scaleY = sY
+                            }
+                            .clip(CircleShape)
+                            .background(containerColor)
+                            .then(spotlightModifier)
+                            .drawWithContent {
+                                drawContent()
+                                drawSpotlight?.invoke(this)
+                            }
+                            .couiTouchMotion(touchMotion, expanded = false)
+                            .couiPressMotion(pressMotion)
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                                onClick = onActivateClick
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CardActivateIcon(
+                            iconId = card.activateIcon,
+                            isActive = isActive,
+                            activeTint = CouiTheme.colorScheme.accent,
+                            inactiveTint = CouiTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 },
                 onClick = onExpandClick
             )
@@ -311,11 +369,11 @@ fun NfcCardItem(
                             }
                         )
                     ) {
-                        Icon(
-                            imageVector = if (isActive) DsIcons.stop() else DsIcons.play(),
-                            contentDescription = stringResource(
-                                if (isActive) R.string.card_action_stop else R.string.card_action_activate
-                            )
+                        CardActivateIcon(
+                            iconId = card.activateIcon,
+                            isActive = isActive,
+                            activeTint = MaterialTheme.colorScheme.primary,
+                            inactiveTint = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     }
                 }
@@ -411,6 +469,54 @@ fun NfcCardItem(
             text = stringResource(R.string.card_delete_desc, card.name),
             kind = DsTextKind.Body,
             color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun CardActivateIcon(
+    iconId: String,
+    isActive: Boolean,
+    activeTint: Color,
+    inactiveTint: Color,
+    modifier: Modifier = Modifier
+) {
+    val fillProgress by animateFloatAsState(
+        targetValue = if (isActive) 1f else 0f,
+        animationSpec = AppTokens.motion.medium(),
+        label = "activate_icon_fill"
+    )
+    val iconColor by animateColorAsState(
+        targetValue = if (isActive) activeTint else inactiveTint,
+        animationSpec = AppTokens.motion.fast(),
+        label = "activate_icon_color"
+    )
+    Box(
+        modifier = modifier.size(22.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = DsIcons.cardActivateIcon(iconId, filled = false),
+            contentDescription = stringResource(
+                if (isActive) R.string.card_action_stop else R.string.card_action_activate
+            ),
+            tint = iconColor,
+            modifier = Modifier
+                .size(20.dp)
+                .graphicsLayer { alpha = 1f - fillProgress * 0.85f }
+        )
+        Icon(
+            imageVector = DsIcons.cardActivateIcon(iconId, filled = true),
+            contentDescription = null,
+            tint = activeTint,
+            modifier = Modifier
+                .size(20.dp)
+                .graphicsLayer {
+                    alpha = fillProgress
+                    val s = 0.72f + 0.28f * fillProgress
+                    scaleX = s
+                    scaleY = s
+                }
         )
     }
 }

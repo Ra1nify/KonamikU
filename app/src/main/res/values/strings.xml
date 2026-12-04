@@ -15,6 +15,8 @@
     <string name="card_add_idm_scanning_hint">Hold card near NFC sensor</string>
     <string name="card_add_err_invalid_hex">Invalid hex characters</string>
     <string name="card_add_scanning">Scanning</string>
+    <string name="card_add_scan_title">Read via NFC</string>
+    <string name="card_add_activate_icon">Activate icon</string>
     <string name="card_add_confirm">Confirm</string>
     <string name="card_add_cancel">Cancel</string>
 
@@ -47,7 +49,12 @@
     <string name="status_lsposed">LSPosed</string>
     <string name="status_pmmtool">PMm</string>
     <string name="status_hcef">HCE-F</string>
-    <string name="status_hcef_unsupported">Not Support</string>
+        <string name="status_hcef_unsupported">Null</string>
+    <string name="status_hcef_info_title">HCE-F Compatibility</string>
+    <string name="status_hcef_info_msg">012E and 02FE are both HCE-F types. 012E is common in FeliCa regions; 02FE works across all HCE-F supported regions; Null means HCE-F is unsupported.&#10;&#10;Detected via android.hardware.nfc.hcef, NfcFCardEmulation runtime, and system NFCID2 validation.</string>
+    <string name="card_add_scan_idle">Tap card to read IDm</string>
+    <string name="card_tab_basic">Basic</string>
+    <string name="card_tab_advanced">Advanced</string>
     <string name="status_available">Available</string>
     <string name="status_unavailable">Unavailable</string>
     <string name="status_ready">Ready</string>
@@ -93,7 +100,11 @@
     <string name="setting_design_coui">COUI-Kit</string>
     <string name="setting_coui_color_mode">COUI-Kit Mode</string>
     <string name="setting_coui_color_native">Native</string>
-    <string name="setting_coui_color_accent">Monet</string>
+        <string name="setting_coui_color_accent">Monet</string>
+    <string name="setting_coui_material_style">Material Style</string>
+    <string name="setting_coui_material_solid">Solid</string>
+    <string name="setting_coui_material_blur">Blur</string>
+    <string name="setting_coui_material_glass">Glass</string>
     <string name="setting_theme_mode">Theme Mode</string>
     <string name="setting_theme_system">Follow System</string>
     <string name="setting_theme_light">Light</string>
@@ -272,7 +283,7 @@
 
     <string name="setting_pmm_restart_msg">Restart NFC service for the change to take effect?</string>
     <string name="card_search_title">Search</string>
-    <string name="card_search_hint">Search by name, IDm, or mode</string>
+    <string name="card_search_hint">Name / IDm / Spec</string>
     <string name="card_search_empty">No matching cards</string>
     <string name="setting_about">About</string>
     <string name="setting_nfc_emulation">NFC &amp; Emulation</string>

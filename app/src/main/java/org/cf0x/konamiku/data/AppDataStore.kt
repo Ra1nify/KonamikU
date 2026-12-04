@@ -18,6 +18,7 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class ColorSource { MONET, PRESET, CUSTOM }
 enum class DesignSystem { MATERIAL_YOU, COUI }
 enum class CouiColorMode { NATIVE, ACCENT }
+enum class CouiMaterialStyle { SOLID, BLUR, GLASS }
 @Deprecated("Use per-card CardEmuConfig atomic flags instead")
 enum class EmuMode { NORMAL, COMPAT, NATIVE }
 enum class UpdateInterval(val millis: Long) {
@@ -87,6 +88,7 @@ class AppDataStore(private val context: Context) {
         val PALETTE_STYLE      = stringPreferencesKey("palette_style")
         val DESIGN_SYSTEM      = stringPreferencesKey("design_system")
         val COUI_COLOR_MODE    = stringPreferencesKey("coui_color_mode")
+        val COUI_MATERIAL_STYLE = stringPreferencesKey("coui_material_style")
         val SETUP_VERSION      = longPreferencesKey("setup_version")
         val UPDATE_GITHUB_BASE = stringPreferencesKey("update_github_base")
         val UPDATE_MIRROR_BASE = stringPreferencesKey("update_mirror_base")
@@ -137,7 +139,7 @@ class AppDataStore(private val context: Context) {
         val locale = java.util.Locale.getDefault()
         return when (locale.language) {
             "zh" -> if (locale.country in listOf("TW", "HK", "MO")) AppLocale.ZH_TW
-                    else AppLocale.ZH_CN  // includes SG, MY and any other zh variant → simplified
+                    else AppLocale.ZH_CN  // includes SG, MY and any other zh variant -> simplified
             "ja" -> AppLocale.JA
             "ko" -> AppLocale.KO
             "fr" -> AppLocale.FR
@@ -157,6 +159,11 @@ class AppDataStore(private val context: Context) {
     val couiColorMode: Flow<CouiColorMode> = context.dataStore.data.map { p ->
         runCatching { CouiColorMode.valueOf(p[Keys.COUI_COLOR_MODE] ?: "") }
             .getOrDefault(CouiColorMode.NATIVE)
+    }
+
+    val couiMaterialStyle: Flow<CouiMaterialStyle> = context.dataStore.data.map { p ->
+        runCatching { CouiMaterialStyle.valueOf(p[Keys.COUI_MATERIAL_STYLE] ?: "") }
+            .getOrDefault(CouiMaterialStyle.BLUR)
     }
 
     val paletteStyle: Flow<PaletteStyle> = context.dataStore.data.map { p ->
@@ -249,6 +256,7 @@ class AppDataStore(private val context: Context) {
     suspend fun saveThemeExpressive(v: Boolean) = context.dataStore.edit { it[Keys.THEME_EXPRESSIVE] = v }
     suspend fun saveDesignSystem(d: DesignSystem) = context.dataStore.edit { it[Keys.DESIGN_SYSTEM] = d.name }
     suspend fun saveCouiColorMode(m: CouiColorMode) = context.dataStore.edit { it[Keys.COUI_COLOR_MODE] = m.name }
+    suspend fun saveCouiMaterialStyle(m: CouiMaterialStyle) = context.dataStore.edit { it[Keys.COUI_MATERIAL_STYLE] = m.name }
 
     suspend fun savePaletteStyle(s: PaletteStyle) = context.dataStore.edit { it[Keys.PALETTE_STYLE] = paletteStyleKey(s) }
 

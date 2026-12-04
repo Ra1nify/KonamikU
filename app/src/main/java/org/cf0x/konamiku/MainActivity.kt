@@ -26,6 +26,7 @@ import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.AppLocale
 import org.cf0x.konamiku.data.ColorSource
 import org.cf0x.konamiku.data.CouiColorMode
+import org.cf0x.konamiku.data.CouiMaterialStyle
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.data.ThemeMode
 import org.cf0x.konamiku.notification.LiveUpdateManager
@@ -64,6 +65,7 @@ class MainActivity : ComponentActivity() {
             val paletteStyle    by dataStore.paletteStyle.collectAsState(initial = PaletteStyle.TonalSpot)
             val designSystem    by dataStore.designSystem.collectAsState(initial = DesignSystem.MATERIAL_YOU)
             val couiColorMode   by dataStore.couiColorMode.collectAsState(initial = CouiColorMode.NATIVE)
+            val couiMaterialStyle by dataStore.couiMaterialStyle.collectAsState(initial = CouiMaterialStyle.BLUR)
 
             KonamikuTheme(
                 themeMode     = themeMode,
@@ -73,6 +75,7 @@ class MainActivity : ComponentActivity() {
                 paletteStyle  = paletteStyle,
                 designSystem  = designSystem,
                 couiColorMode = couiColorMode,
+                couiMaterialStyle = couiMaterialStyle,
             ) {
                 MainLayout(dataStore = dataStore)
             }

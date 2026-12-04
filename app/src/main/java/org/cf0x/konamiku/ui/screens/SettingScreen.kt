@@ -65,6 +65,7 @@ import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.AppLocale
 import org.cf0x.konamiku.data.ColorSource
 import org.cf0x.konamiku.data.CouiColorMode
+import org.cf0x.konamiku.data.CouiMaterialStyle
 import org.cf0x.konamiku.data.NavigationMode
 import org.cf0x.konamiku.data.ThemeMode
 import org.cf0x.konamiku.ui.components.DsScaffold
@@ -111,6 +112,7 @@ fun SettingScreen(dataStore: AppDataStore) {
     var paletteStyle by remember { mutableStateOf<PaletteStyle>(PaletteStyle.TonalSpot) }
     var designSystem by remember { mutableStateOf(DesignSystem.MATERIAL_YOU) }
     var couiColorMode by remember { mutableStateOf(CouiColorMode.NATIVE) }
+    var couiMaterialStyle by remember { mutableStateOf(CouiMaterialStyle.BLUR) }
 
     LaunchedEffect(Unit) {
         navMode = dataStore.navigationMode.first()
@@ -123,6 +125,7 @@ fun SettingScreen(dataStore: AppDataStore) {
         paletteStyle = dataStore.paletteStyle.first()
         designSystem = dataStore.designSystem.first()
         couiColorMode = dataStore.couiColorMode.first()
+        couiMaterialStyle = dataStore.couiMaterialStyle.first()
         loaded = true
     }
 
@@ -169,6 +172,11 @@ fun SettingScreen(dataStore: AppDataStore) {
                 onCouiColorModeChange = {
                     couiColorMode = it
                     scope.launch { dataStore.saveCouiColorMode(it) }
+                },
+                couiMaterialStyle = couiMaterialStyle,
+                onCouiMaterialStyleChange = {
+                    couiMaterialStyle = it
+                    scope.launch { dataStore.saveCouiMaterialStyle(it) }
                 },
                 navMode = navMode,
                 onNavModeChange = {

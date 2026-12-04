@@ -67,8 +67,8 @@ object StatusDetector {
         val active: Boolean,
         val needsRestart: Boolean,
         val provider: String,
+        val version: String = "",
         val pmmActive: Boolean,
-        /** Why the PMm hook is or is not live; drives the detail label. */
         val pmmState: KonamikuModule.PmmState = KonamikuModule.PmmState.NOT_ATTEMPTED
     )
 
@@ -132,10 +132,12 @@ object StatusDetector {
             XposedActivationState.ACTIVE        ->
                 "${XposedState.frameworkName} ${XposedState.frameworkVersion}".trim()
         }
+        val version = if (state == XposedActivationState.INACTIVE) "" else XposedState.frameworkVersion.trim()
         return XposedStatus(
             active       = state == XposedActivationState.ACTIVE,
             needsRestart = state == XposedActivationState.NEEDS_RESTART,
             provider     = provider,
+            version      = version,
             pmmActive    = XposedState.pmmActive,
             pmmState     = XposedState.pmmState
         )

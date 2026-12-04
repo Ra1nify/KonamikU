@@ -35,7 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.shape.RoundedCornerShape
 import org.cf0x.konamiku.ui.components.DsAlertDialog
+import org.cf0x.konamiku.ui.components.DsBottomSheet
 import org.cf0x.konamiku.ui.components.DsDivider
+import org.cf0x.konamiku.ui.components.DsGroup
+import org.cf0x.konamiku.ui.components.DsItem
 import org.cf0x.konamiku.ui.components.DsRadioButton
 import org.cf0x.konamiku.ui.components.dsClickable
 import org.cf0x.konamiku.ui.theme.DsIcons
@@ -51,10 +54,12 @@ import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.AppLocale
 import org.cf0x.konamiku.data.CardListRefreshEvent
+import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.data.JsonManager
 import org.cf0x.konamiku.data.NfcCard
 import org.cf0x.konamiku.ui.theme.AppTokens
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
+import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import org.cf0x.konamiku.util.LogLevel
 import org.cf0x.konamiku.util.applyLocale
 import java.util.UUID
@@ -165,38 +170,24 @@ fun SettingsExportImportGroup(context: Context) {
     }
 
     SettingsGroup(
-        items = listOf {
-            Column {
+        items = listOf(
+            {
                 SettingsActionRow(
-                    icon = DsIcons.exportImport(),
-                    title = stringResource(R.string.setting_export_import),
-                    subtitle = "${stringResource(R.string.setting_export)} · ${stringResource(R.string.setting_import)}",
-                    expanded = expanded,
-                    onClick = { expanded = !expanded }
+                    icon = DsIcons.exportFile(),
+                    title = stringResource(R.string.setting_export),
+                    subtitle = stringResource(R.string.setting_export_desc),
+                    onClick = { exportLauncher.launch("konamiku_cards.json") }
                 )
-                AnimatedVisibility(
-                    visible = expanded,
-                    enter = expandVertically(motion.contentSize()) + fadeIn(motion.fast()),
-                    exit = shrinkVertically(motion.contentSize()) + fadeOut(motion.fast())
-                ) {
-                    Column {
-                        DsDivider()
-                        SettingsActionRow(
-                            icon = DsIcons.exportFile(),
-                            title = stringResource(R.string.setting_export),
-                            subtitle = stringResource(R.string.setting_export_desc),
-                            onClick = { exportLauncher.launch("konamiku_cards.json") }
-                        )
-                        SettingsActionRow(
-                            icon = DsIcons.importFile(),
-                            title = stringResource(R.string.setting_import),
-                            subtitle = stringResource(R.string.setting_import_desc),
-                            onClick = { importLauncher.launch(arrayOf("application/json")) }
-                        )
-                    }
-                }
+            },
+            {
+                SettingsActionRow(
+                    icon = DsIcons.importFile(),
+                    title = stringResource(R.string.setting_import),
+                    subtitle = stringResource(R.string.setting_import_desc),
+                    onClick = { importLauncher.launch(arrayOf("application/json")) }
+                )
             }
-        }
+        )
     )
 }
 
@@ -207,72 +198,49 @@ fun SettingsLanguageItem(
     context: Context
 ) {
     val scope = rememberCoroutineScope()
-    var expanded by remember { mutableStateOf(false) }
+    var showSheet by remember { mutableStateOf(false) }
     var pending by remember(appLocale) { mutableStateOf(appLocale) }
-    val motion = AppTokens.motion
     val options = AppLocale.entries.filter { it != AppLocale.SYSTEM }.map {
         stringResource(it.labelRes) to it
     }
 
-    Column {
-        SettingsActionRow(
-            icon = DsIcons.language(),
-            title = stringResource(R.string.setting_language),
-            subtitle = options.firstOrNull { it.second == appLocale }?.first
-                ?: stringResource(R.string.setting_language_en),
-            expanded = expanded,
-            onClick = { expanded = !expanded }
-        )
+    SettingsActionRow(
+        icon = DsIcons.language(),
+        title = stringResource(R.string.setting_language),
+        subtitle = options.firstOrNull { it.second == appLocale }?.first
+            ?: stringResource(R.string.setting_language_en),
+        onClick = {
+            pending = appLocale
+            showSheet = true
+        }
+    )
 
-        AnimatedVisibility(
-            visible = expanded,
-            enter = expandVertically(motion.contentSize()) + fadeIn(motion.fast()),
-            exit = shrinkVertically(motion.contentSize()) + fadeOut(motion.fast())
-        ) {
-            Column(
-                modifier = Modifier.padding(
-                    start = KonamikuSpacing.lg,
-                    end = KonamikuSpacing.lg,
-                    bottom = KonamikuSpacing.md
+    DsBottomSheet(
+        visible = showSheet,
+        onDismissRequest = {
+            pending = appLocale
+            showSheet = false
+        },
+        title = stringResource(R.string.setting_language),
+        confirmText = stringResource(R.string.card_add_confirm),
+        onConfirm = {
+            showSheet = false
+            if (pending == appLocale) return@DsBottomSheet
+            scope.launch {
+                dataStore.saveAppLocale(pending)
+                context.applyLocale(pending.tag)
+            }
+        },
+        dismissText = stringResource(R.string.card_add_cancel)
+    ) {
+        DsGroup {
+            options.forEachIndexed { idx, (label, value) ->
+                if (idx > 0) DsDivider()
+                DsItem(
+                    title = label,
+                    trailing = { DsRadioButton(selected = pending == value) },
+                    onClick = { pending = value }
                 )
-            ) {
-                options.forEach { (label, value) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .dsClickable(shape = RoundedCornerShape(10.dp)) { pending = value }
-                            .padding(vertical = 6.dp, horizontal = KonamikuSpacing.xs),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
-                    ) {
-                        DsRadioButton(selected = pending == value)
-                        Text(label, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = KonamikuSpacing.sm),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = { pending = appLocale; expanded = false }) {
-                        Text(stringResource(R.string.card_add_cancel))
-                    }
-                    Spacer(Modifier.width(KonamikuSpacing.sm))
-                    Button(
-                        onClick = {
-                            expanded = false
-                            if (pending == appLocale) return@Button
-                            scope.launch {
-                                dataStore.saveAppLocale(pending)
-                                context.applyLocale(pending.tag)
-                            }
-                        },
-                        shape = AppTokens.shapes.control
-                    ) {
-                        Text(stringResource(R.string.card_add_confirm))
-                    }
-                }
             }
         }
     }
@@ -295,6 +263,18 @@ fun SettingsLogLevelItem(
         LogLevel.VERBOSE to R.string.setting_log_verbose
     )
     val currentLabel = options.firstOrNull { it.first == level }?.second ?: R.string.setting_log_none
+
+    if (LocalDesignSystem.current == DesignSystem.COUI) {
+        val selectedIndex = options.indexOfFirst { it.first == level }.coerceAtLeast(0)
+        SettingsDropdownRow(
+            icon = DsIcons.log(),
+            title = stringResource(R.string.setting_log_level),
+            options = options.map { stringResource(it.second) },
+            selectedIndex = selectedIndex,
+            onSelect = { idx -> options.getOrNull(idx)?.first?.let(onSelect) }
+        )
+        return
+    }
 
     Column {
         SettingsActionRow(

@@ -49,6 +49,7 @@ import com.materialkolor.PaletteStyle
 import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.ColorSource
 import org.cf0x.konamiku.data.CouiColorMode
+import org.cf0x.konamiku.data.CouiMaterialStyle
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.data.NavigationMode
 import org.cf0x.konamiku.data.ThemeMode
@@ -64,6 +65,8 @@ fun SettingsAppearanceSection(
     onDesignSystemChange: (DesignSystem) -> Unit,
     couiColorMode: CouiColorMode,
     onCouiColorModeChange: (CouiColorMode) -> Unit,
+    couiMaterialStyle: CouiMaterialStyle,
+    onCouiMaterialStyleChange: (CouiMaterialStyle) -> Unit,
     navMode: NavigationMode,
     onNavModeChange: (NavigationMode) -> Unit,
     themeMode: ThemeMode,
@@ -129,6 +132,19 @@ fun SettingsAppearanceSection(
                     ),
                     selectedIndex = couiColorMode.ordinal,
                     onSelect = { onCouiColorModeChange(CouiColorMode.entries[it]) }
+                )
+            }
+            add {
+                SettingsDropdownRow(
+                    icon = DsIcons.materialStyle(),
+                    title = stringResource(R.string.setting_coui_material_style),
+                    options = listOf(
+                        stringResource(R.string.setting_coui_material_solid),
+                        stringResource(R.string.setting_coui_material_blur),
+                        stringResource(R.string.setting_coui_material_glass)
+                    ),
+                    selectedIndex = couiMaterialStyle.ordinal,
+                    onSelect = { onCouiMaterialStyleChange(CouiMaterialStyle.entries[it]) }
                 )
             }
             add {
@@ -343,6 +359,18 @@ private fun PaletteStyleItem(current: PaletteStyle, onSelect: (PaletteStyle) -> 
         PaletteStyle.Fidelity to stringResource(R.string.setting_palette_style_fidelity),
         PaletteStyle.Rainbow to stringResource(R.string.setting_palette_style_rainbow)
     )
+
+    if (LocalDesignSystem.current == DesignSystem.COUI) {
+        val selectedIndex = options.indexOfFirst { it.first == current }.coerceAtLeast(0)
+        SettingsDropdownRow(
+            icon = DsIcons.colorize(),
+            title = stringResource(R.string.setting_palette_style),
+            options = options.map { it.second },
+            selectedIndex = selectedIndex,
+            onSelect = { idx -> options.getOrNull(idx)?.first?.let(onSelect) }
+        )
+        return
+    }
 
     Column {
         SettingsActionRow(

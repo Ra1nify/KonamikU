@@ -1214,12 +1214,12 @@ fun DsDropdownButton(
                     CouiText(
                         text = currentLabel,
                         kind = CouiTextKind.ItemTitle,
-                        color = if (enabled) CouiTheme.colorScheme.accent else CouiTheme.colorScheme.onSurfaceVariant
+                        color = CouiTheme.colorScheme.onSurfaceVariant
                     )
                     Icon(
                         imageVector = DsIcons.chevronDown(),
                         contentDescription = null,
-                        tint = if (enabled) CouiTheme.colorScheme.accent else CouiTheme.colorScheme.onSurfaceVariant,
+                        tint = CouiTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp)
                     )
                 }
