@@ -1,8 +1,13 @@
 # KonamikU
 
-> Extend Android NFC-F / HCE-F Capabilities
+> Extend NFC Capabilities
 
-## Disclaimer
+![minSdk](https://img.shields.io/badge/minSdk-31-blue)
+![targetSdk](https://img.shields.io/badge/targetSdk-37-blue)
+![ABI](https://img.shields.io/badge/abi-arm64--v8a-blue)
+![Root](https://img.shields.io/badge/root-optional-orange)
+![Xposed](https://img.shields.io/badge/xposed-optional-orange)
+![License](https://img.shields.io/badge/license-GPL--3.0-green)
 
 ```
 /* Your warranty is now void.
@@ -15,33 +20,36 @@
  */
 ```
 
----
+## Screenshots
+
+<p align="center">
+  <img src="./misc/couikit_main.png" width="32%" alt="COUI-Kit main" />
+  <img src="./misc/m3_tools.png" width="32%" alt="Material 3 tools" />
+  <img src="./misc/couikit-monet_settings.png" width="32%" alt="COUI-Kit Monet Settings" />
+</p>
 
 ## Features
 
-- **FeliCa Card Emulation (NFC-F / HCE-F)** — Read, save, search, import/export, and emulate FeliCa cards (`88B4` / `FFFF`).
-- **4-Spec Per-Card Configuration**
-  - **IDm Head Override** (`012E` / `02FE`) — Select the NFCID2 prefix sent to the NFC controller. Auto-defaults based on device `012E` compatibility (stock AOSP allowance or active LSPosed module) on card creation.
-  - **Response Format** (`Native 0x06/0x08` / `FeliCa 0x82/0x83`) — Choose between system pass-through or `EmuCard` block-level FeliCa read/write handling.
-  - **Issuer DFC** (`Default 0000` / `KONAMI` / `SEGA` / `BANDAI` / `TAITO`) — Inject publisher Data Format Code into `PMm` / Block `0x82`.
-  - **SPAD0** (`32-hex` / `Blank`) — Optional custom Scratch Pad 0 block payload.
-- **Xposed + Native PMm Hook** — Uses `libxposed` (API 102), `DexKit`, and `ShadowHook` (`libpmm.so`) to bypass `NfcFCardEmulation` system-code/NFCID2 restrictions and patch NCI PMm parameters at runtime.
-- **ID Converter & Diagnostics** — Convert between `IDm`, `Konami ID`, and `Amusement IC Access Code`, plus live NCI PMm snapshot and FeliCa frame inspection.
-- **Dual Design System UI** — Switch between **Material You** (with Expressive shapes and `MaterialKolor` palettes) and **COUI-Kit** (Native / Monet modes).
-- **Status Indicator & Quick Actions** — Live status for **NFC** (`Status`, `HCE-F`, `Runtime`), **Root** (`Version`, `NFC Pid`, `NFC Chip`), and **Xposed** (`Version`, `012E Unlock`, `PMm`).
-- **Background Emulation & Updates** — Foreground/Live Update notification controls and GitHub Releases auto-updater with mirror proxy support.
-- **6 Languages** — English, 简体中文, 繁體中文 (香港/台灣), 日本語, 한국어, Français.
-
----
+| Feature | Details |
+| --- | --- |
+| FeliCa emulation | Read, save, search, import/export, emulate (`88B4` / `FFFF`) |
+| Per-card config | IDm head (`012E` / `02FE`), response format (native / FeliCa), issuer DFC, SPAD0 |
+| Xposed + native PMm hook | `libxposed` API 102, DexKit, ShadowHook (`libpmm.so`) |
+| ID converter & diagnostics | IDm / Konami ID / Amusement IC access code; NCI PMm snapshot; FeliCa frames |
+| Dual UI | Material You (Expressive) and COUI-Kit (Native / Monet) |
+| Status indicators | NFC, Root, Xposed |
+| Background emulation & updates | Foreground/live update notifications; GitHub Releases updater with mirrors |
+| Languages | en, zh-CN, zh-HK/TW, ja, ko, fr |
 
 ## Requirements
 
-- **Android 12+** (API 31+, `arm64-v8a`)
-- **Device with HCE-F / NFC-F support** (`android.hardware.nfc.hcef`)
-- **Root** (Magisk / KernelSU / APatch) — optional, enables NFC service restart and hardware node detection
-- **LSPosed** (modern `libxposed` API) — optional, unlocks `012E` IDm head and `PMm` injection on restricted ROMs
+| Requirement | Notes |
+| --- | --- |
+| Android 12+ | API 31+, `arm64-v8a` |
+| HCE-F / NFC-F device | `android.hardware.nfc.hcef` |
+| Root | Optional; NFC service restart and hardware node detection |
+| LSPosed | Optional; unlocks `012E` head and PMm injection on restricted ROMs |
 
----
 
 ## FAQ
 
@@ -51,7 +59,6 @@
 > **Do I need Root/LSPosed for `02FE`?**  
 > No. Any device with standard Android HCE-F support can use `02FE` without Root or LSPosed. `012E` requires either native ROM support or an active LSPosed module on an HCE-F-capable device.
 
----
 
 ## Credits
 
@@ -60,7 +67,6 @@
 - Dynamic DEX Resolution: **[DexKit](https://github.com/LuckyPray/DexKit)**
 - COUI Compose Kit: **[COUI-Kit](https://github.com/ItosEO/COUI-Kit)**
 
----
 
 ## License
 
