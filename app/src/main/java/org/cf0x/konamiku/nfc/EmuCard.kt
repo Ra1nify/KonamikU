@@ -163,34 +163,11 @@ class EmuCard : HostNfcFService() {
             }
             val blockCount = cmd[pos++].toInt() and 0xFF
 
-            val blockData = mutableListOf<ByteArray>()
-            val requestedBlocks = mutableListOf<Int>()
-            repeat(blockCount) {
-                if (pos >= cmd.size) {
-                    Log.w(TAG, "Block list overruns frame at block #$it")
-                    return null
-                }
-                val b0 = cmd[pos].toInt() and 0xFF
-                // Bit 7 set = 1-byte element block number; clear = 2-byte.
-                val blockNumber: Int
-                if ((b0 and 0x80) != 0) {
-                    blockNumber = b0 and 0x7F
-                    pos += 1
-                } else {
-                    if (pos + 1 >= cmd.size) {
-                        Log.w(TAG, "Truncated 2-byte block number at block #$it")
-                        return null
-                    }
-                    // 2-byte form: 6 bits of index in b0 (bits 5..0) plus a
-                    // full b1. The old code took only b1 and dropped the high
-                    // bits, mapping block numbers above 0xFF onto low ones.
-                    val b1 = cmd[pos + 1].toInt() and 0xFF
-                    blockNumber = ((b0 and 0x3F) shl 8) or b1
-                    pos += 2
-                }
-                requestedBlocks.add(blockNumber)
-                blockData.add(card.readBlock(blockNumber))
+            val requestedBlocks = parseFelicaBlockList(cmd, pos, blockCount) ?: run {
+                Log.w(TAG, "Block list overruns frame: count=$blockCount size=${cmd.size}")
+                return null
             }
+            val blockData = requestedBlocks.map(card::readBlock)
 
             val responseLen = 1 + 1 + 8 + 1 + 1 + 1 + blockData.size * 16
             if (responseLen > 255) {
