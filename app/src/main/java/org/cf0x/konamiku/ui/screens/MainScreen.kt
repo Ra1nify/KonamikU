@@ -241,7 +241,7 @@ fun MainScreen(
                 return@launch
             }
             val activeIdm = resolveActiveIdm(card.idm, config)
-            Log.i("KonamikU", "Activating card: ${card.name} [IDm: $activeIdm] (config: $config)")
+            Log.i("KonamikU", "Activating card: ${card.name} [IDm: ${Log.redactIdm(activeIdm)}] (config: idmHead=${config.idmHeadOverride}, format=${config.responseFormat}, dfc=${config.issuerDfc}, spad0=${Log.redactSpad0(config.spad0Hex)})")
             val activity = context as? ComponentActivity
             if (activity == null) {
                 dataStore.saveActiveCardId(card.id)
@@ -264,8 +264,9 @@ fun MainScreen(
                     sysOk = registerSystemCodeWithFallback(emulation, serviceComponent)
                 }
 
-                emulation.enableService(activity, serviceComponent)
-                idmOk && sysOk
+                val enableOk = emulation.enableService(activity, serviceComponent)
+                Log.critical("KonamikU", "registerOnce result: idmOk=$idmOk sysOk=$sysOk enableOk=$enableOk")
+                idmOk && sysOk && enableOk
             } catch (e: Exception) {
                 Log.critical("KonamikU", "registerOnce failed: ${e.javaClass.simpleName}: ${e.message}")
                 false

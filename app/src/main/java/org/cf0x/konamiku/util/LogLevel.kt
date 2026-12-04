@@ -1,6 +1,9 @@
 package org.cf0x.konamiku.util
 
 import android.util.Log
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** Ordered from quietest to noisiest; the numeric codes are persisted. */
 enum class LogLevel(val code: Int) {
@@ -18,7 +21,7 @@ enum class LogLevel(val code: Int) {
 }
 
 /**
- * Level-gated logging wrapper.
+ * Level-gated logging wrapper with an in-memory ring buffer and automatic redaction.
  *
  * The default is NONE: diagnostic logging has a real power cost on a device
  * that is polling NFC all day, and it is opt-in only while investigating.
@@ -28,6 +31,20 @@ enum class LogLevel(val code: Int) {
  * instance and refreshes it from PmmConfigProvider / a config broadcast.
  */
 object KonamikuLog {
+    private const val MAX_BUFFERED_LOGS = 500
+
+    private val hex16Or32Regex = Regex("\\b[0-9A-Fa-f]{16}(?:[0-9A-Fa-f]{16})?\\b")
+    private val safeProtocolHex16 = setOf(
+        "00F1000000014300",
+        "FFFFFFFFFFFFFFFF",
+        "0000000000000000",
+        "012E000000000001",
+        "02FE000000000000"
+    )
+
+    private val ringBuffer = ArrayDeque<String>(MAX_BUFFERED_LOGS)
+    private val timeFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
+
     @Volatile
     private var level: LogLevel = LogLevel.NONE
 
@@ -39,32 +56,96 @@ object KonamikuLog {
 
     private fun enabled(need: LogLevel) = level.code >= need.code
 
+    /** Masks a card IDm / NFCID2, keeping only prefix, suffix, and length for diagnostics. */
+    fun redactIdm(raw: String?): String {
+        val clean = raw?.trim()?.uppercase().orEmpty()
+        if (clean.isEmpty()) return "<empty>"
+        return if (clean.length >= 8) {
+            "${clean.take(4)}********${clean.takeLast(4)}(len=${clean.length})"
+        } else {
+            "<redacted len=${clean.length}>"
+        }
+    }
+
+    /** Replaces SPAD0 hex payloads with length metadata only. */
+    fun redactSpad0(raw: String?): String {
+        val clean = raw?.replace(" ", "").orEmpty()
+        return if (clean.isEmpty()) "<empty>" else "<set len=${clean.length}>"
+    }
+
+    /** Redacts 16-hex and 32-hex card identifiers inside arbitrary log text while preserving fixed protocol constants. */
+    fun redactSensitiveHex(text: String): String =
+        hex16Or32Regex.replace(text) { match ->
+            val upper = match.value.uppercase()
+            when {
+                upper in safeProtocolHex16 -> match.value
+                upper.length == 32 -> "<redacted-hex32>"
+                else -> "${upper.take(4)}********${upper.takeLast(4)}"
+            }
+        }
+
+    private fun appendToRing(levelChar: Char, tag: String, msg: String) {
+        val ts = synchronized(timeFormat) { timeFormat.format(Date()) }
+        val line = "$ts $levelChar/$tag: ${redactSensitiveHex(msg)}"
+        synchronized(ringBuffer) {
+            if (ringBuffer.size >= MAX_BUFFERED_LOGS) {
+                ringBuffer.removeFirst()
+            }
+            ringBuffer.addLast(line)
+        }
+    }
+
+    fun dumpBufferedLogs(): String = synchronized(ringBuffer) {
+        if (ringBuffer.isEmpty()) "(no buffered logs)" else ringBuffer.joinToString("\n")
+    }
+
     fun e(tag: String, msg: String) {
-        if (enabled(LogLevel.ERROR)) Log.e(tag, msg)
+        if (enabled(LogLevel.ERROR)) {
+            appendToRing('E', tag, msg)
+            Log.e(tag, msg)
+        }
     }
 
     fun e(tag: String, msg: String, tr: Throwable) {
-        if (enabled(LogLevel.ERROR)) Log.e(tag, msg, tr)
+        if (enabled(LogLevel.ERROR)) {
+            appendToRing('E', tag, "$msg (${tr.javaClass.simpleName}: ${tr.message})")
+            Log.e(tag, msg, tr)
+        }
     }
 
     fun w(tag: String, msg: String) {
-        if (enabled(LogLevel.WARNING)) Log.w(tag, msg)
+        if (enabled(LogLevel.WARNING)) {
+            appendToRing('W', tag, msg)
+            Log.w(tag, msg)
+        }
     }
 
     fun w(tag: String, msg: String, tr: Throwable) {
-        if (enabled(LogLevel.WARNING)) Log.w(tag, msg, tr)
+        if (enabled(LogLevel.WARNING)) {
+            appendToRing('W', tag, "$msg (${tr.javaClass.simpleName}: ${tr.message})")
+            Log.w(tag, msg, tr)
+        }
     }
 
     fun i(tag: String, msg: String) {
-        if (enabled(LogLevel.INFO)) Log.i(tag, msg)
+        if (enabled(LogLevel.INFO)) {
+            appendToRing('I', tag, msg)
+            Log.i(tag, msg)
+        }
     }
 
     fun d(tag: String, msg: String) {
-        if (enabled(LogLevel.DEBUG)) Log.d(tag, msg)
+        if (enabled(LogLevel.DEBUG)) {
+            appendToRing('D', tag, msg)
+            Log.d(tag, msg)
+        }
     }
 
     fun v(tag: String, msg: String) {
-        if (enabled(LogLevel.VERBOSE)) Log.v(tag, msg)
+        if (enabled(LogLevel.VERBOSE)) {
+            appendToRing('V', tag, msg)
+            Log.v(tag, msg)
+        }
     }
 
     /**
@@ -73,6 +154,7 @@ object KonamikuLog {
      * way to find out why.
      */
     fun critical(tag: String, msg: String) {
+        appendToRing('E', tag, msg)
         Log.e(tag, msg)
     }
 }

@@ -129,7 +129,12 @@ class EmuCard : HostNfcFService() {
 
         val realIdm   = active.card.idm.uppercase()
         val activeIdm = resolveActiveIdm(active.card.idm, active.config)
-        Log.i(TAG, "Initialized: IDm=$activeIdm, real=$realIdm, config=${active.config}")
+        Log.i(
+            TAG,
+            "Initialized: IDm=${Log.redactIdm(activeIdm)}, real=${Log.redactIdm(realIdm)}, " +
+                "head=${active.config.idmHeadOverride}, format=${active.config.responseFormat}, " +
+                "dfc=${active.config.issuerDfc}, spad0=${Log.redactSpad0(active.config.spad0Hex)}"
+        )
         FelicaCard(this, activeIdm = activeIdm, realIdm = realIdm, config = active.config)
     }.getOrElse { e ->
         Log.e(TAG, "Failed to init emulation card: ${e.message}")

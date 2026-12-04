@@ -273,6 +273,11 @@
 
     <string name="setting_log_level">Log level</string>
     <string name="setting_log_level_desc">Diagnostic log verbosity</string>
+    <string name="setting_log_export_zip">Export Logs as ZIP</string>
+    <string name="setting_log_export_zip_desc">Export redacted environment info and app logs</string>
+    <string name="setting_log_export_zip_disabled">Enable a log level above None first</string>
+    <string name="setting_log_export_zip_ok">Diagnostic logs exported</string>
+    <string name="setting_log_export_zip_fail">Failed to export diagnostic logs</string>
     <string name="setting_log_none">None</string>
     <string name="setting_log_error">Error</string>
     <string name="setting_log_warning">Warning</string>

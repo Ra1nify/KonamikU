@@ -60,6 +60,7 @@ import org.cf0x.konamiku.data.NfcCard
 import org.cf0x.konamiku.ui.theme.AppTokens
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
+import org.cf0x.konamiku.util.LogExporter
 import org.cf0x.konamiku.util.LogLevel
 import org.cf0x.konamiku.util.applyLocale
 import java.util.UUID
@@ -358,5 +359,62 @@ fun SettingsOobeRerunItem(
         title = stringResource(R.string.setting_oobe_rerun),
         subtitle = stringResource(R.string.setting_oobe_rerun_desc),
         onClick = { showOobeDialog = true }
+    )
+}
+
+@Composable
+fun SettingsExportLogZipItem(
+    context: Context,
+    logLevel: LogLevel
+) {
+    val scope = rememberCoroutineScope()
+    var exporting by remember { mutableStateOf(false) }
+    val enabled = logLevel != LogLevel.NONE && !exporting
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        exporting = true
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        LogExporter.exportLogsAsZip(context, out)
+                    } ?: error("Unable to open output stream")
+                }
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.setting_log_export_zip_ok),
+                    Toast.LENGTH_SHORT
+                ).show()
+            } catch (_: Exception) {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.setting_log_export_zip_fail),
+                    Toast.LENGTH_SHORT
+                ).show()
+            } finally {
+                exporting = false
+            }
+        }
+    }
+
+    SettingsActionRow(
+        icon = DsIcons.exportFile(),
+        title = stringResource(R.string.setting_log_export_zip),
+        subtitle = stringResource(
+            if (logLevel == LogLevel.NONE) {
+                R.string.setting_log_export_zip_disabled
+            } else {
+                R.string.setting_log_export_zip_desc
+            }
+        ),
+        enabled = enabled,
+        onClick = {
+            if (enabled) {
+                exportLauncher.launch(LogExporter.suggestedZipFileName())
+            }
+        }
     )
 }

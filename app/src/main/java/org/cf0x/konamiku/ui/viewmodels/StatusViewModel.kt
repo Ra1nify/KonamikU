@@ -23,6 +23,7 @@ import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.nfc.EmuCard
 import org.cf0x.konamiku.notification.LiveUpdateManager
 import org.cf0x.konamiku.system.StatusDetector
+import org.cf0x.konamiku.util.LogExporter
 import org.cf0x.konamiku.util.NfcRestart
 import org.cf0x.konamiku.util.restartApp
 import org.cf0x.konamiku.xposed.XposedActivationState
@@ -76,7 +77,9 @@ class StatusViewModel(application: Application) : AndroidViewModel(application) 
             _isRefreshing.value = true
             val detected = StatusDetector.detectAll(context)
             // Re-read XposedState after async probes finish so late onServiceBind updates are preserved.
-            _status.value = detected.copy(xposed = StatusDetector.detectXposed())
+            val finalStatus = detected.copy(xposed = StatusDetector.detectXposed())
+            _status.value = finalStatus
+            LogExporter.logEnvironmentSnapshot(context, finalStatus)
             _isRefreshing.value = false
         }
     }

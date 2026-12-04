@@ -65,31 +65,33 @@ fun updateHceRegistration(context: Context, idm: String, config: CardEmuConfig, 
 
         Log.i(
             TAG,
-            "registering: idm=$activeIdm config=$config host=${host != null} " +
-                "(isValidSystemCode should fire on the device now)"
+            "registering: idm=${Log.redactIdm(activeIdm)} head=${config.idmHeadOverride} " +
+                "format=${config.responseFormat} dfc=${config.issuerDfc} " +
+                "spad0=${Log.redactSpad0(config.spad0Hex)} host=${host != null}"
         )
         val idmOk = emulation.setNfcid2ForService(component, activeIdm)
         val sysOk = registerSystemCodeWithFallback(emulation, component)
-        Log.i(TAG, "registration result: idm=$idmOk sys=$sysOk")
-
-        if (!idmOk || !sysOk) {
-            Log.w(TAG, "Registration rejected: idm=$idmOk sys=$sysOk (idm=$activeIdm, config=$config)")
-        }
-
-        if (host != null) {
+        val enableOk = if (host != null) {
             runCatching { emulation.enableService(host, component) }
                 .onFailure { Log.w(TAG, "enableService failed: ${it.message}") }
+                .getOrDefault(false)
         } else {
             Log.d(TAG, "No Activity available; leaving the service enabled")
+            true
+        }
+        Log.i(TAG, "registration result: idm=$idmOk sys=$sysOk enable=$enableOk")
+
+        if (!idmOk || !sysOk || !enableOk) {
+            Log.w(TAG, "Registration rejected: idm=$idmOk sys=$sysOk enable=$enableOk (idm=${Log.redactIdm(activeIdm)})")
         }
 
         // Only swap the card cache when the system actually accepted the new
         // IDm/System Code; otherwise the reader selects one IDm while EmuCard
         // answers with another.
-        if (idmOk && sysOk) {
+        if (idmOk && sysOk && enableOk) {
             EmuCard.invalidateCard()
         }
-        idmOk && sysOk
+        idmOk && sysOk && enableOk
     }.onFailure {
         Log.w(TAG, "updateHceRegistration failed: ${it.message}")
     }.getOrDefault(false)

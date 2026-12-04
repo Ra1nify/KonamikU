@@ -107,6 +107,7 @@ fun SettingsActionRow(
     title: String,
     subtitle: String? = null,
     expanded: Boolean? = null,
+    enabled: Boolean = true,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -146,7 +147,8 @@ fun SettingsActionRow(
                     )
                 }
             } else null,
-            showArrow = expanded == null,
+            showArrow = expanded == null && enabled,
+            enabled = enabled,
             onClick = onClick
         )
         return
@@ -155,7 +157,8 @@ fun SettingsActionRow(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 56.dp)
-            .dsClickable(shape = RoundedCornerShape(12.dp), onClick = onClick)
+            .dsClickable(enabled = enabled, shape = RoundedCornerShape(12.dp), onClick = onClick)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.38f }
             .padding(horizontal = KonamikuSpacing.lg, vertical = KonamikuSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)

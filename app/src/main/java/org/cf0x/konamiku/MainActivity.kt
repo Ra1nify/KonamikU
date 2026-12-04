@@ -148,10 +148,11 @@ class MainActivity : ComponentActivity() {
             if (dataStore.activeCardId.first() == null) return@launch
             runCatching {
                 nfcAdapter?.let { adapter ->
-                    NfcFCardEmulation.getInstance(adapter)?.enableService(
+                    val ok = NfcFCardEmulation.getInstance(adapter)?.enableService(
                         this@MainActivity,
                         ComponentName(this@MainActivity, org.cf0x.konamiku.nfc.EmuCard::class.java)
                     )
+                    Log.d("KonamikU", "Re-enable HCE-F on resume: ok=$ok")
                 }
             }.onFailure { Log.w("KonamikU", "Re-enable HCE-F on resume failed: ${it.message}") }
         }

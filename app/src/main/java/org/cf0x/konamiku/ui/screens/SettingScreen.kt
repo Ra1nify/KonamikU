@@ -74,6 +74,7 @@ import org.cf0x.konamiku.ui.components.RestartAppDialog
 import org.cf0x.konamiku.ui.screens.settings.SettingsActionRow
 import org.cf0x.konamiku.ui.screens.settings.SettingsAppearanceSection
 import org.cf0x.konamiku.ui.screens.settings.SettingsExportImportGroup
+import org.cf0x.konamiku.ui.screens.settings.SettingsExportLogZipItem
 import org.cf0x.konamiku.ui.screens.settings.SettingsGroup
 import org.cf0x.konamiku.ui.screens.settings.SettingsLanguageItem
 import org.cf0x.konamiku.ui.screens.settings.SettingsLogLevelItem
@@ -83,6 +84,8 @@ import org.cf0x.konamiku.ui.screens.settings.SettingsSwitchRow
 import org.cf0x.konamiku.ui.screens.settings.SettingsUpdateGroup
 import org.cf0x.konamiku.ui.theme.AppTokens
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
+import org.cf0x.konamiku.system.StatusDetector
+import org.cf0x.konamiku.util.LogExporter
 import org.cf0x.konamiku.util.LogLevel
 import org.cf0x.konamiku.util.NfcRestart
 import org.cf0x.konamiku.util.restartApp
@@ -302,8 +305,20 @@ fun SettingScreen(dataStore: AppDataStore) {
                                 onExpandChange = { logLevelExpanded = it },
                                 onSelect = { v ->
                                     logLevelExpanded = false
-                                    scope.launch { dataStore.saveLogLevel(v) }
+                                    scope.launch {
+                                        dataStore.saveLogLevel(v)
+                                        if (v.code >= LogLevel.INFO.code) {
+                                            val st = StatusDetector.detectAll(context)
+                                            LogExporter.logEnvironmentSnapshot(context, st)
+                                        }
+                                    }
                                 }
+                            )
+                        },
+                        {
+                            SettingsExportLogZipItem(
+                                context = context,
+                                logLevel = logLevel
                             )
                         },
                         {

@@ -258,6 +258,11 @@
 
     <string name="setting_log_level">日志等级</string>
     <string name="setting_log_level_desc">诊断日志记录级别</string>
+    <string name="setting_log_export_zip">导出诊断日志 (ZIP)</string>
+    <string name="setting_log_export_zip_desc">导出脱敏后的环境信息与应用日志</string>
+    <string name="setting_log_export_zip_disabled">需先将日志级别设为非“不记录”</string>
+    <string name="setting_log_export_zip_ok">诊断日志导出成功</string>
+    <string name="setting_log_export_zip_fail">诊断日志导出失败</string>
     <string name="setting_log_none">不记录</string>
     <string name="setting_log_error">错误</string>
     <string name="setting_log_warning">警告</string>
