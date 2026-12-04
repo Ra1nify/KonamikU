@@ -10,17 +10,23 @@ plugins {
 }
 
 // Version components live in local.properties (git-ignored) as:
-//   ver.major = 1
-//   ver.minor = 0
-// Reading local.properties keeps them out of the repository while still
-// letting every local build agree on the same numbers.
+//   konamiku.ver.major = 0
+//   konamiku.ver.minor = 0
+// Each value must be a single digit 0-9; invalid or missing values fall
+// back to 0. Reading local.properties keeps them out of the repository
+// while still letting every local build agree on the same numbers.
 val localProps = Properties().apply {
     val f = project.rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
-val vMajor = localProps.getProperty("ver.major")?.trim().orEmpty().ifBlank { "0" }
-val vMinor = localProps.getProperty("ver.minor")?.trim().orEmpty().ifBlank { "0" }
+fun normalizeVerDigit(raw: String?): String {
+    val value = raw?.trim().orEmpty()
+    return if (value.length == 1 && value[0] in '0'..'9') value else "0"
+}
+
+val vMajor = normalizeVerDigit(localProps.getProperty("konamiku.ver.major"))
+val vMinor = normalizeVerDigit(localProps.getProperty("konamiku.ver.minor"))
 
 // Release signing must never use the debug keystore: a debug-signed release
 // APK is not trustworthy and cannot be verified on update. Properties are
