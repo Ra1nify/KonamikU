@@ -106,7 +106,7 @@
     <string name="setting_dev_force_emu">네이티브 HCE-F 기기</string>
     <string name="setting_dev_force_emu_desc">네이티브 HCE-F 지원 기기에서 모든 에뮬레이션 모드를 잠금 해제합니다.</string>
 
-    <string name="toast_idm_scanned">IDm: %1$s</string>
+    <string name="toast_idm_scanned">IDm 스캔됨: %1$s</string>
     <string name="toast_nfc_loaded">NFC 로드됨</string>
     <string name="oobe_status_loading">…</string>
     <string name="tools_id_converter_title">ID 변환기</string>
@@ -244,4 +244,83 @@
     <string name="card_spec_block_on">블록 응답</string>
     <string name="card_spec_passthrough">패스스루</string>
     <string name="card_adv_locked_hint">폴백 해제는 Xposed 필요</string>
+    <string name="card_add_activate_icon">활성화 아이콘</string>
+    <string name="card_add_scan_idle">카드를 탭하여 IDm 읽기</string>
+    <string name="card_add_scan_title">NFC로 읽기</string>
+    <string name="card_tab_basic">기본</string>
+    <string name="card_tab_advanced">고급</string>
+    <string name="setting_coui_material_style">머티리얼 스타일</string>
+    <string name="setting_coui_material_solid">솔리드</string>
+    <string name="setting_coui_material_blur">블러</string>
+    <string name="setting_coui_material_glass">글래스</string>
+    <string name="setting_force_012e_title">012E 사용 가능 상태 덮어쓰기</string>
+    <string name="setting_force_012e_desc">앱 내 검사 우회</string>
+    <string name="status_hcef_info_title">HCE-F 호환성</string>
+    <string name="status_hcef_info_msg">012E와 02FE는 모두 HCE-F 타입입니다. 012E는 FeliCa 지역에서 흔하며, 02FE는 HCE-F를 지원하는 모든 지역에서 동작합니다. Null은 HCE-F 미지원을 의미합니다.&#10;&#10;android.hardware.nfc.hcef, NfcFCardEmulation 런타임, 시스템 NFCID2 검증으로 감지.</string>
+    <string name="status_hcef_unsupported">Null</string>
+    <string name="card_adv_format_felica">FeliCa (0x82/0x83)</string>
+    <string name="card_adv_format_native">네이티브 (0x06/0x08)</string>
+    <string name="card_spec_dfc_default">기본</string>
+    <string name="card_spec_spad0_blank">비어 있음</string>
+    <string name="notif_channel_update">앱 업데이트</string>
+    <string name="setting_log_debug">디버그</string>
+    <string name="setting_log_error">오류</string>
+    <string name="setting_log_info">정보</string>
+    <string name="setting_log_level">로그 레벨</string>
+    <string name="setting_log_level_desc">진단 로그 상세도</string>
+    <string name="setting_log_none">없음</string>
+    <string name="setting_log_verbose">상세</string>
+    <string name="setting_log_warning">경고</string>
+    <string name="setting_update_err_blocked">업데이트 소스가 속도 제한되었습니다.</string>
+    <string name="setting_update_err_invalid">업데이트 매니페스트가 손상되었습니다.</string>
+    <string name="setting_update_err_network">네트워크에 연결할 수 없습니다.</string>
+    <string name="setting_update_err_not_found">업데이트 매니페스트를 찾을 수 없습니다.</string>
+    <string name="setting_update_err_nourl">업데이트 URL이 설정되지 않았습니다.</string>
+    <string name="status_hcef_runtime">런타임</string>
+    <string name="status_needs_restart_short">NFC 재시작</string>
+    <string name="status_nfc">NFC</string>
+    <string name="status_nfc_chip">NFC 칩</string>
+    <string name="status_nfc_pid_label">NFC PID</string>
+    <string name="status_nfc_status">상태</string>
+    <string name="status_none">없음</string>
+    <string name="status_off">OFF</string>
+    <string name="status_on">ON</string>
+    <string name="status_pmm_disabled">비활성</string>
+    <string name="status_pmm_hook_failed">훅 실패</string>
+    <string name="status_pmm_hook_failed_hint">심볼 발견; 패치가 거부되었습니다.</string>
+    <string name="status_pmm_idle">유휴</string>
+    <string name="status_pmm_idle_hint">설정에서 비활성화됨.</string>
+    <string name="status_pmm_installed">활성</string>
+    <string name="status_pmm_jni_unavailable">JNI 없음</string>
+    <string name="status_pmm_jni_unavailable_hint">libpmm.so가 NFC 프로세스에 바인딩되지 않았습니다.</string>
+    <string name="status_pmm_no_symbol">심볼 없음</string>
+    <string name="status_pmm_no_symbol_hint">대상 심볼이 NFC 스택에서 내보내지지 않습니다.</string>
+    <string name="status_pmm_waiting">대기 중</string>
+    <string name="status_pmm_waiting_hint">설정 완료를 위해 카드를 한 번 탭하세요.</string>
+    <string name="status_ready">준비됨</string>
+    <string name="status_version">버전</string>
+    <string name="update_cancel">취소</string>
+    <string name="update_dismiss">닫기</string>
+    <string name="update_downloading">다운로드 중… %1$d%%</string>
+    <string name="update_downloading_retry">미러를 사용할 수 없어 직접 재시도 중… %1$d%%</string>
+    <string name="update_err_download">다운로드에 실패했습니다.</string>
+    <string name="update_err_install">시스템에서 설치가 거부되었습니다.</string>
+    <string name="update_err_permission">KonamikU의 알 수 없는 앱 설치를 허용한 뒤 다시 시도하세요.</string>
+    <string name="update_err_timeout">다운로드 시간이 초과되었습니다.</string>
+    <string name="update_install_failed">업데이트 실패</string>
+    <string name="update_install_failed_desc">패키지 설치에 실패했습니다.</string>
+    <string name="update_installing">설치 중…</string>
+    <string name="update_open_browser">브라우저에서 열기</string>
+    <string name="update_retry">재시도</string>
+    <string name="update_title">KonamikU 업데이트</string>
+    <string name="app_name" translatable="false">KonamikU</string>
+    <string name="mod_desc" translatable="false">NFC 기능 확장</string>
+    <string name="setting_language_en" translatable="false">English</string>
+    <string name="setting_language_fr" translatable="false">Français</string>
+    <string name="setting_language_ja" translatable="false">日本語</string>
+    <string name="setting_language_ko" translatable="false">한국어</string>
+    <string name="setting_language_zh" translatable="false">简体中文</string>
+    <string name="setting_language_zh_hk" translatable="false">繁體中文（香港）</string>
+    <string name="setting_language_zh_tw" translatable="false">繁體中文（台灣）</string>
+    <string name="tile_label" translatable="false">KonamikU</string>
 </resources>

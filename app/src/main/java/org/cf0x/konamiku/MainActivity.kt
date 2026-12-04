@@ -1,8 +1,10 @@
 package org.cf0x.konamiku
 import org.cf0x.konamiku.util.KonamikuLog as Log
 
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
+import android.content.IntentFilter
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.nfc.cardemulation.NfcFCardEmulation
@@ -38,6 +40,8 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var dataStore: AppDataStore
     private var nfcAdapter: NfcAdapter? = null
+    private var nfcForegroundIntent: PendingIntent? = null
+    private var nfcForegroundFilters: Array<IntentFilter>? = null
     /** Serializes pause/resume emulation handling so an old stop cannot land after a new start. */
     private var lifecycleJob: Job? = null
 
@@ -56,6 +60,13 @@ class MainActivity : ComponentActivity() {
 
         dataStore    = AppDataStore(applicationContext)
         nfcAdapter   = NfcAdapter.getDefaultAdapter(this)
+
+        nfcForegroundIntent = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, javaClass).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_MUTABLE
+        )
+        nfcForegroundFilters = arrayOf(IntentFilter(NfcAdapter.ACTION_TAG_DISCOVERED))
 
         setContent {
             val themeMode       by dataStore.themeMode.collectAsState(initial = ThemeMode.SYSTEM)
@@ -110,6 +121,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Keep NFC routing in this app while it is in the foreground.
+        nfcAdapter?.let { adapter ->
+            runCatching {
+                adapter.enableForegroundDispatch(
+                    this,
+                    nfcForegroundIntent,
+                    nfcForegroundFilters,
+                    null
+                )
+            }
+        }
+
         // Update failures prefer the in-app dialog; the notification is only
         // used as a fallback while no Activity is visible.
         UpdateDownloadService.setUiVisible(true)
@@ -165,6 +188,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        runCatching { nfcAdapter?.disableForegroundDispatch(this) }
         runCatching { nfcAdapter?.disableReaderMode(this) }
     }
 

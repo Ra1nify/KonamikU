@@ -130,7 +130,8 @@ object LiveUpdateManager {
         val delIntent  = PendingIntent.getBroadcast(context, 3, Intent().setClass(context, NotificationActionReceiver::class.java).setAction(ACTION_DISMISSED), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
         val builder = Notification.Builder(context, channelId)
-            .setSmallIcon(Icon.createWithResource(context, R.drawable.ic_nfc))
+            .setSmallIcon(Icon.createWithResource(context, R.drawable.ic_notif_konamiku))
+            .setLargeIcon(Icon.createWithResource(context, R.mipmap.ic_launcher_round))
             .setContentTitle(title)
             .setContentText(contentText)
             .setContentIntent(tapIntent)

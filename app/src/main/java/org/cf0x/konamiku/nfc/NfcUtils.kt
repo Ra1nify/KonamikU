@@ -34,6 +34,25 @@ private const val TAG = "KonamikU-NfcUtils"
 fun updateHceRegistration(context: Context, idm: String, mode: EmuMode, host: Activity? = null): Boolean =
     updateHceRegistration(context, idm, CardEmuConfig.fromPreset(mode), host)
 
+/**
+ * Registers [SYSTEM_CODE_FELICA] (`88B4`) when accepted by the system (e.g. Xposed hook active),
+ * falling back to [SYSTEM_CODE_FELICA_FALLBACK] (`4000`) on stock Android so wildcard `FFFF`
+ * polling still routes to [EmuCard].
+ */
+fun registerSystemCodeWithFallback(
+    emulation: NfcFCardEmulation,
+    component: ComponentName
+): Boolean {
+    if (emulation.registerSystemCodeForService(component, SYSTEM_CODE_FELICA)) {
+        return true
+    }
+    val fallbackOk = emulation.registerSystemCodeForService(component, SYSTEM_CODE_FELICA_FALLBACK)
+    if (fallbackOk) {
+        Log.i(TAG, "System Code $SYSTEM_CODE_FELICA rejected; registered fallback $SYSTEM_CODE_FELICA_FALLBACK")
+    }
+    return fallbackOk
+}
+
 fun updateHceRegistration(context: Context, idm: String, config: CardEmuConfig, host: Activity? = null): Boolean {
     return runCatching {
         val adapter = NfcAdapter.getDefaultAdapter(context) ?: return false
@@ -50,7 +69,7 @@ fun updateHceRegistration(context: Context, idm: String, config: CardEmuConfig, 
                 "(isValidSystemCode should fire on the device now)"
         )
         val idmOk = emulation.setNfcid2ForService(component, activeIdm)
-        val sysOk = emulation.registerSystemCodeForService(component, SYSTEM_CODE_FELICA)
+        val sysOk = registerSystemCodeWithFallback(emulation, component)
         Log.i(TAG, "registration result: idm=$idmOk sys=$sysOk")
 
         if (!idmOk || !sysOk) {

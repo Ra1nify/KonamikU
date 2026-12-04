@@ -270,4 +270,54 @@
     <string name="card_spec_block_on">區塊應答</string>
     <string name="card_spec_passthrough">透傳</string>
     <string name="card_adv_locked_hint">需啟用 Xposed 才可關閉降級</string>
+    <string name="card_add_activate_icon">激活按鈕圖示</string>
+    <string name="card_add_scan_idle">貼近卡片讀取 IDm</string>
+    <string name="card_add_scan_title">透過 NFC 識別</string>
+    <string name="card_tab_basic">基本</string>
+    <string name="card_tab_advanced">進階</string>
+    <string name="setting_coui_material_style">材質風格</string>
+    <string name="setting_coui_material_solid">純色</string>
+    <string name="setting_coui_material_blur">模糊</string>
+    <string name="setting_coui_material_glass">玻璃</string>
+    <string name="setting_force_012e_title">覆寫 012E 可用狀態</string>
+    <string name="setting_force_012e_desc">繞過軟體內檢測</string>
+    <string name="status_hcef_info_title">HCE-F 相容性說明</string>
+    <string name="status_hcef_info_msg">012E 與 02FE 均為 HCE-F 類型。012E 常見於 FeliCa 地區，02FE 適用於所有支援 HCE-F 的地區；Null 表示裝置不支援 HCE-F。&#10;&#10;判定依據：android.hardware.nfc.hcef 特性、NfcFCardEmulation 運行時及系統 NFCID2 校驗。</string>
+    <string name="status_hcef_unsupported">Null</string>
+    <string name="card_adv_format_felica">FeliCa (0x82/0x83)</string>
+    <string name="card_adv_format_native">原生 (0x06/0x08)</string>
+    <string name="card_spec_dfc_default">默认</string>
+    <string name="card_spec_spad0_blank">Blank</string>
+    <string name="setting_log_debug">调试</string>
+    <string name="setting_log_error">错误</string>
+    <string name="setting_log_info">信息</string>
+    <string name="setting_log_level">日志等级</string>
+    <string name="setting_log_level_desc">诊断日志记录级别</string>
+    <string name="setting_log_none">不记录</string>
+    <string name="setting_log_verbose">详细</string>
+    <string name="setting_log_warning">警告</string>
+    <string name="status_hcef_runtime">运行时</string>
+    <string name="status_needs_restart_short">需重启 NFC</string>
+    <string name="status_nfc">NFC</string>
+    <string name="status_nfc_chip">NFC 芯片</string>
+    <string name="status_nfc_pid_label">NFC PID</string>
+    <string name="status_nfc_status">状态</string>
+    <string name="status_none">无</string>
+    <string name="status_off">关闭</string>
+    <string name="status_on">开启</string>
+    <string name="status_pmm_disabled">已关闭</string>
+    <string name="status_pmm_jni_unavailable">JNI 异常</string>
+    <string name="status_pmm_jni_unavailable_hint">libpmm.so 未绑定到 NFC 进程。</string>
+    <string name="status_ready">就绪</string>
+    <string name="status_version">版本</string>
+    <string name="app_name" translatable="false">KonamikU</string>
+    <string name="mod_desc" translatable="false">Extend NFC Capabilities</string>
+    <string name="setting_language_en" translatable="false">English</string>
+    <string name="setting_language_fr" translatable="false">Français</string>
+    <string name="setting_language_ja" translatable="false">日本語</string>
+    <string name="setting_language_ko" translatable="false">한국어</string>
+    <string name="setting_language_zh" translatable="false">简体中文</string>
+    <string name="setting_language_zh_hk" translatable="false">繁體中文（香港）</string>
+    <string name="setting_language_zh_tw" translatable="false">繁體中文（台灣）</string>
+    <string name="tile_label" translatable="false">KonamikU</string>
 </resources>

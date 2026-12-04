@@ -82,6 +82,7 @@ class AppDataStore(private val context: Context) {
         val EMU_MODE           = stringPreferencesKey("emu_mode")
         val APP_LOCALE         = stringPreferencesKey("app_locale")
         val DEV_FORCE_EMU      = booleanPreferencesKey("dev_mode_force_emu")
+        val DEV_OVERRIDE_012E_AVAILABLE = booleanPreferencesKey("dev_mode_override_012e_available")
         val PMM_ENABLED        = booleanPreferencesKey("pmm_enabled")
         val LOG_LEVEL          = intPreferencesKey("log_level")
         val THEME_EXPRESSIVE   = booleanPreferencesKey("theme_expressive")
@@ -149,6 +150,7 @@ class AppDataStore(private val context: Context) {
 
     @Deprecated("Auto-detected via HiddenApiNfcChecker")
     val devModeForceEmu: Flow<Boolean> = context.dataStore.data.map { it[Keys.DEV_FORCE_EMU] ?: false }
+    val devModeOverride012eAvailable: Flow<Boolean> = context.dataStore.data.map { it[Keys.DEV_OVERRIDE_012E_AVAILABLE] ?: false }
     val themeExpressive: Flow<Boolean> = context.dataStore.data.map { it[Keys.THEME_EXPRESSIVE] ?: true }
 
     val designSystem: Flow<DesignSystem> = context.dataStore.data.map { p ->
@@ -252,6 +254,9 @@ class AppDataStore(private val context: Context) {
     @Deprecated("Auto-detected via HiddenApiNfcChecker")
     suspend fun saveDevModeForceEmu(v: Boolean) =
         context.dataStore.edit { it[Keys.DEV_FORCE_EMU] = v }
+
+    suspend fun saveDevModeOverride012eAvailable(v: Boolean) =
+        context.dataStore.edit { it[Keys.DEV_OVERRIDE_012E_AVAILABLE] = v }
 
     suspend fun saveThemeExpressive(v: Boolean) = context.dataStore.edit { it[Keys.THEME_EXPRESSIVE] = v }
     suspend fun saveDesignSystem(d: DesignSystem) = context.dataStore.edit { it[Keys.DESIGN_SYSTEM] = d.name }

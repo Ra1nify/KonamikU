@@ -66,7 +66,7 @@
     <string name="setting_design_material_you">Material You</string>
     <string name="setting_design_coui">COUI-Kit</string>
     <string name="setting_coui_color_mode">Mode COUI-Kit</string>
-    <string name="setting_coui_color_native">Native</string>
+    <string name="setting_coui_color_native">Natifs</string>
     <string name="setting_coui_color_accent">Monet</string>
     <string name="setting_theme_mode">Mode thème</string>
     <string name="setting_theme_system">Suivre le système</string>
@@ -76,12 +76,12 @@
     <string name="setting_theme_expressive_desc">Active les grands coins arrondis et la typographie en gras.</string>
     <string name="setting_palette_style">Style de palette</string>
     <string name="setting_palette_style_tonalspot">Tonal Spot</string>
-    <string name="setting_palette_style_neutral">Neutral</string>
+    <string name="setting_palette_style_neutral">Neutre</string>
     <string name="setting_palette_style_vibrant">Vibrant</string>
-    <string name="setting_palette_style_expressive">Expressive</string>
+    <string name="setting_palette_style_expressive">Expressif</string>
     <string name="setting_palette_style_monochrome">Monochrome</string>
-    <string name="setting_palette_style_fidelity">Fidelity</string>
-    <string name="setting_palette_style_rainbow">Rainbow</string>
+    <string name="setting_palette_style_fidelity">Fidélité</string>
+    <string name="setting_palette_style_rainbow">Arc-en-ciel</string>
     <string name="setting_nfc_default">Appli de paiement par défaut</string>
     <string name="setting_nfc_default_desc">Gérer l\'application qui gère les paiements NFC standard.</string>
     <string name="status_xposed_needs_restart">Module actif — redémarrez le processus NFC pour appliquer.</string>
@@ -132,7 +132,7 @@
     <string name="oobe_language_system_hint">La langue est gérée par les paramètres système.\nVous pouvez la modifier dans Paramètres système → Applications → KonamikU → Langue.</string>
     <string name="oobe_features_title">Fonctionnalités</string>
     <string name="oobe_features_placeholder">Présentation des fonctionnalités à venir…</string>
-    <string name="oobe_features_hello">Hello World!</string>
+    <string name="oobe_features_hello">Hello World !</string>
     <string name="oobe_finish_title">Tout est prêt !</string>
     <string name="oobe_finish_subtitle">C\'est parti</string>
     <string name="oobe_status_title">Vérification de l\'appareil</string>
@@ -244,4 +244,83 @@
     <string name="card_spec_block_on">Réponse blocs</string>
     <string name="card_spec_passthrough">Direct</string>
     <string name="card_adv_locked_hint">Xposed requis pour désactiver le fallback</string>
+    <string name="card_add_activate_icon">Icône d’activation</string>
+    <string name="card_add_scan_idle">Approcher la carte pour lire l’IDm</string>
+    <string name="card_add_scan_title">Lire via NFC</string>
+    <string name="card_tab_basic">Basique</string>
+    <string name="card_tab_advanced">Avancé</string>
+    <string name="setting_coui_material_style">Style de matériau</string>
+    <string name="setting_coui_material_solid">Solide</string>
+    <string name="setting_coui_material_blur">Flou</string>
+    <string name="setting_coui_material_glass">Verre</string>
+    <string name="setting_force_012e_title">Remplacer le statut disponible 012E</string>
+    <string name="setting_force_012e_desc">Contourner la vérification dans l’application</string>
+    <string name="status_hcef_info_title">Compatibilité HCE-F</string>
+    <string name="status_hcef_info_msg">012E et 02FE sont tous deux des types HCE-F. 012E est courant dans les régions FeliCa ; 02FE fonctionne dans toutes les régions prenant en charge HCE-F ; Null signifie que HCE-F n’est pas pris en charge.&#10;&#10;Détecté via android.hardware.nfc.hcef, le runtime NfcFCardEmulation et la validation NFCID2 système.</string>
+    <string name="status_hcef_unsupported">Null</string>
+    <string name="card_adv_format_felica">FeliCa (0x82/0x83)</string>
+    <string name="card_adv_format_native">Natif (0x06/0x08)</string>
+    <string name="card_spec_dfc_default">Par défaut</string>
+    <string name="card_spec_spad0_blank">Vide</string>
+    <string name="notif_channel_update">Mises à jour de l'app</string>
+    <string name="setting_log_debug">Debug</string>
+    <string name="setting_log_error">Erreur</string>
+    <string name="setting_log_info">Info</string>
+    <string name="setting_log_level">Niveau de journal</string>
+    <string name="setting_log_level_desc">Verbosité du journal de diagnostic</string>
+    <string name="setting_log_none">Aucun</string>
+    <string name="setting_log_verbose">Verbeux</string>
+    <string name="setting_log_warning">Avertissement</string>
+    <string name="setting_update_err_blocked">Source de mise à jour limitée.</string>
+    <string name="setting_update_err_invalid">Manifeste de mise à jour invalide.</string>
+    <string name="setting_update_err_network">Réseau inaccessible.</string>
+    <string name="setting_update_err_not_found">Manifeste de mise à jour introuvable.</string>
+    <string name="setting_update_err_nourl">Aucune URL de mise à jour configurée.</string>
+    <string name="status_hcef_runtime">Runtime</string>
+    <string name="status_needs_restart_short">Redémarrer NFC</string>
+    <string name="status_nfc">NFC</string>
+    <string name="status_nfc_chip">Puce NFC</string>
+    <string name="status_nfc_pid_label">PID NFC</string>
+    <string name="status_nfc_status">État</string>
+    <string name="status_none">Aucun</string>
+    <string name="status_off">OFF</string>
+    <string name="status_on">ON</string>
+    <string name="status_pmm_disabled">Désactivé</string>
+    <string name="status_pmm_hook_failed">Hook échoué</string>
+    <string name="status_pmm_hook_failed_hint">Symbole trouvé ; correctif rejeté.</string>
+    <string name="status_pmm_idle">Inactif</string>
+    <string name="status_pmm_idle_hint">Désactivé dans les paramètres.</string>
+    <string name="status_pmm_installed">Actif</string>
+    <string name="status_pmm_jni_unavailable">Pas de JNI</string>
+    <string name="status_pmm_jni_unavailable_hint">libpmm.so non lié dans le processus NFC.</string>
+    <string name="status_pmm_no_symbol">Pas de symbole</string>
+    <string name="status_pmm_no_symbol_hint">Le symbole cible n'est pas exporté par la pile NFC.</string>
+    <string name="status_pmm_waiting">En attente</string>
+    <string name="status_pmm_waiting_hint">Touchez une carte une fois pour terminer la configuration.</string>
+    <string name="status_ready">Prêt</string>
+    <string name="status_version">Version</string>
+    <string name="update_cancel">Annuler</string>
+    <string name="update_dismiss">Ignorer</string>
+    <string name="update_downloading">Téléchargement… %1$d%%</string>
+    <string name="update_downloading_retry">Miroir indisponible, nouvelle tentative directe… %1$d%%</string>
+    <string name="update_err_download">Échec du téléchargement.</string>
+    <string name="update_err_install">Installation rejetée par le système.</string>
+    <string name="update_err_permission">Autorisez KonamikU à installer des apps inconnues, puis réessayez.</string>
+    <string name="update_err_timeout">Téléchargement expiré.</string>
+    <string name="update_install_failed">Échec de la mise à jour</string>
+    <string name="update_install_failed_desc">L'installation du paquet a échoué.</string>
+    <string name="update_installing">Installation…</string>
+    <string name="update_open_browser">Ouvrir dans le navigateur</string>
+    <string name="update_retry">Réessayer</string>
+    <string name="update_title">Mise à jour KonamikU</string>
+    <string name="app_name" translatable="false">KonamikU</string>
+    <string name="mod_desc" translatable="false">Étendre les capacités NFC</string>
+    <string name="setting_language_en" translatable="false">English</string>
+    <string name="setting_language_fr" translatable="false">Français</string>
+    <string name="setting_language_ja" translatable="false">日本語</string>
+    <string name="setting_language_ko" translatable="false">한국어</string>
+    <string name="setting_language_zh" translatable="false">简体中文</string>
+    <string name="setting_language_zh_hk" translatable="false">繁體中文（香港）</string>
+    <string name="setting_language_zh_tw" translatable="false">繁體中文（台灣）</string>
+    <string name="tile_label" translatable="false">KonamikU</string>
 </resources>

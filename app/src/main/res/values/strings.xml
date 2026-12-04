@@ -195,6 +195,8 @@
     <string name="setting_oobe_rerun_desc">Go through the initial setup again</string>
     <string name="setting_oobe_rerun_confirm">Are you sure you want to re-run the setup wizard?</string>
     <string name="setting_debug">Debug</string>
+    <string name="setting_force_012e_title">override 012E available status</string>
+    <string name="setting_force_012e_desc">Bypass in-app check</string>
     <string name="setting_update">Update</string>
     <string name="setting_update_check_now">Check Now</string>
     <string name="setting_update_check_now_desc">Manually check for updates</string>

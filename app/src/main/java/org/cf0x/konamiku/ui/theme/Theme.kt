@@ -193,14 +193,10 @@ private fun CouiMaterialPageRoot(
     usesBackdrop: Boolean,
     content: @Composable () -> Unit
 ) {
-    if (usesBackdrop) {
-        ProvideCouiMenuBackdrop { backdropModifier ->
-            Box(modifier = Modifier.fillMaxSize().then(backdropModifier)) {
-                content()
-            }
-        }
-    } else {
-        Box(modifier = Modifier.fillMaxSize()) {
+    ProvideCouiMenuBackdrop { backdropModifier ->
+        Box(
+            modifier = Modifier.fillMaxSize().then(if (usesBackdrop) backdropModifier else Modifier)
+        ) {
             content()
         }
     }

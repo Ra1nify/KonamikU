@@ -96,7 +96,7 @@ import org.cf0x.konamiku.data.SUPPORTED_ACTIVATE_ICONS
 import org.cf0x.konamiku.data.normalizeSpad0Hex
 import org.cf0x.konamiku.nfc.EmuCard
 import org.cf0x.konamiku.nfc.FelicaTagReader
-import org.cf0x.konamiku.nfc.SYSTEM_CODE_FELICA
+import org.cf0x.konamiku.nfc.registerSystemCodeWithFallback
 import org.cf0x.konamiku.nfc.resolveActiveIdm
 import org.cf0x.konamiku.notification.LiveUpdateManager
 import com.itos.coui.layout.CouiPageDefaults
@@ -175,13 +175,12 @@ fun MainScreen(
 
     val activeCardId by dataStore.activeCardId.collectAsState(initial = null)
     val backgroundEmu by dataStore.backgroundEmulation.collectAsState(initial = false)
+    val devModeOverride012eAvailable by dataStore.devModeOverride012eAvailable.collectAsState(initial = false)
     val allStatus by statusViewModel.status.collectAsState()
 
     val xposedState by XposedState.activationStateFlow.collectAsState()
-    val stock012eSupported = allStatus?.nfc?.hiddenApi?.let {
-        it.systemCodeValid == true && it.nfcid2Valid == true
-    } == true
-    val idmHeadUnlocked = (xposedState == XposedActivationState.ACTIVE) || stock012eSupported
+    val stock012eSupported = allStatus?.nfc?.hiddenApi?.nfcid2Valid == true
+    val idmHeadUnlocked = (xposedState == XposedActivationState.ACTIVE) || stock012eSupported || devModeOverride012eAvailable
 
     val nfcAdapter = remember { NfcAdapter.getDefaultAdapter(context) }
     val serviceComponent = remember { ComponentName(context, EmuCard::class.java) }
@@ -258,11 +257,11 @@ fun MainScreen(
 
                 emulation.disableService(activity)
                 var idmOk = emulation.setNfcid2ForService(serviceComponent, activeIdm)
-                var sysOk = emulation.registerSystemCodeForService(serviceComponent, SYSTEM_CODE_FELICA)
+                var sysOk = registerSystemCodeWithFallback(emulation, serviceComponent)
                 if (!idmOk || !sysOk) {
                     delay(300)
                     idmOk = emulation.setNfcid2ForService(serviceComponent, activeIdm)
-                    sysOk = emulation.registerSystemCodeForService(serviceComponent, SYSTEM_CODE_FELICA)
+                    sysOk = registerSystemCodeWithFallback(emulation, serviceComponent)
                 }
 
                 emulation.enableService(activity, serviceComponent)

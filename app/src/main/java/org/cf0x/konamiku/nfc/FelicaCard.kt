@@ -149,6 +149,9 @@ fun String.toCompatIdm(): String {
 /** FeliCa system code registered for HCE-F routing. */
 const val SYSTEM_CODE_FELICA = "88B4"
 
+/** Stock AOSP-valid fallback system code (4000..4FFF) used when 88B4 is rejected without Xposed. */
+const val SYSTEM_CODE_FELICA_FALLBACK = "4000"
+
 /** Resolves the active IDm bytes to register based on atomic emulation config. */
 fun resolveActiveIdm(idm: String, config: CardEmuConfig): String {
     val real = idm.uppercase()

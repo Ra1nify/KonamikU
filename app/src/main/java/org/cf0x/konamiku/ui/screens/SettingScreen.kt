@@ -104,6 +104,7 @@ fun SettingScreen(dataStore: AppDataStore) {
     var pmmEnabled by remember { mutableStateOf(true) }
     val logLevel by dataStore.logLevel.collectAsState(initial = LogLevel.NONE)
     var logLevelExpanded by remember { mutableStateOf(false) }
+    val force012e by dataStore.devModeOverride012eAvailable.collectAsState(initial = false)
     var backgroundEmu by remember { mutableStateOf(false) }
     var showPmmRestartDialog by remember { mutableStateOf(false) }
     var pendingPmmValue by remember { mutableStateOf(false) }
@@ -302,6 +303,17 @@ fun SettingScreen(dataStore: AppDataStore) {
                                 onSelect = { v ->
                                     logLevelExpanded = false
                                     scope.launch { dataStore.saveLogLevel(v) }
+                                }
+                            )
+                        },
+                        {
+                            SettingsSwitchRow(
+                                icon = DsIcons.headOverride(),
+                                title = stringResource(R.string.setting_force_012e_title),
+                                subtitle = stringResource(R.string.setting_force_012e_desc),
+                                checked = force012e,
+                                onCheckedChange = { v ->
+                                    scope.launch { dataStore.saveDevModeOverride012eAvailable(v) }
                                 }
                             )
                         },

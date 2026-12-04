@@ -751,7 +751,17 @@ fun DsAlertDialog(
                         style = CouiDialogActionStyle.Secondary
                     )
                 },
-                content = content
+                content = {
+                    Column(
+                        modifier = Modifier.padding(
+                            horizontal = KonamikuSpacing.md,
+                            vertical = KonamikuSpacing.sm
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)
+                    ) {
+                        content()
+                    }
+                }
             )
         }
     }
