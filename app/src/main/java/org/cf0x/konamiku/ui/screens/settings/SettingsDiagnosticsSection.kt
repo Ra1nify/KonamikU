@@ -11,21 +11,16 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,16 +28,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.shape.RoundedCornerShape
-import org.cf0x.konamiku.ui.components.DsAlertDialog
-import org.cf0x.konamiku.ui.components.DsBottomSheet
-import org.cf0x.konamiku.ui.components.DsDivider
-import org.cf0x.konamiku.ui.components.DsGroup
-import org.cf0x.konamiku.ui.components.DsItem
-import org.cf0x.konamiku.ui.components.DsRadioButton
-import org.cf0x.konamiku.ui.components.dsClickable
-import org.cf0x.konamiku.ui.theme.DsIcons
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +42,17 @@ import org.cf0x.konamiku.data.CardListRefreshEvent
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.data.JsonManager
 import org.cf0x.konamiku.data.NfcCard
+import org.cf0x.konamiku.ui.components.DsAlertDialog
+import org.cf0x.konamiku.ui.components.DsBottomSheet
+import org.cf0x.konamiku.ui.components.DsDivider
+import org.cf0x.konamiku.ui.components.DsGroup
+import org.cf0x.konamiku.ui.components.DsItem
+import org.cf0x.konamiku.ui.components.DsItemPosition
+import org.cf0x.konamiku.ui.components.DsRadioButton
+import org.cf0x.konamiku.ui.components.LocalDsItemPosition
+import org.cf0x.konamiku.ui.components.dsClickable
 import org.cf0x.konamiku.ui.theme.AppTokens
+import org.cf0x.konamiku.ui.theme.DsIcons
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import org.cf0x.konamiku.util.LogExporter
@@ -66,7 +61,7 @@ import org.cf0x.konamiku.util.applyLocale
 import java.util.UUID
 
 @Composable
-fun SettingsExportImportGroup(context: Context) {
+fun SettingsExportImportGroup(context: Context, title: String? = null) {
     val scope = rememberCoroutineScope()
     val jsonManager = remember { JsonManager(context) }
     var expanded by remember { mutableStateOf(false) }
@@ -171,6 +166,7 @@ fun SettingsExportImportGroup(context: Context) {
     }
 
     SettingsGroup(
+        title = title,
         items = listOf(
             {
                 SettingsActionRow(
@@ -237,11 +233,19 @@ fun SettingsLanguageItem(
         DsGroup {
             options.forEachIndexed { idx, (label, value) ->
                 if (idx > 0) DsDivider()
-                DsItem(
-                    title = label,
-                    trailing = { DsRadioButton(selected = pending == value) },
-                    onClick = { pending = value }
-                )
+                val pos = when {
+                    options.size <= 1 -> DsItemPosition.Single
+                    idx == 0 -> DsItemPosition.First
+                    idx == options.lastIndex -> DsItemPosition.Last
+                    else -> DsItemPosition.Middle
+                }
+                CompositionLocalProvider(LocalDsItemPosition provides pos) {
+                    DsItem(
+                        title = label,
+                        trailing = { DsRadioButton(selected = pending == value) },
+                        onClick = { pending = value }
+                    )
+                }
             }
         }
     }

@@ -4,13 +4,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import com.itos.coui.layout.CouiPageDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -18,11 +22,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import org.cf0x.konamiku.ui.components.DsItemPosition
+import org.cf0x.konamiku.ui.components.LocalDsItemPosition
 import org.cf0x.konamiku.ui.components.dsVerticalScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -75,56 +81,20 @@ fun ToolsScreen() {
                 .padding(
                     start = if (isCoui) 0.dp else KonamikuSpacing.lg,
                     end = if (isCoui) 0.dp else KonamikuSpacing.lg,
-                    top = innerPadding.calculateTopPadding() + KonamikuSpacing.md,
+                    top = innerPadding.calculateTopPadding() + if (isCoui) 4.dp else KonamikuSpacing.md,
                     bottom = bottomInset + KonamikuSpacing.md
-                ),
-            verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.lg)
+                )
         ) {
-            if (LocalDesignSystem.current == DesignSystem.COUI) {
-                IdConverterPanel()
-            } else {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = AppTokens.shapes.card,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(KonamikuSpacing.lg),
-                        verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.lg)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
-                        ) {
-                            Surface(
-                                modifier = Modifier.size(40.dp),
-                                shape = AppTokens.shapes.iconBadge,
-                                color = MaterialTheme.colorScheme.secondaryContainer
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = DsIcons.compareArrows(),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                            }
-                            Text(
-                                text = stringResource(R.string.tools_id_converter_title),
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                        }
-
-                        IdConverterPanel()
-                    }
-                }
-            }
-
             if (isCoui) {
-                DsGroup {
+                IdConverterPanel()
+                Spacer(Modifier.height(10.dp))
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = CouiPageDefaults.horizontalMargin)
+                        .fillMaxWidth()
+                        .clip(CouiPageDefaults.shape)
+                        .background(CouiTheme.colorScheme.card)
+                ) {
                     DsItem(
                         title = stringResource(R.string.tools_converter_tip),
                         icon = {
@@ -136,32 +106,75 @@ fun ToolsScreen() {
                         }
                     )
                 }
+                Spacer(Modifier.height(14.dp))
             } else {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = AppTokens.shapes.card,
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(KonamikuSpacing.lg),
-                        horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md),
-                        verticalAlignment = Alignment.Top
+                Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AppTokens.shapes.card,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow
                     ) {
-                        Icon(
-                            imageVector = DsIcons.info(),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.tools_converter_tip),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(KonamikuSpacing.lg),
+                            verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
+                            ) {
+                                Surface(
+                                    modifier = Modifier.size(40.dp),
+                                    shape = AppTokens.shapes.iconBadge,
+                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = DsIcons.compareArrows(),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = stringResource(R.string.tools_id_converter_title),
+                                    style = MaterialTheme.typography.titleLarge
+                                )
+                            }
+
+                            IdConverterPanel()
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AppTokens.shapes.card,
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(KonamikuSpacing.lg),
+                            horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                imageVector = DsIcons.info(),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.tools_converter_tip),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
                     }
                 }
+                Spacer(Modifier.height(KonamikuSpacing.xl))
             }
 
             ToolsDiagnosticsPanel(isCoui = isCoui)
@@ -184,38 +197,54 @@ private fun ToolsDiagnosticsPanel(isCoui: Boolean) {
     }
 
     if (isCoui) {
+        val hasContentToClear = tlvSnapshot != null || frames.isNotEmpty()
         DsGroup(title = stringResource(R.string.tools_diag_title)) {
-            DsItem(
-                title = stringResource(R.string.tools_diag_tlv_label),
-                summary = tlvSnapshot ?: stringResource(R.string.tools_diag_tlv_empty)
-            )
+            CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.First) {
+                DsItem(
+                    title = stringResource(R.string.tools_diag_tlv_label),
+                    summary = tlvSnapshot ?: stringResource(R.string.tools_diag_tlv_empty)
+                )
+            }
             DsDivider()
             if (frames.isEmpty()) {
-                DsItem(title = stringResource(R.string.tools_diag_frames_empty))
+                CompositionLocalProvider(
+                    LocalDsItemPosition provides if (hasContentToClear) DsItemPosition.Middle else DsItemPosition.Last
+                ) {
+                    DsItem(title = stringResource(R.string.tools_diag_frames_empty))
+                }
             } else {
                 frames.forEachIndexed { index, frame ->
-                    DsItem(
-                        title = formatFrameSummary(frame),
-                        summary = if (frame.responded) "0x07/0x09 OK" else "Pass-through"
-                    )
+                    val pos = if (!hasContentToClear && index == frames.lastIndex) {
+                        DsItemPosition.Last
+                    } else {
+                        DsItemPosition.Middle
+                    }
+                    CompositionLocalProvider(LocalDsItemPosition provides pos) {
+                        DsItem(
+                            title = formatFrameSummary(frame),
+                            summary = if (frame.responded) "0x07/0x09 OK" else "Pass-through"
+                        )
+                    }
                     if (index < frames.lastIndex) {
                         DsDivider()
                     }
                 }
             }
-            if (tlvSnapshot != null || frames.isNotEmpty()) {
+            if (hasContentToClear) {
                 DsDivider()
-                DsItem(
-                    title = stringResource(R.string.tools_diag_clear),
-                    icon = {
-                        Icon(
-                            imageVector = DsIcons.delete(),
-                            contentDescription = null,
-                            tint = CouiTheme.colorScheme.accent
-                        )
-                    },
-                    onClick = { NfcDiagStore.clear() }
-                )
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Last) {
+                    DsItem(
+                        title = stringResource(R.string.tools_diag_clear),
+                        icon = {
+                            Icon(
+                                imageVector = DsIcons.delete(),
+                                contentDescription = null,
+                                tint = CouiTheme.colorScheme.accent
+                            )
+                        },
+                        onClick = { NfcDiagStore.clear() }
+                    )
+                }
             }
         }
     } else {

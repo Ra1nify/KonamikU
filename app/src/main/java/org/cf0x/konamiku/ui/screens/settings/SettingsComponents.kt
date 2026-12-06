@@ -11,12 +11,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -25,78 +26,133 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.itos.coui.layout.CouiPageDefaults
-import com.itos.coui.text.CouiTextKind
-import com.itos.coui.text.Text as CouiText
+import com.itos.coui.layout.Footer as CouiFooter
 import com.itos.coui.theme.CouiTheme
 import org.cf0x.konamiku.data.DesignSystem
-import org.cf0x.konamiku.ui.components.dsClickable
 import org.cf0x.konamiku.ui.components.DsDivider
 import org.cf0x.konamiku.ui.components.DsDropdownButton
 import org.cf0x.konamiku.ui.components.DsGroup
 import org.cf0x.konamiku.ui.components.DsItem
+import org.cf0x.konamiku.ui.components.DsItemPosition
 import org.cf0x.konamiku.ui.components.DsSwitch
+import org.cf0x.konamiku.ui.components.LocalDsItemPosition
 import org.cf0x.konamiku.ui.theme.AppTokens
 import org.cf0x.konamiku.ui.theme.DsIcons
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
+import org.cf0x.konamiku.ui.theme.LocalExpressiveMode
 
 @Composable
 fun SettingsSectionHeader(title: String, modifier: Modifier = Modifier) {
     if (LocalDesignSystem.current == DesignSystem.COUI) {
-        CouiText(
-            text = title,
-            kind = CouiTextKind.GroupTitle,
-            color = CouiTheme.colorScheme.onSurfaceVariant,
-            modifier = modifier.padding(
-                start = CouiPageDefaults.horizontalMargin + KonamikuSpacing.xs,
-                bottom = KonamikuSpacing.xs
-            )
-        )
+        DsGroup(title = title, modifier = modifier) {}
     } else {
         Text(
             text = title,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
             modifier = modifier.padding(start = KonamikuSpacing.xs, bottom = KonamikuSpacing.xs)
         )
     }
 }
 
-/** Connected list group container using M3 Expressive or COUI Group. */
+/**
+ * Grouped settings container adapting across COUI (native Group/Divider/Footer),
+ * Material 3 Expressive (connected segmented surfaces), and Material 3 Standard (single unified card).
+ */
 @Composable
 fun SettingsGroup(
     items: List<@Composable () -> Unit>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    footer: String? = null,
+    footerColor: Color = Color.Unspecified
 ) {
     if (LocalDesignSystem.current == DesignSystem.COUI) {
-        DsGroup(modifier = modifier) {
-            items.forEachIndexed { index, itemContent ->
-                itemContent()
-                if (index < items.lastIndex) {
-                    DsDivider()
+        Column(modifier = modifier.fillMaxWidth()) {
+            DsGroup(
+                title = title,
+                footer = if (footerColor == Color.Unspecified) footer else null
+            ) {
+                items.forEachIndexed { index, itemContent ->
+                    val pos = when {
+                        items.size <= 1 -> DsItemPosition.Single
+                        index == 0 -> DsItemPosition.First
+                        index == items.lastIndex -> DsItemPosition.Last
+                        else -> DsItemPosition.Middle
+                    }
+                    CompositionLocalProvider(LocalDsItemPosition provides pos) {
+                        itemContent()
+                    }
+                    if (index < items.lastIndex) {
+                        DsDivider(hasLeadingIcon = true)
+                    }
                 }
+            }
+            if (!footer.isNullOrEmpty() && footerColor != Color.Unspecified) {
+                CouiFooter(text = footer, color = footerColor)
             }
         }
         return
     }
+
     val shapes = AppTokens.shapes
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.groupItemGap)
-    ) {
-        items.forEachIndexed { index, itemContent ->
+    val isExpressive = LocalExpressiveMode.current
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (!title.isNullOrEmpty()) {
+            SettingsSectionHeader(title = title)
+        }
+        if (isExpressive) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.groupItemGap)
+            ) {
+                items.forEachIndexed { index, itemContent ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = shapes.groupItem(index, items.size),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow
+                    ) {
+                        itemContent()
+                    }
+                }
+            }
+        } else {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = shapes.groupItem(index, items.size),
+                shape = shapes.card,
                 color = MaterialTheme.colorScheme.surfaceContainerLow
             ) {
-                itemContent()
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    items.forEachIndexed { index, itemContent ->
+                        itemContent()
+                        if (index < items.lastIndex) {
+                            DsDivider(hasLeadingIcon = true)
+                        }
+                    }
+                }
             }
+        }
+        if (!footer.isNullOrEmpty()) {
+            Text(
+                text = footer,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (footerColor != Color.Unspecified) {
+                    footerColor
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.padding(
+                    start = KonamikuSpacing.xs,
+                    end = KonamikuSpacing.xs,
+                    top = KonamikuSpacing.sm
+                )
+            )
         }
     }
 }
@@ -157,7 +213,7 @@ fun SettingsActionRow(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 56.dp)
-            .dsClickable(enabled = enabled, shape = RoundedCornerShape(12.dp), onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .graphicsLayer { alpha = if (enabled) 1f else 0.38f }
             .padding(horizontal = KonamikuSpacing.lg, vertical = KonamikuSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
@@ -221,7 +277,11 @@ fun SettingsSwitchRow(
                 )
             },
             trailing = {
-                DsSwitch(checked = checked, onCheckedChange = onCheckedChange)
+                DsSwitch(
+                    checked = checked,
+                    onCheckedChange = null,
+                    onDragCheckedChange = onCheckedChange
+                )
             },
             onClick = { onCheckedChange(!checked) }
         )
@@ -231,7 +291,11 @@ fun SettingsSwitchRow(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 56.dp)
-            .dsClickable(shape = RoundedCornerShape(12.dp)) { onCheckedChange(!checked) }
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            )
             .padding(horizontal = KonamikuSpacing.lg, vertical = KonamikuSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
@@ -253,7 +317,7 @@ fun SettingsSwitchRow(
             }
         }
         Spacer(Modifier.width(KonamikuSpacing.sm))
-        DsSwitch(checked = checked, onCheckedChange = onCheckedChange)
+        DsSwitch(checked = checked, onCheckedChange = null)
     }
 }
 

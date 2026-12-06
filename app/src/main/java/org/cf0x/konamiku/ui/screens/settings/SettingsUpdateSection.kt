@@ -8,7 +8,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,16 +18,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,31 +36,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.foundation.shape.RoundedCornerShape
-import org.cf0x.konamiku.data.DesignSystem
-import org.cf0x.konamiku.ui.components.DsAlertDialog
-import org.cf0x.konamiku.ui.components.DsBottomSheet
-import org.cf0x.konamiku.ui.components.DsButton
-import org.cf0x.konamiku.ui.components.DsButtonStyle
-import org.cf0x.konamiku.ui.components.DsDivider
-import org.cf0x.konamiku.ui.components.DsGroup
-import org.cf0x.konamiku.ui.components.DsItem
-import org.cf0x.konamiku.ui.components.DsProgressIndicator
-import org.cf0x.konamiku.ui.components.dsClickable
-import org.cf0x.konamiku.ui.components.DsRadioButton
-import org.cf0x.konamiku.ui.components.DsText
-import org.cf0x.konamiku.ui.components.DsTextKind
-import org.cf0x.konamiku.ui.theme.DsIcons
-import org.cf0x.konamiku.ui.theme.LocalDesignSystem
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.itos.coui.dialog.CouiDialogAction
+import com.itos.coui.dialog.CouiDialogActionStyle
+import com.itos.coui.dialog.CouiDialogDefaults
+import com.itos.coui.dialog.Dialog as CouiDialog
+import com.itos.coui.dialog.LoadingDialog as CouiLoadingDialog
+import com.itos.coui.shape.CouiShape
+import com.itos.coui.text.CouiTextKind
+import com.itos.coui.text.Text as CouiText
+import com.itos.coui.theme.CouiTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.Changelog
+import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.data.UpdateFailure
 import org.cf0x.konamiku.data.UpdateInterval
 import org.cf0x.konamiku.data.UpdateMode
@@ -68,8 +64,25 @@ import org.cf0x.konamiku.system.UpdateChecker
 import org.cf0x.konamiku.system.UpdateDownloadService
 import org.cf0x.konamiku.system.UpdateInstaller
 import org.cf0x.konamiku.system.UpdateManager
+import org.cf0x.konamiku.ui.components.DsAlertDialog
+import org.cf0x.konamiku.ui.components.DsBottomSheet
+import org.cf0x.konamiku.ui.components.DsButton
+import org.cf0x.konamiku.ui.components.DsButtonStyle
+import org.cf0x.konamiku.ui.components.DsDivider
+import org.cf0x.konamiku.ui.components.DsGroup
+import org.cf0x.konamiku.ui.components.DsItem
+import org.cf0x.konamiku.ui.components.DsItemPosition
+import org.cf0x.konamiku.ui.components.DsProgressIndicator
+import org.cf0x.konamiku.ui.components.DsRadioButton
+import org.cf0x.konamiku.ui.components.DsText
+import org.cf0x.konamiku.ui.components.DsTextKind
+import org.cf0x.konamiku.ui.components.LocalDsItemPosition
+import org.cf0x.konamiku.ui.components.dsClickable
+import org.cf0x.konamiku.ui.components.rememberCouiDialogMaterialAndBackdrop
 import org.cf0x.konamiku.ui.theme.AppTokens
+import org.cf0x.konamiku.ui.theme.DsIcons
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
+import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 
 @Composable
 private fun updateErrorMessages(): Map<UpdateFailure?, String> = mapOf(
@@ -87,7 +100,8 @@ private fun updateErrorMessages(): Map<UpdateFailure?, String> = mapOf(
 fun SettingsUpdateGroup(
     dataStore: AppDataStore,
     context: Context,
-    scope: CoroutineScope
+    scope: CoroutineScope,
+    title: String? = null
 ) {
     val motion = AppTokens.motion
     var showResultDialog by remember { mutableStateOf(false) }
@@ -130,7 +144,10 @@ fun SettingsUpdateGroup(
             confirmText = stringResource(R.string.update_cancel),
             onConfirm = { UpdateDownloadService.cancel(context) }
         ) {
-            Text(stringResource(R.string.update_downloading, downloadState.percent))
+            DsText(
+                text = stringResource(R.string.update_downloading, downloadState.percent),
+                kind = DsTextKind.Body
+            )
             Spacer(Modifier.height(KonamikuSpacing.md))
             if (LocalDesignSystem.current == DesignSystem.COUI) {
                 DsProgressIndicator(
@@ -171,21 +188,19 @@ fun SettingsUpdateGroup(
         ) {
             val url = downloadState.sourceUrl
             if (!url.isNullOrBlank()) {
-                DsGroup {
-                    DsItem(
-                        title = stringResource(R.string.update_open_browser),
-                        showArrow = true,
-                        onClick = {
-                            UpdateDownloadService.consumeFailure()
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                )
-                            }
+                DsButton(
+                    text = stringResource(R.string.update_open_browser),
+                    style = DsButtonStyle.Text,
+                    onClick = {
+                        UpdateDownloadService.consumeFailure()
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
                         }
-                    )
-                }
+                    }
+                )
             }
         }
     }
@@ -194,7 +209,173 @@ fun SettingsUpdateGroup(
     var loadingPage by remember { mutableStateOf(false) }
     var latestMirrorPrefix by remember { mutableStateOf("") }
 
-    if (showResultDialog) {
+    if (LocalDesignSystem.current == DesignSystem.COUI) {
+        val (dialogMaterial, windowBackdrop) = rememberCouiDialogMaterialAndBackdrop()
+        CouiLoadingDialog(
+            visible = showResultDialog && checking,
+            message = stringResource(R.string.oobe_checking),
+            onDismissRequest = null,
+            material = dialogMaterial,
+            backdrop = windowBackdrop
+        )
+
+        if (showResultDialog && !checking) {
+            val dialogTitle = when {
+                resultIsError -> stringResource(R.string.oobe_check_failed)
+                resultUrl.isNotBlank() -> stringResource(R.string.setting_update_new_title)
+                else -> stringResource(R.string.setting_update_no_update)
+            }
+            val dialogMessage = when {
+                resultIsError -> resultMsg.ifBlank { "Unknown error" }
+                resultUrl.isNotBlank() -> stringResource(R.string.setting_update_new_msg, resultMsg)
+                currentChangelog == null -> stringResource(R.string.setting_update_no_update)
+                else -> null
+            }
+            val changelog = currentChangelog
+            val pagerRow = listOfNotNull(
+                changelog?.previous_changelog?.let { prevUrl ->
+                    CouiDialogAction(
+                        text = stringResource(R.string.oobe_previous),
+                        enabled = !loadingPage,
+                        onClick = {
+                            loadingPage = true
+                            scope.launch {
+                                val finalUrl = if (latestMirrorPrefix.isNotBlank()) {
+                                    "${latestMirrorPrefix.trimEnd('/')}/${prevUrl.trimStart('/')}"
+                                } else prevUrl
+                                val prev = UpdateChecker.fetchChangelog(finalUrl)
+                                if (prev != null) currentChangelog = prev
+                                loadingPage = false
+                            }
+                        }
+                    )
+                },
+                changelog?.next_changelog?.let { nextUrl ->
+                    CouiDialogAction(
+                        text = stringResource(R.string.oobe_next),
+                        enabled = !loadingPage,
+                        onClick = {
+                            loadingPage = true
+                            scope.launch {
+                                val finalUrl = if (latestMirrorPrefix.isNotBlank()) {
+                                    "${latestMirrorPrefix.trimEnd('/')}/${nextUrl.trimStart('/')}"
+                                } else nextUrl
+                                val next = UpdateChecker.fetchChangelog(finalUrl)
+                                if (next != null) currentChangelog = next
+                                loadingPage = false
+                            }
+                        }
+                    )
+                }
+            )
+            val mainActionRow = if (resultUrl.isNotBlank()) {
+                listOf(
+                    CouiDialogAction(
+                        text = stringResource(R.string.setting_update_later),
+                        enabled = !loadingPage,
+                        onClick = { showResultDialog = false }
+                    ),
+                    CouiDialogAction(
+                        text = stringResource(R.string.setting_update_download),
+                        enabled = !loadingPage,
+                        style = CouiDialogActionStyle.Primary,
+                        onClick = {
+                            showResultDialog = false
+                            scope.launch {
+                                val endpoints = UpdateManager.resolveEndpoints(dataStore)
+                                if (!UpdateInstaller.canInstall(context)) {
+                                    UpdateInstaller.requestInstallPermission(context)
+                                    return@launch
+                                }
+                                val mirrored = endpoints.resolveDownloadUrl(resultUrl)
+                                val direct = endpoints.directDownloadUrl(resultUrl)
+                                lastDownload = Triple(mirrored, direct, resultMsg)
+                                UpdateDownloadService.start(
+                                    context = context,
+                                    url = mirrored,
+                                    fallbackUrl = direct,
+                                    version = resultMsg
+                                )
+                            }
+                        }
+                    )
+                )
+            } else {
+                listOf(
+                    CouiDialogAction(
+                        text = stringResource(R.string.card_add_confirm),
+                        enabled = !loadingPage,
+                        style = CouiDialogActionStyle.Primary,
+                        onClick = { showResultDialog = false }
+                    )
+                )
+            }
+            val actionRows = buildList {
+                if (pagerRow.isNotEmpty()) add(pagerRow)
+                add(mainActionRow)
+            }
+
+            CouiDialog(
+                onDismissRequest = { if (!loadingPage) showResultDialog = false },
+                actionRows = actionRows,
+                title = dialogTitle,
+                message = dialogMessage,
+                material = dialogMaterial,
+                backdrop = windowBackdrop
+            ) {
+                if (!resultIsError && changelog != null) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = CouiDialogDefaults.contentPadding)
+                            .padding(bottom = KonamikuSpacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)
+                    ) {
+                        CouiText(
+                            text = "${changelog.version_name} · ${changelog.date}",
+                            kind = CouiTextKind.GroupTitle,
+                            color = CouiTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Start
+                        )
+                        changelog.commits.forEach { commit ->
+                            val rawTitle = commit.title.trim('\n', ' ', '|')
+                            val rawBody = commit.body.trim('\n', ' ', '|')
+                            val commitTitle = rawTitle.ifBlank {
+                                rawBody.lineSequence().firstOrNull()?.trim().orEmpty()
+                            }
+                            val commitBody = if (rawTitle.isNotBlank()) rawBody
+                            else rawBody.lineSequence().drop(1).joinToString("\n").trim()
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(CouiShape(14.dp))
+                                    .background(CouiTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                                    .padding(KonamikuSpacing.md),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                if (commitTitle.isNotBlank()) {
+                                    CouiText(
+                                        text = commitTitle,
+                                        kind = CouiTextKind.ItemValue,
+                                        color = CouiTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Start
+                                    )
+                                }
+                                if (commitBody.isNotBlank()) {
+                                    CouiText(
+                                        text = commitBody,
+                                        kind = CouiTextKind.ItemSummary,
+                                        color = CouiTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Start
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    } else if (showResultDialog) {
         AlertDialog(
             onDismissRequest = { if (!checking && !loadingPage) showResultDialog = false },
             shape = AppTokens.shapes.panel,
@@ -253,13 +434,13 @@ fun SettingsUpdateGroup(
                                     Column(modifier = Modifier.padding(KonamikuSpacing.md)) {
                                         val rawTitle = commit.title.trim('\n', ' ', '|')
                                         val rawBody = commit.body.trim('\n', ' ', '|')
-                                        val title = rawTitle.ifBlank {
+                                        val commitTitle = rawTitle.ifBlank {
                                             rawBody.lineSequence().firstOrNull()?.trim().orEmpty()
                                         }
                                         val body = if (rawTitle.isNotBlank()) rawBody
                                         else rawBody.lineSequence().drop(1).joinToString("\n").trim()
-                                        if (title.isNotBlank()) {
-                                            Text(title, style = MaterialTheme.typography.bodyMedium)
+                                        if (commitTitle.isNotBlank()) {
+                                            Text(commitTitle, style = MaterialTheme.typography.bodyMedium)
                                         }
                                         if (body.isNotBlank()) {
                                             Text(
@@ -368,6 +549,7 @@ fun SettingsUpdateGroup(
     }
 
     SettingsGroup(
+        title = title,
         items = listOf(
             {
                 SettingsActionRow(
@@ -707,33 +889,44 @@ private fun CouiUpdateUrlSheet(
                     latMs >= 0 && !isValid -> "invalid"
                     else -> null
                 }
-                DsItem(
-                    title = label,
-                    summary = latencyText,
-                    trailing = { DsRadioButton(selected = selectedMode == mode) },
-                    onClick = { selectedMode = mode }
-                )
+                val pos = if (idx == 0) DsItemPosition.First else DsItemPosition.Middle
+                CompositionLocalProvider(LocalDsItemPosition provides pos) {
+                    DsItem(
+                        title = label,
+                        summary = latencyText,
+                        trailing = { DsRadioButton(selected = selectedMode == mode) },
+                        onClick = { selectedMode = mode }
+                    )
+                }
             }
             DsDivider()
-            DsItem(
-                title = stringResource(R.string.setting_update_latency),
-                icon = { Icon(DsIcons.refresh(), contentDescription = null) },
-                enabled = !testingLatency && cooldown == 0,
-                showArrow = true,
-                onClick = {
-                    testingLatency = true
-                    cooldown = 5
-                    scope.launch {
-                        val gh = UpdateChecker.testAndValidate(directUrl)
-                        val pr = UpdateChecker.testAndValidate(proxyUrl)
-                        latencyGitHub = gh?.first ?: -1
-                        validGitHub = gh?.second ?: false
-                        latencyProxy = pr?.first ?: -1
-                        validProxy = pr?.second ?: false
-                        testingLatency = false
+            CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Last) {
+                DsItem(
+                    title = stringResource(R.string.setting_update_latency),
+                    icon = {
+                        Icon(
+                            imageVector = DsIcons.refresh(),
+                            contentDescription = null,
+                            tint = CouiTheme.colorScheme.accent
+                        )
+                    },
+                    enabled = !testingLatency && cooldown == 0,
+                    showArrow = true,
+                    onClick = {
+                        testingLatency = true
+                        cooldown = 5
+                        scope.launch {
+                            val gh = UpdateChecker.testAndValidate(directUrl)
+                            val pr = UpdateChecker.testAndValidate(proxyUrl)
+                            latencyGitHub = gh?.first ?: -1
+                            validGitHub = gh?.second ?: false
+                            latencyProxy = pr?.first ?: -1
+                            validProxy = pr?.second ?: false
+                            testingLatency = false
+                        }
                     }
-                }
-            )
+                )
+            }
         }
     }
 }

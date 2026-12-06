@@ -4,18 +4,19 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Build
 import android.content.res.Configuration
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,8 +30,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.itos.coui.layout.CouiPageDefaults
+import com.itos.coui.shape.CouiShape
+import com.itos.coui.text.CouiTextKind
+import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -54,16 +62,19 @@ import org.cf0x.konamiku.ui.components.DsButtonStyle
 import org.cf0x.konamiku.ui.components.DsDivider
 import org.cf0x.konamiku.ui.components.DsGroup
 import org.cf0x.konamiku.ui.components.DsItem
+import org.cf0x.konamiku.ui.components.DsItemPosition
 import org.cf0x.konamiku.ui.components.DsRadioButton
 import org.cf0x.konamiku.ui.components.DsScaffold
 import org.cf0x.konamiku.ui.components.DsSwitch
-import org.cf0x.konamiku.ui.components.DsText
-import org.cf0x.konamiku.ui.components.DsTextKind
+import org.cf0x.konamiku.ui.components.LocalDsItemPosition
 import org.cf0x.konamiku.ui.components.dsVerticalScroll
 import org.cf0x.konamiku.ui.theme.AppTokens
 import org.cf0x.konamiku.ui.theme.DsIcons
+import org.cf0x.konamiku.ui.theme.DsSemanticColors
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
+import org.cf0x.konamiku.ui.theme.LocalExpressiveMode
+import org.cf0x.konamiku.ui.theme.LocalReducedMotion
 import org.cf0x.konamiku.util.applyLocale
 import org.cf0x.konamiku.xposed.NfcHookProber
 
@@ -93,8 +104,9 @@ fun SetupScreen(dataStore: AppDataStore) {
     // --- Load greetings for all locales ---
     val allGreetings = remember {
         AppLocale.entries.filter { it != AppLocale.SYSTEM }.map { locale ->
+            val targetLocale = locale.toLocale()
             val config = Configuration(context.resources.configuration).apply {
-                setLocale(locale.toLocale())
+                setLocales(android.os.LocaleList(targetLocale))
             }
             locale to context.createConfigurationContext(config).getString(R.string.greeting)
         }
@@ -203,14 +215,33 @@ fun SetupScreen(dataStore: AppDataStore) {
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            val isExpressive = !isCoui && LocalExpressiveMode.current
+                            val motion = AppTokens.motion
                             val activeDot = if (isCoui) CouiTheme.colorScheme.accent else MaterialTheme.colorScheme.primary
                             val idleDot = if (isCoui) CouiTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.outlineVariant
                             repeat(5) { index ->
+                                val isCurrent = pagerState.currentPage == index
+                                val dotWidth by animateDpAsState(
+                                    targetValue = when {
+                                        isCurrent && isCoui -> 18.dp
+                                        isCurrent && isExpressive -> 22.dp
+                                        isCurrent -> 10.dp
+                                        else -> 8.dp
+                                    },
+                                    animationSpec = motion.fast(),
+                                    label = "oobe_dot_w"
+                                )
+                                val dotHeight = if (!isCoui && !isExpressive && isCurrent) 10.dp else 8.dp
+                                val dotColor by animateColorAsState(
+                                    targetValue = if (isCurrent) activeDot else idleDot,
+                                    animationSpec = motion.fast(),
+                                    label = "oobe_dot_c"
+                                )
                                 Box(
                                     modifier = Modifier
-                                        .size(if (pagerState.currentPage == index) 10.dp else 8.dp)
+                                        .size(width = dotWidth, height = dotHeight)
                                         .background(
-                                            color = if (pagerState.currentPage == index) activeDot else idleDot,
+                                            color = dotColor,
                                             shape = CircleShape
                                         )
                                 )
@@ -226,11 +257,7 @@ fun SetupScreen(dataStore: AppDataStore) {
                                 }
                             },
                             modifier = Modifier.align(Alignment.CenterEnd),
-                            style = if (LocalDesignSystem.current == DesignSystem.COUI) {
-                                DsButtonStyle.Primary
-                            } else {
-                                DsButtonStyle.Secondary
-                            }
+                            style = DsButtonStyle.Primary
                         )
                     }
                 }
@@ -245,11 +272,15 @@ fun SetupScreen(dataStore: AppDataStore) {
                 .padding(innerPadding),
             userScrollEnabled = startFinish.not()
         ) { page ->
+            val pageHorizontalPadding = when {
+                isCoui && page in 1..3 -> 0.dp
+                else -> 24.dp
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .dsVerticalScroll(rememberScrollState())
-                    .padding(horizontal = if (isCoui) 16.dp else 32.dp),
+                    .padding(horizontal = pageHorizontalPadding),
                 contentAlignment = Alignment.Center
             ) {
                 when (page) {
@@ -276,15 +307,89 @@ fun SetupScreen(dataStore: AppDataStore) {
 // --- Page 1: Welcome ---
 
 @Composable
-private fun WelcomePage(greetings: List<Pair<AppLocale, String>>) {
-    val greetingsTexts = remember { greetings.map { it.second } }
+private fun OobePageHeadline(
+    text: String,
+    modifier: Modifier = Modifier
+) {
+    if (LocalDesignSystem.current == DesignSystem.COUI) {
+        BasicText(
+            text = text,
+            style = CouiTheme.typography.body.copy(
+                fontSize = 28.sp,
+                lineHeight = 36.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = CouiTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            ),
+            modifier = modifier.padding(horizontal = CouiPageDefaults.horizontalMargin)
+        )
+    } else {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+            modifier = modifier
+        )
+    }
+}
 
-    // Rotate greetings
-    var currentIndex by remember { mutableStateOf(0) }
-    LaunchedEffect(Unit) {
+@Composable
+private fun WelcomePage(greetings: List<Pair<AppLocale, String>>) {
+    val greetingsTexts = remember(greetings) {
+        greetings.map { it.second }.distinct().ifEmpty { listOf("Hello") }
+    }
+    val isCoui = LocalDesignSystem.current == DesignSystem.COUI
+    val reduceMotion = LocalReducedMotion.current
+
+    var displayedText by remember(greetingsTexts) {
+        mutableStateOf(if (reduceMotion) greetingsTexts.first() else "")
+    }
+    var isHolding by remember { mutableStateOf(false) }
+    var cursorVisible by remember { mutableStateOf(true) }
+
+    LaunchedEffect(greetingsTexts, reduceMotion) {
+        if (reduceMotion) {
+            var index = 0
+            while (isActive) {
+                displayedText = greetingsTexts[index]
+                delay(2500)
+                index = (index + 1) % greetingsTexts.size
+            }
+        } else {
+            var index = 0
+            while (isActive) {
+                val word = greetingsTexts[index]
+                isHolding = false
+                for (i in 1..word.length) {
+                    displayedText = word.take(i)
+                    delay(95)
+                }
+                isHolding = true
+                delay(1600)
+                isHolding = false
+                for (i in (word.length - 1) downTo 0) {
+                    displayedText = word.take(i)
+                    delay(55)
+                }
+                delay(260)
+                index = (index + 1) % greetingsTexts.size
+            }
+        }
+    }
+
+    LaunchedEffect(isHolding, reduceMotion) {
+        if (reduceMotion) {
+            cursorVisible = false
+            return@LaunchedEffect
+        }
+        if (!isHolding) {
+            cursorVisible = true
+            return@LaunchedEffect
+        }
         while (isActive) {
-            delay(2500)
-            currentIndex = (currentIndex + 1) % greetingsTexts.size
+            delay(500)
+            cursorVisible = !cursorVisible
         }
     }
 
@@ -298,46 +403,82 @@ private fun WelcomePage(greetings: List<Pair<AppLocale, String>>) {
         // --- App Icon ---
         Surface(
             modifier = Modifier.size(100.dp),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.primaryContainer
+            shape = if (isCoui) CouiShape(28.dp) else AppTokens.shapes.panel,
+            color = if (isCoui) CouiTheme.colorScheme.accent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.primaryContainer
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_launcher_foreground),
                 contentDescription = null,
                 modifier = Modifier.padding(20.dp),
-                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                tint = if (isCoui) CouiTheme.colorScheme.accent else MaterialTheme.colorScheme.onPrimaryContainer
             )
         }
 
         Spacer(Modifier.height(12.dp))
 
         // --- App Name ---
-        Text(
-            text = stringResource(R.string.app_name),
-            style = MaterialTheme.typography.headlineMedium,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        if (isCoui) {
+            BasicText(
+                text = stringResource(R.string.app_name),
+                style = CouiTheme.typography.body.copy(
+                    fontSize = 28.sp,
+                    lineHeight = 36.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = CouiTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center
+                )
+            )
+        } else {
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.headlineMedium,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
 
         Spacer(Modifier.height(64.dp))
 
-        // --- Rotating Greetings (Crossfade) ---
+        // --- Rotating Greetings (Typewriter + Backspace) ---
+        val accentColor = if (isCoui) CouiTheme.colorScheme.accent else MaterialTheme.colorScheme.primary
         Box(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp),
             contentAlignment = Alignment.Center
         ) {
-            Crossfade(
-                targetState = currentIndex,
-                animationSpec = tween(500),
-                label = "greeting_crossfade"
-            ) { index ->
-                Text(
-                    text = greetingsTexts[index],
-                    style = MaterialTheme.typography.displaySmall,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.fillMaxWidth()
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                if (isCoui) {
+                    BasicText(
+                        text = displayedText,
+                        style = CouiTheme.typography.body.copy(
+                            fontSize = 34.sp,
+                            lineHeight = 42.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = accentColor,
+                            textAlign = TextAlign.Center
+                        )
+                    )
+                } else {
+                    Text(
+                        text = displayedText,
+                        style = MaterialTheme.typography.displaySmall,
+                        textAlign = TextAlign.Center,
+                        color = accentColor
+                    )
+                }
+                if (!reduceMotion) {
+                    Spacer(Modifier.width(3.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(width = 2.5.dp, height = 34.dp)
+                            .alpha(if (cursorVisible) 1f else 0f)
+                            .background(accentColor, CircleShape)
+                    )
+                }
             }
         }
 
@@ -356,7 +497,8 @@ private fun LanguagePage(
     onSelect: (AppLocale) -> Unit,
     effectiveLocale: AppLocale?
 ) {
-    val context = LocalContext.current
+    val isCoui = LocalDesignSystem.current == DesignSystem.COUI
+    val isExpressive = !isCoui && LocalExpressiveMode.current
     val currentAppLocale by dataStore.appLocale.collectAsState(initial = AppLocale.EN_US)
     val selected = currentSelection ?: currentAppLocale
 
@@ -369,55 +511,64 @@ private fun LanguagePage(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(
-            text = localizedString(effectiveLocale, R.string.oobe_language_title),
-            style = MaterialTheme.typography.headlineMedium,
-            textAlign = TextAlign.Center
-        )
+        OobePageHeadline(text = localizedString(effectiveLocale, R.string.oobe_language_title))
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(24.dp))
 
         if (systemLocked) {
-            Surface(
-                color = MaterialTheme.colorScheme.tertiaryContainer,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = localizedString(effectiveLocale, R.string.oobe_language_system_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                    modifier = Modifier.padding(16.dp)
-                )
+            if (isCoui) {
+                DsGroup {
+                    DsItem(title = localizedString(effectiveLocale, R.string.oobe_language_system_hint))
+                }
+            } else {
+                Surface(
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    shape = AppTokens.shapes.card,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = localizedString(effectiveLocale, R.string.oobe_language_system_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
             }
-        } else if (LocalDesignSystem.current == DesignSystem.COUI) {
+        } else if (isCoui) {
             DsGroup {
                 options.forEachIndexed { index, (label, value) ->
-                    DsItem(
-                        title = label,
-                        trailing = { DsRadioButton(selected = selected == value) },
-                        onClick = { onSelect(value) }
-                    )
+                    val pos = when {
+                        options.size <= 1 -> DsItemPosition.Single
+                        index == 0 -> DsItemPosition.First
+                        index == options.lastIndex -> DsItemPosition.Last
+                        else -> DsItemPosition.Middle
+                    }
+                    CompositionLocalProvider(LocalDsItemPosition provides pos) {
+                        DsItem(
+                            title = label,
+                            trailing = { DsRadioButton(selected = selected == value) },
+                            onClick = { onSelect(value) }
+                        )
+                    }
                     if (index < options.lastIndex) {
                         DsDivider()
                     }
                 }
             }
-        } else {
+        } else if (isExpressive) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.groupItemGap)
             ) {
-                options.forEach { (label, value) ->
-                    Card(
+                options.forEachIndexed { index, (label, value) ->
+                    Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (selected == value)
-                                MaterialTheme.colorScheme.primaryContainer
-                            else
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                        ),
+                        shape = AppTokens.shapes.groupItem(index, options.size),
+                        color = if (selected == value) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        },
                         onClick = { onSelect(value) }
                     ) {
                         Row(
@@ -426,15 +577,40 @@ private fun LanguagePage(
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            RadioButton(
-                                selected = selected == value,
-                                onClick = { onSelect(value) }
-                            )
+                            DsRadioButton(selected = selected == value)
                             Spacer(Modifier.width(12.dp))
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.bodyLarge
                             )
+                        }
+                    }
+                }
+            }
+        } else {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = AppTokens.shapes.card,
+                color = MaterialTheme.colorScheme.surfaceContainerLow
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    options.forEachIndexed { index, (label, value) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(role = Role.RadioButton) { onSelect(value) }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            DsRadioButton(selected = selected == value)
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                        }
+                        if (index < options.lastIndex) {
+                            DsDivider()
                         }
                     }
                 }
@@ -461,20 +637,16 @@ private fun PersonalizationPage(
     var showColorPicker by rememberSaveable { mutableStateOf(false) }
     var previewColor by remember(savedColor) { mutableStateOf(savedColor) }
     val isCoui = designSystem == DesignSystem.COUI
+    val accentTint = DsSemanticColors.accent()
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = KonamikuSpacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.lg)
+        verticalArrangement = Arrangement.spacedBy(if (isCoui) KonamikuSpacing.sm else KonamikuSpacing.lg)
     ) {
-        Text(
-            text = localizedString(effectiveLocale, R.string.setting_personalization),
-            style = MaterialTheme.typography.headlineMedium,
-            color = if (isCoui) CouiTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center
-        )
+        OobePageHeadline(text = localizedString(effectiveLocale, R.string.setting_personalization))
 
         DsGroup(title = localizedString(effectiveLocale, R.string.setting_design_system)) {
             val designOptions = listOf(
@@ -482,19 +654,22 @@ private fun PersonalizationPage(
                 localizedString(effectiveLocale, R.string.setting_design_coui) to DesignSystem.COUI
             )
             designOptions.forEachIndexed { idx, (label, value) ->
-                if (idx > 0) DsDivider()
-                DsItem(
-                    title = label,
-                    icon = {
-                        Icon(
-                            imageVector = DsIcons.designSystem(),
-                            contentDescription = null,
-                            tint = if (isCoui) CouiTheme.colorScheme.accent else MaterialTheme.colorScheme.primary
-                        )
-                    },
-                    trailing = { DsRadioButton(selected = designSystem == value) },
-                    onClick = { scope.launch { dataStore.saveDesignSystem(value) } }
-                )
+                if (idx > 0) DsDivider(hasLeadingIcon = true)
+                val pos = if (idx == 0) DsItemPosition.First else DsItemPosition.Last
+                CompositionLocalProvider(LocalDsItemPosition provides pos) {
+                    DsItem(
+                        title = label,
+                        icon = {
+                            Icon(
+                                imageVector = DsIcons.designSystem(),
+                                contentDescription = null,
+                                tint = accentTint
+                            )
+                        },
+                        trailing = { DsRadioButton(selected = designSystem == value) },
+                        onClick = { scope.launch { dataStore.saveDesignSystem(value) } }
+                    )
+                }
             }
         }
 
@@ -505,19 +680,68 @@ private fun PersonalizationPage(
                     localizedString(effectiveLocale, R.string.setting_coui_color_accent) to CouiColorMode.ACCENT
                 )
                 colorModes.forEachIndexed { idx, (label, value) ->
-                    if (idx > 0) DsDivider()
-                    DsItem(
-                        title = label,
-                        icon = {
-                            Icon(
-                                imageVector = DsIcons.palette(),
-                                contentDescription = null,
-                                tint = CouiTheme.colorScheme.accent
-                            )
-                        },
-                        trailing = { DsRadioButton(selected = couiColorMode == value) },
-                        onClick = { scope.launch { dataStore.saveCouiColorMode(value) } }
-                    )
+                    if (idx > 0) DsDivider(hasLeadingIcon = true)
+                    val pos = if (idx == 0) DsItemPosition.First else DsItemPosition.Last
+                    CompositionLocalProvider(LocalDsItemPosition provides pos) {
+                        DsItem(
+                            title = label,
+                            icon = {
+                                Icon(
+                                    imageVector = DsIcons.palette(),
+                                    contentDescription = null,
+                                    tint = CouiTheme.colorScheme.accent
+                                )
+                            },
+                            trailing = { DsRadioButton(selected = couiColorMode == value) },
+                            onClick = { scope.launch { dataStore.saveCouiColorMode(value) } }
+                        )
+                    }
+                }
+            }
+
+            DsGroup(title = localizedString(effectiveLocale, R.string.setting_color_source)) {
+                val sources = listOf(
+                    localizedString(effectiveLocale, R.string.setting_color_system) to ColorSource.MONET,
+                    localizedString(effectiveLocale, R.string.setting_color_custom) to ColorSource.PRESET
+                )
+                sources.forEachIndexed { idx, (label, value) ->
+                    if (idx > 0) DsDivider(hasLeadingIcon = true)
+                    val pos = if (idx == 0) DsItemPosition.First else DsItemPosition.Last
+                    CompositionLocalProvider(LocalDsItemPosition provides pos) {
+                        DsItem(
+                            title = label,
+                            icon = {
+                                Icon(
+                                    imageVector = DsIcons.painter(),
+                                    contentDescription = null,
+                                    tint = CouiTheme.colorScheme.accent
+                                )
+                            },
+                            trailing = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)
+                                ) {
+                                    if (value == ColorSource.PRESET && colorSource == ColorSource.PRESET) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(20.dp)
+                                                .clip(CircleShape)
+                                                .background(savedColor)
+                                        )
+                                    }
+                                    DsRadioButton(selected = colorSource == value)
+                                }
+                            },
+                            onClick = {
+                                scope.launch { dataStore.saveColorSource(value) }
+                                if (value == ColorSource.PRESET) {
+                                    previewColor = savedColor
+                                    showColorPicker = true
+                                }
+                            }
+                        )
+                    }
                 }
             }
 
@@ -528,19 +752,26 @@ private fun PersonalizationPage(
                     localizedString(effectiveLocale, R.string.setting_coui_material_glass) to CouiMaterialStyle.GLASS
                 )
                 materials.forEachIndexed { idx, (label, value) ->
-                    if (idx > 0) DsDivider()
-                    DsItem(
-                        title = label,
-                        icon = {
-                            Icon(
-                                imageVector = DsIcons.materialStyle(),
-                                contentDescription = null,
-                                tint = CouiTheme.colorScheme.accent
-                            )
-                        },
-                        trailing = { DsRadioButton(selected = couiMaterialStyle == value) },
-                        onClick = { scope.launch { dataStore.saveCouiMaterialStyle(value) } }
-                    )
+                    if (idx > 0) DsDivider(hasLeadingIcon = true)
+                    val pos = when {
+                        idx == 0 -> DsItemPosition.First
+                        idx == materials.lastIndex -> DsItemPosition.Last
+                        else -> DsItemPosition.Middle
+                    }
+                    CompositionLocalProvider(LocalDsItemPosition provides pos) {
+                        DsItem(
+                            title = label,
+                            icon = {
+                                Icon(
+                                    imageVector = DsIcons.materialStyle(),
+                                    contentDescription = null,
+                                    tint = CouiTheme.colorScheme.accent
+                                )
+                            },
+                            trailing = { DsRadioButton(selected = couiMaterialStyle == value) },
+                            onClick = { scope.launch { dataStore.saveCouiMaterialStyle(value) } }
+                        )
+                    }
                 }
             }
         } else {
@@ -558,7 +789,7 @@ private fun PersonalizationPage(
                     trailing = {
                         DsSwitch(
                             checked = isExpressive,
-                            onCheckedChange = { v -> scope.launch { dataStore.saveThemeExpressive(v) } }
+                            onCheckedChange = null
                         )
                     },
                     onClick = { scope.launch { dataStore.saveThemeExpressive(!isExpressive) } }
@@ -571,7 +802,7 @@ private fun PersonalizationPage(
                     localizedString(effectiveLocale, R.string.setting_color_custom) to ColorSource.PRESET
                 )
                 sources.forEachIndexed { idx, (label, value) ->
-                    if (idx > 0) DsDivider()
+                    if (idx > 0) DsDivider(hasLeadingIcon = true)
                     DsItem(
                         title = label,
                         icon = {
@@ -616,38 +847,19 @@ private fun PersonalizationPage(
             previewColor = savedColor
             showColorPicker = false
         },
-        title = localizedString(effectiveLocale, R.string.setting_color_custom)
+        title = localizedString(effectiveLocale, R.string.setting_color_custom),
+        confirmText = localizedString(effectiveLocale, R.string.card_add_confirm),
+        onConfirm = {
+            scope.launch { dataStore.savePresetColor(previewColor.toArgb()) }
+            showColorPicker = false
+        },
+        dismissText = localizedString(effectiveLocale, R.string.card_add_cancel)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)) {
-            ColorPickerWheel(
-                initialColor = previewColor,
-                onColorChanged = { previewColor = it },
-                modifier = Modifier.padding(top = KonamikuSpacing.xs)
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                DsButton(
-                    text = localizedString(effectiveLocale, R.string.card_add_cancel),
-                    onClick = {
-                        previewColor = savedColor
-                        showColorPicker = false
-                    },
-                    style = DsButtonStyle.Text
-                )
-                Spacer(Modifier.width(KonamikuSpacing.sm))
-                DsButton(
-                    text = localizedString(effectiveLocale, R.string.card_add_confirm),
-                    onClick = {
-                        scope.launch { dataStore.savePresetColor(previewColor.toArgb()) }
-                        showColorPicker = false
-                    },
-                    style = DsButtonStyle.Primary
-                )
-            }
-        }
+        ColorPickerWheel(
+            initialColor = previewColor,
+            onColorChanged = { previewColor = it },
+            modifier = Modifier.padding(top = KonamikuSpacing.xs)
+        )
     }
 }
 
@@ -656,6 +868,8 @@ private fun PersonalizationPage(
 @Composable
 private fun StatusPage(effectiveLocale: AppLocale?) {
     val context = LocalContext.current
+    val isCoui = LocalDesignSystem.current == DesignSystem.COUI
+    val isExpressive = !isCoui && LocalExpressiveMode.current
 
     // Hardware status: synchronous fetch
     val hardware = remember { StatusDetector.detectHardware(context) }
@@ -693,11 +907,7 @@ private fun StatusPage(effectiveLocale: AppLocale?) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(
-            text = localizedString(effectiveLocale, R.string.oobe_status_title),
-            style = MaterialTheme.typography.headlineMedium,
-            textAlign = TextAlign.Center
-        )
+        OobePageHeadline(text = localizedString(effectiveLocale, R.string.oobe_status_title))
 
         Spacer(Modifier.height(KonamikuSpacing.xl))
 
@@ -746,46 +956,81 @@ private fun StatusPage(effectiveLocale: AppLocale?) {
             )
         )
 
-        if (LocalDesignSystem.current == DesignSystem.COUI) {
+        if (isCoui) {
+            val okColor = DsSemanticColors.success()
+            val errColor = DsSemanticColors.destructive()
             DsGroup {
                 items.forEachIndexed { index, (icon, label, statusPair) ->
                     val (ok, detail) = statusPair
-                    DsItem(
-                        title = label,
-                        summary = detail,
-                        icon = {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailing = {
-                            Icon(
-                                imageVector = if (ok) DsIcons.check() else DsIcons.close(),
-                                contentDescription = null,
-                                tint = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    )
+                    val pos = when {
+                        items.size <= 1 -> DsItemPosition.Single
+                        index == 0 -> DsItemPosition.First
+                        index == items.lastIndex -> DsItemPosition.Last
+                        else -> DsItemPosition.Middle
+                    }
+                    CompositionLocalProvider(LocalDsItemPosition provides pos) {
+                        DsItem(
+                            title = label,
+                            summary = detail,
+                            icon = {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = CouiTheme.colorScheme.accent
+                                )
+                            },
+                            trailing = {
+                                Icon(
+                                    imageVector = if (ok) DsIcons.check() else DsIcons.close(),
+                                    contentDescription = null,
+                                    tint = if (ok) okColor else errColor,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        )
+                    }
                     if (index < items.lastIndex) {
-                        DsDivider()
+                        DsDivider(hasLeadingIcon = true)
+                    }
+                }
+            }
+        } else if (isExpressive) {
+            Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.groupItemGap)) {
+                items.forEachIndexed { index, (icon, label, statusPair) ->
+                    val (ok, detail) = statusPair
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AppTokens.shapes.groupItem(index, items.size),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow
+                    ) {
+                        StatusCheckRowContent(
+                            icon = icon,
+                            label = label,
+                            ok = ok,
+                            detail = detail
+                        )
                     }
                 }
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.groupItemGap)) {
-                items.forEachIndexed { index, (icon, label, statusPair) ->
-                    val (ok, detail) = statusPair
-                    StatusCheckRow(
-                        icon = icon,
-                        label = label,
-                        ok = ok,
-                        detail = detail,
-                        index = index,
-                        count = items.size
-                    )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = AppTokens.shapes.card,
+                color = MaterialTheme.colorScheme.surfaceContainerLow
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    items.forEachIndexed { index, (icon, label, statusPair) ->
+                        val (ok, detail) = statusPair
+                        StatusCheckRowContent(
+                            icon = icon,
+                            label = label,
+                            ok = ok,
+                            detail = detail
+                        )
+                        if (index < items.lastIndex) {
+                            DsDivider(hasLeadingIcon = true)
+                        }
+                    }
                 }
             }
         }
@@ -793,54 +1038,47 @@ private fun StatusPage(effectiveLocale: AppLocale?) {
 }
 
 @Composable
-private fun StatusCheckRow(
+private fun StatusCheckRowContent(
     icon: ImageVector,
     label: String,
     ok: Boolean,
-    detail: String,
-    index: Int,
-    count: Int
+    detail: String
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = AppTokens.shapes.groupItem(index, count),
-        color = MaterialTheme.colorScheme.surfaceContainerLow
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = KonamikuSpacing.lg, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = KonamikuSpacing.lg, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f)
-            )
-            Icon(
-                imageVector = if (ok) DsIcons.check() else DsIcons.close(),
-                contentDescription = null,
-                tint = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                text = detail,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(
+            imageVector = if (ok) DsIcons.check() else DsIcons.close(),
+            contentDescription = null,
+            tint = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(18.dp)
+        )
+        Text(
+            text = detail,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
 @Composable
 private fun FinishPage(visible: Boolean, effectiveLocale: AppLocale?) {
+    val isCoui = LocalDesignSystem.current == DesignSystem.COUI
     val alpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
         animationSpec = tween(800),
@@ -856,33 +1094,55 @@ private fun FinishPage(visible: Boolean, effectiveLocale: AppLocale?) {
     ) {
         Surface(
             modifier = Modifier.size(120.dp),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.primary
+            shape = if (isCoui) CouiShape(32.dp) else AppTokens.shapes.panel,
+            color = if (isCoui) CouiTheme.colorScheme.controlAccent else MaterialTheme.colorScheme.primary
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_launcher_foreground),
                 contentDescription = null,
                 modifier = Modifier.padding(24.dp),
-                tint = MaterialTheme.colorScheme.onPrimary
+                tint = if (isCoui) CouiTheme.colorScheme.onAccent else MaterialTheme.colorScheme.onPrimary
             )
         }
 
         Spacer(Modifier.height(32.dp))
 
-        Text(
-            text = localizedString(effectiveLocale, R.string.oobe_finish_title),
-            style = MaterialTheme.typography.headlineLarge,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        if (isCoui) {
+            BasicText(
+                text = localizedString(effectiveLocale, R.string.oobe_finish_title),
+                style = CouiTheme.typography.body.copy(
+                    fontSize = 32.sp,
+                    lineHeight = 40.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = CouiTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center
+                )
+            )
+        } else {
+            Text(
+                text = localizedString(effectiveLocale, R.string.oobe_finish_title),
+                style = MaterialTheme.typography.headlineLarge,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
 
         Spacer(Modifier.height(12.dp))
 
-        Text(
-            text = localizedString(effectiveLocale, R.string.oobe_finish_subtitle),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (isCoui) {
+            CouiText(
+                text = localizedString(effectiveLocale, R.string.oobe_finish_subtitle),
+                kind = CouiTextKind.TopBar,
+                color = CouiTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        } else {
+            Text(
+                text = localizedString(effectiveLocale, R.string.oobe_finish_subtitle),
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }

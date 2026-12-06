@@ -17,14 +17,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -32,29 +29,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import com.itos.coui.effect.SpotlightPreset
-import com.itos.coui.shape.CouiShape
-import com.itos.coui.text.CouiTextKind
-import com.itos.coui.text.Text as CouiText
-import com.itos.coui.theme.CouiTheme
-import org.cf0x.konamiku.data.DesignSystem
-import org.cf0x.konamiku.ui.components.DsAlertDialog
-import org.cf0x.konamiku.ui.components.DsGroup
-import org.cf0x.konamiku.ui.components.DsItem
-import org.cf0x.konamiku.ui.components.LocalOuterBottomPadding
-import org.cf0x.konamiku.ui.components.dsClickable
-import org.cf0x.konamiku.ui.theme.DsIcons
-import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import org.cf0x.konamiku.ui.components.dsVerticalScroll
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.itos.coui.effect.SpotlightPreset
+import com.itos.coui.layout.CouiPageDefaults
+import com.itos.coui.shape.CouiShape
+import com.itos.coui.text.CouiTextKind
+import com.itos.coui.text.Text as CouiText
+import com.itos.coui.theme.CouiTheme
 import com.materialkolor.PaletteStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -66,11 +55,18 @@ import org.cf0x.konamiku.data.AppLocale
 import org.cf0x.konamiku.data.ColorSource
 import org.cf0x.konamiku.data.CouiColorMode
 import org.cf0x.konamiku.data.CouiMaterialStyle
+import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.data.NavigationMode
 import org.cf0x.konamiku.data.ThemeMode
+import org.cf0x.konamiku.system.StatusDetector
+import org.cf0x.konamiku.ui.components.DsAlertDialog
+import org.cf0x.konamiku.ui.components.DsGroup
 import org.cf0x.konamiku.ui.components.DsScaffold
 import org.cf0x.konamiku.ui.components.DsTopAppBar
+import org.cf0x.konamiku.ui.components.LocalOuterBottomPadding
 import org.cf0x.konamiku.ui.components.RestartAppDialog
+import org.cf0x.konamiku.ui.components.dsClickable
+import org.cf0x.konamiku.ui.components.dsVerticalScroll
 import org.cf0x.konamiku.ui.screens.settings.SettingsActionRow
 import org.cf0x.konamiku.ui.screens.settings.SettingsAppearanceSection
 import org.cf0x.konamiku.ui.screens.settings.SettingsExportImportGroup
@@ -83,8 +79,10 @@ import org.cf0x.konamiku.ui.screens.settings.SettingsSectionHeader
 import org.cf0x.konamiku.ui.screens.settings.SettingsSwitchRow
 import org.cf0x.konamiku.ui.screens.settings.SettingsUpdateGroup
 import org.cf0x.konamiku.ui.theme.AppTokens
+import org.cf0x.konamiku.ui.theme.DsIcons
+import org.cf0x.konamiku.ui.theme.DsSemanticColors
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
-import org.cf0x.konamiku.system.StatusDetector
+import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import org.cf0x.konamiku.util.LogExporter
 import org.cf0x.konamiku.util.LogLevel
 import org.cf0x.konamiku.util.NfcRestart
@@ -155,15 +153,15 @@ fun SettingScreen(dataStore: AppDataStore) {
                 .padding(
                     start = if (isCoui) 0.dp else KonamikuSpacing.lg,
                     end = if (isCoui) 0.dp else KonamikuSpacing.lg,
-                    top = innerPadding.calculateTopPadding() + KonamikuSpacing.md,
+                    top = innerPadding.calculateTopPadding() + if (isCoui) 4.dp else KonamikuSpacing.md,
                     bottom = bottomInset + KonamikuSpacing.md
                 ),
-            verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sectionGap)
+            verticalArrangement = Arrangement.spacedBy(if (isCoui) 0.dp else KonamikuSpacing.sectionGap)
         ) {
-            Column {
-                SettingsSectionHeader(stringResource(R.string.setting_about))
-                AboutCard(context)
-            }
+            AboutCard(
+                context = context,
+                title = stringResource(R.string.setting_about)
+            )
 
             SettingsAppearanceSection(
                 supportsMonet = supportsMonet,
@@ -221,126 +219,112 @@ fun SettingScreen(dataStore: AppDataStore) {
                 }
             )
 
-            Column {
-                SettingsSectionHeader(stringResource(R.string.setting_nfc_emulation))
-                SettingsGroup(
-                    items = listOf(
-                        {
-                            SettingsActionRow(
-                                icon = DsIcons.payment(),
-                                title = stringResource(R.string.setting_nfc_default),
-                                subtitle = stringResource(R.string.setting_nfc_default_desc),
-                                onClick = {
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent(Settings.ACTION_NFC_PAYMENT_SETTINGS)
-                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        )
-                                    }
-                                }
-                            )
-                        },
-                        {
-                            Column {
-                                SettingsSwitchRow(
-                                    icon = DsIcons.nfc(backgroundEmu),
-                                    title = stringResource(R.string.setting_background_emu),
-                                    subtitle = stringResource(R.string.setting_background_emu_desc),
-                                    checked = backgroundEmu,
-                                    onCheckedChange = { v ->
-                                        backgroundEmu = v
-                                        scope.launch { dataStore.saveBackgroundEmulation(v) }
-                                    }
-                                )
-                                if (backgroundEmu) {
-                                    Text(
-                                        text = stringResource(R.string.setting_background_emu_warn),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.error,
-                                        modifier = Modifier.padding(
-                                            start = 50.dp,
-                                            end = KonamikuSpacing.lg,
-                                            bottom = KonamikuSpacing.md
-                                        )
+            SettingsGroup(
+                title = stringResource(R.string.setting_nfc_emulation),
+                footer = if (backgroundEmu) stringResource(R.string.setting_background_emu_warn) else null,
+                footerColor = if (backgroundEmu) DsSemanticColors.destructive() else Color.Unspecified,
+                items = listOf(
+                    {
+                        SettingsActionRow(
+                            icon = DsIcons.payment(),
+                            title = stringResource(R.string.setting_nfc_default),
+                            subtitle = stringResource(R.string.setting_nfc_default_desc),
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_NFC_PAYMENT_SETTINGS)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                     )
                                 }
                             }
-                        },
-                        {
-                            SettingsSwitchRow(
-                                icon = DsIcons.tune(),
-                                title = stringResource(R.string.setting_pmm_title),
-                                subtitle = stringResource(R.string.setting_pmm_desc),
-                                checked = pmmEnabled,
-                                onCheckedChange = { v ->
-                                    if (v != pmmEnabled) {
-                                        pendingPmmValue = v
-                                        showPmmRestartDialog = true
+                        )
+                    },
+                    {
+                        SettingsSwitchRow(
+                            icon = DsIcons.nfc(backgroundEmu),
+                            title = stringResource(R.string.setting_background_emu),
+                            subtitle = stringResource(R.string.setting_background_emu_desc),
+                            checked = backgroundEmu,
+                            onCheckedChange = { v ->
+                                backgroundEmu = v
+                                scope.launch { dataStore.saveBackgroundEmulation(v) }
+                            }
+                        )
+                    },
+                    {
+                        SettingsSwitchRow(
+                            icon = DsIcons.tune(),
+                            title = stringResource(R.string.setting_pmm_title),
+                            subtitle = stringResource(R.string.setting_pmm_desc),
+                            checked = pmmEnabled,
+                            onCheckedChange = { v ->
+                                if (v != pmmEnabled) {
+                                    pendingPmmValue = v
+                                    showPmmRestartDialog = true
+                                }
+                            }
+                        )
+                    }
+                )
+            )
+
+            SettingsExportImportGroup(
+                context = context,
+                title = stringResource(R.string.setting_export_import)
+            )
+
+            SettingsUpdateGroup(
+                dataStore = dataStore,
+                context = context,
+                scope = scope,
+                title = stringResource(R.string.setting_update_section)
+            )
+
+            SettingsGroup(
+                title = stringResource(R.string.setting_debug),
+                items = listOf(
+                    {
+                        SettingsLogLevelItem(
+                            level = logLevel,
+                            expanded = logLevelExpanded,
+                            onExpandChange = { logLevelExpanded = it },
+                            onSelect = { v ->
+                                logLevelExpanded = false
+                                scope.launch {
+                                    dataStore.saveLogLevel(v)
+                                    if (v.code >= LogLevel.INFO.code) {
+                                        val st = StatusDetector.detectAll(context)
+                                        LogExporter.logEnvironmentSnapshot(context, st)
                                     }
                                 }
-                            )
-                        }
-                    )
+                            }
+                        )
+                    },
+                    {
+                        SettingsExportLogZipItem(
+                            context = context,
+                            logLevel = logLevel
+                        )
+                    },
+                    {
+                        SettingsSwitchRow(
+                            icon = DsIcons.headOverride(),
+                            title = stringResource(R.string.setting_force_012e_title),
+                            subtitle = stringResource(R.string.setting_force_012e_desc),
+                            checked = force012e,
+                            onCheckedChange = { v ->
+                                scope.launch { dataStore.saveDevModeOverride012eAvailable(v) }
+                            }
+                        )
+                    },
+                    {
+                        SettingsOobeRerunItem(
+                            dataStore = dataStore,
+                            context = context
+                        )
+                    }
                 )
-            }
-
-            Column {
-                SettingsSectionHeader(stringResource(R.string.setting_export_import))
-                SettingsExportImportGroup(context)
-            }
-
-            Column {
-                SettingsSectionHeader(stringResource(R.string.setting_update_section))
-                SettingsUpdateGroup(dataStore = dataStore, context = context, scope = scope)
-            }
-
-            Column {
-                SettingsSectionHeader(stringResource(R.string.setting_debug))
-                SettingsGroup(
-                    items = listOf(
-                        {
-                            SettingsLogLevelItem(
-                                level = logLevel,
-                                expanded = logLevelExpanded,
-                                onExpandChange = { logLevelExpanded = it },
-                                onSelect = { v ->
-                                    logLevelExpanded = false
-                                    scope.launch {
-                                        dataStore.saveLogLevel(v)
-                                        if (v.code >= LogLevel.INFO.code) {
-                                            val st = StatusDetector.detectAll(context)
-                                            LogExporter.logEnvironmentSnapshot(context, st)
-                                        }
-                                    }
-                                }
-                            )
-                        },
-                        {
-                            SettingsExportLogZipItem(
-                                context = context,
-                                logLevel = logLevel
-                            )
-                        },
-                        {
-                            SettingsSwitchRow(
-                                icon = DsIcons.headOverride(),
-                                title = stringResource(R.string.setting_force_012e_title),
-                                subtitle = stringResource(R.string.setting_force_012e_desc),
-                                checked = force012e,
-                                onCheckedChange = { v ->
-                                    scope.launch { dataStore.saveDevModeOverride012eAvailable(v) }
-                                }
-                            )
-                        },
-                        {
-                            SettingsOobeRerunItem(
-                                dataStore = dataStore,
-                                context = context
-                            )
-                        }
-                    )
-                )
-            }
+            )
 
             Spacer(Modifier.height(KonamikuSpacing.xl))
         }
@@ -422,7 +406,7 @@ fun SettingScreen(dataStore: AppDataStore) {
 }
 
 @Composable
-private fun AboutCard(context: Context) {
+private fun AboutCard(context: Context, title: String) {
     val versionName = remember(context) {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
@@ -440,16 +424,16 @@ private fun AboutCard(context: Context) {
     }
 
     if (LocalDesignSystem.current == DesignSystem.COUI) {
-        DsGroup {
+        DsGroup(title = title) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .dsClickable(
-                        shape = CouiShape(16.dp),
+                        shape = CouiPageDefaults.shape,
                         spotlightPreset = SpotlightPreset.OpaqueMedium1,
                         onClick = openRepo
                     )
-                    .padding(KonamikuSpacing.lg),
+                    .padding(horizontal = CouiPageDefaults.rowPadding, vertical = KonamikuSpacing.lg),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.lg)
             ) {
@@ -473,14 +457,14 @@ private fun AboutCard(context: Context) {
                         kind = CouiTextKind.TopBar,
                         color = CouiTheme.colorScheme.onSurface
                     )
-                    Text(
+                    CouiText(
                         text = versionName,
-                        style = MaterialTheme.typography.bodySmall,
+                        kind = CouiTextKind.ItemSummary,
                         color = CouiTheme.colorScheme.onSurfaceVariant
                     )
-                    Text(
+                    CouiText(
                         text = "Ra1nify@Github",
-                        style = MaterialTheme.typography.bodyMedium,
+                        kind = CouiTextKind.ItemValue,
                         color = CouiTheme.colorScheme.accent
                     )
                 }
@@ -495,54 +479,58 @@ private fun AboutCard(context: Context) {
         return
     }
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = AppTokens.shapes.card,
-        color = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = openRepo)
-                .padding(KonamikuSpacing.lg),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.lg)
+    Column {
+        SettingsSectionHeader(title)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = AppTokens.shapes.card,
+            color = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
-            Surface(
-                modifier = Modifier.size(60.dp),
-                shape = AppTokens.shapes.iconBadge,
-                color = MaterialTheme.colorScheme.primaryContainer
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = openRepo)
+                    .padding(KonamikuSpacing.lg),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.lg)
             ) {
+                Surface(
+                    modifier = Modifier.size(60.dp),
+                    shape = AppTokens.shapes.iconBadge,
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_launcher_foreground),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    Text(
+                        text = versionName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Ra1nify@Github",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
                 Icon(
-                    painter = painterResource(R.drawable.ic_launcher_foreground),
-                    contentDescription = null
+                    imageVector = DsIcons.chevronRight(),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
                 )
             }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Text(
-                    text = versionName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = "Ra1nify@Github",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            Icon(
-                imageVector = DsIcons.chevronRight(),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
         }
     }
 }

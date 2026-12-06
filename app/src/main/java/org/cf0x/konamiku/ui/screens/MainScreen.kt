@@ -40,10 +40,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -56,8 +53,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -71,7 +68,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -100,10 +96,13 @@ import org.cf0x.konamiku.nfc.FelicaTagReader
 import org.cf0x.konamiku.nfc.registerSystemCodeWithFallback
 import org.cf0x.konamiku.nfc.resolveActiveIdm
 import org.cf0x.konamiku.notification.LiveUpdateManager
+import com.itos.coui.effect.SpotlightPreset
 import com.itos.coui.layout.CouiPageDefaults
+import com.itos.coui.shape.CouiShape
 import com.itos.coui.theme.CouiTheme
 import org.cf0x.konamiku.ui.components.DsBottomSheet
 import org.cf0x.konamiku.ui.components.DsDivider
+import org.cf0x.konamiku.ui.components.dsClickable
 import org.cf0x.konamiku.ui.components.dsVerticalScroll
 import org.cf0x.konamiku.ui.components.DsDropdownButton
 import org.cf0x.konamiku.ui.components.LocalOuterBottomPadding
@@ -111,6 +110,7 @@ import org.cf0x.konamiku.ui.components.DsFloatingActionButton
 import org.cf0x.konamiku.ui.components.DsGroup
 import org.cf0x.konamiku.ui.components.DsInputDialog
 import org.cf0x.konamiku.ui.components.DsItem
+import org.cf0x.konamiku.ui.components.DsItemPosition
 import org.cf0x.konamiku.ui.components.DsProgressIndicator
 import org.cf0x.konamiku.ui.components.DsScaffold
 import org.cf0x.konamiku.ui.components.DsSearchBar
@@ -118,6 +118,7 @@ import org.cf0x.konamiku.ui.components.DsSwitch
 import org.cf0x.konamiku.ui.components.DsText
 import org.cf0x.konamiku.ui.components.DsTextKind
 import org.cf0x.konamiku.ui.components.DsTopAppBar
+import org.cf0x.konamiku.ui.components.LocalDsItemPosition
 import org.cf0x.konamiku.ui.components.NfcCardItem
 import org.cf0x.konamiku.ui.components.StatusIndicatorBar
 import org.cf0x.konamiku.ui.theme.AppTokens
@@ -607,6 +608,46 @@ private fun FabSecondaryAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: () -> Unit
 ) {
+    val isCoui = LocalDesignSystem.current == DesignSystem.COUI
+    if (isCoui) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)
+        ) {
+            Surface(
+                shape = CouiShape(14.dp),
+                color = CouiTheme.colorScheme.card
+            ) {
+                Box(
+                    modifier = Modifier
+                        .dsClickable(
+                            shape = CouiShape(14.dp),
+                            spotlightPreset = SpotlightPreset.OpaqueSmall1,
+                            onClick = onClick
+                        )
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    DsText(
+                        text = label,
+                        kind = DsTextKind.Body,
+                        color = CouiTheme.colorScheme.onSurface
+                    )
+                }
+            }
+            DsFloatingActionButton(
+                onClick = onClick,
+                modifier = Modifier.size(44.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = CouiTheme.colorScheme.onAccent,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+        return
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)
@@ -730,7 +771,6 @@ private fun AddCardDialog(
         var nameField by remember(editNameOpen) { mutableStateOf(TextFieldValue(name)) }
         var idmField by remember(editIdmOpen) { mutableStateOf(TextFieldValue(idm)) }
         var spad0Field by remember(editSpad0Open) { mutableStateOf(TextFieldValue(cleanSpad0)) }
-        val sheetContentHeight = (LocalConfiguration.current.screenHeightDp * 0.50f).dp
 
         DsBottomSheet(
             visible = visible,
@@ -741,14 +781,8 @@ private fun AddCardDialog(
             confirmEnabled = isConfirmEnabled,
             dismissText = stringResource(R.string.card_add_cancel)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(sheetContentHeight)
-                    .dsVerticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
-            ) {
-                DsGroup {
+            DsGroup {
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.First) {
                     DsItem(
                         title = stringResource(R.string.card_add_name_label),
                         summary = name.ifBlank { stringResource(R.string.card_add_name_placeholder) },
@@ -756,7 +790,9 @@ private fun AddCardDialog(
                         showArrow = true,
                         onClick = { editNameOpen = true }
                     )
-                    DsDivider()
+                }
+                DsDivider(hasLeadingIcon = true)
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Middle) {
                     DsItem(
                         title = stringResource(R.string.card_add_idm_label),
                         summary = when {
@@ -769,7 +805,9 @@ private fun AddCardDialog(
                         enabled = !isScanning,
                         onClick = { editIdmOpen = true }
                     )
-                    DsDivider()
+                }
+                DsDivider(hasLeadingIcon = true)
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Middle) {
                     DsItem(
                         title = stringResource(R.string.card_add_scan_title),
                         summary = stringResource(
@@ -779,7 +817,8 @@ private fun AddCardDialog(
                         trailing = {
                             DsSwitch(
                                 checked = isScanning,
-                                onCheckedChange = { checked ->
+                                onCheckedChange = null,
+                                onDragCheckedChange = { checked ->
                                     isScanning = checked
                                     if (checked) idm = ""
                                 }
@@ -790,7 +829,9 @@ private fun AddCardDialog(
                             if (isScanning) idm = ""
                         }
                     )
-                    DsDivider()
+                }
+                DsDivider(hasLeadingIcon = true)
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Last) {
                     DsItem(
                         title = stringResource(R.string.card_add_activate_icon),
                         trailing = {
@@ -801,8 +842,10 @@ private fun AddCardDialog(
                         }
                     )
                 }
+            }
 
-                DsGroup(title = stringResource(R.string.card_adv_title)) {
+            DsGroup(title = stringResource(R.string.card_adv_title)) {
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.First) {
                     DsItem(
                         title = stringResource(R.string.card_adv_spoof_02fe),
                         summary = stringResource(
@@ -821,7 +864,9 @@ private fun AddCardDialog(
                             )
                         }
                     )
-                    DsDivider()
+                }
+                DsDivider(hasLeadingIcon = true)
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Middle) {
                     DsItem(
                         title = stringResource(R.string.card_adv_felica_cmd),
                         summary = stringResource(R.string.card_adv_felica_cmd_desc),
@@ -834,7 +879,9 @@ private fun AddCardDialog(
                             )
                         }
                     )
-                    DsDivider()
+                }
+                DsDivider(hasLeadingIcon = true)
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Middle) {
                     DsItem(
                         title = stringResource(R.string.card_adv_dfc),
                         icon = { Icon(DsIcons.issuerDfc(), contentDescription = null) },
@@ -846,7 +893,9 @@ private fun AddCardDialog(
                             )
                         }
                     )
-                    DsDivider()
+                }
+                DsDivider(hasLeadingIcon = true)
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Last) {
                     DsItem(
                         title = stringResource(R.string.card_adv_spad0),
                         summary = cleanSpad0.ifEmpty { stringResource(R.string.card_adv_spad0_placeholder) },
@@ -998,7 +1047,7 @@ private fun AddCardDialog(
         if (isScanning) {
             FilledTonalButton(
                 onClick = scanClick,
-                shape = AppTokens.shapes.control,
+                shape = AppTokens.shapes.button,
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(motion.contentSize())
@@ -1016,7 +1065,7 @@ private fun AddCardDialog(
         } else {
             OutlinedButton(
                 onClick = scanClick,
-                shape = AppTokens.shapes.control,
+                shape = AppTokens.shapes.button,
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(motion.contentSize())

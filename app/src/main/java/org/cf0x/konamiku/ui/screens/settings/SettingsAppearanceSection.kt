@@ -5,7 +5,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,12 +15,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,22 +29,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import com.itos.coui.theme.CouiTheme
-import org.cf0x.konamiku.ui.components.DsBottomSheet
-import org.cf0x.konamiku.ui.components.DsButton
-import org.cf0x.konamiku.ui.components.DsButtonStyle
-import org.cf0x.konamiku.ui.components.DsItem
-import org.cf0x.konamiku.ui.components.DsRadioButton
-import org.cf0x.konamiku.ui.components.dsClickable
-import org.cf0x.konamiku.ui.theme.DsIcons
-import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.materialkolor.PaletteStyle
 import org.cf0x.konamiku.R
@@ -56,8 +42,17 @@ import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.data.NavigationMode
 import org.cf0x.konamiku.data.ThemeMode
 import org.cf0x.konamiku.ui.components.ColorPickerWheel
+import org.cf0x.konamiku.ui.components.DsBottomSheet
+import org.cf0x.konamiku.ui.components.DsButton
+import org.cf0x.konamiku.ui.components.DsButtonStyle
+import org.cf0x.konamiku.ui.components.DsDivider
+import org.cf0x.konamiku.ui.components.DsItem
+import org.cf0x.konamiku.ui.components.DsRadioButton
+import org.cf0x.konamiku.ui.components.dsClickable
 import org.cf0x.konamiku.ui.theme.AppTokens
+import org.cf0x.konamiku.ui.theme.DsIcons
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
+import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import org.cf0x.konamiku.ui.theme.MonospaceNumericStyle
 
 @Composable
@@ -195,10 +190,10 @@ fun SettingsAppearanceSection(
         add(languageItem)
     }
 
-    Column {
-        SettingsSectionHeader(stringResource(R.string.setting_personalization))
-        SettingsGroup(items = items)
-    }
+    SettingsGroup(
+        title = stringResource(R.string.setting_personalization),
+        items = items
+    )
 }
 
 @Composable
@@ -241,6 +236,7 @@ private fun ColorSourceItem(
                 }
             )
             if (colorSource == ColorSource.PRESET) {
+                DsDivider(hasLeadingIcon = true)
                 DsItem(
                     title = stringResource(R.string.setting_color_custom),
                     summary = "#%06X".format(savedColor.toArgb() and 0xFFFFFF),
