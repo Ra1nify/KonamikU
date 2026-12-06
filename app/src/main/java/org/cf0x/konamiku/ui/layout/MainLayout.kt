@@ -6,16 +6,26 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
@@ -30,11 +40,17 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -43,7 +59,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import kotlinx.coroutines.delay
+import com.itos.coui.effect.SpotlightPreset
+import com.itos.coui.shape.CouiShape
+import com.itos.coui.text.CouiTextKind
+import com.itos.coui.text.Text as CouiText
+import com.itos.coui.theme.CouiTheme
 import kotlinx.coroutines.flow.first
 import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.AppDataStore
@@ -51,20 +71,20 @@ import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.data.NavigationMode
 import org.cf0x.konamiku.navigation.Screen
 import org.cf0x.konamiku.navigation.navDestinations
-import com.itos.coui.theme.CouiTheme
 import org.cf0x.konamiku.ui.components.DsNavAction
-import org.cf0x.konamiku.ui.components.LocalOuterBottomPadding
-import org.cf0x.konamiku.ui.theme.DsIcons
-import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import org.cf0x.konamiku.ui.components.DsNavItem
 import org.cf0x.konamiku.ui.components.DsNavigationBar
 import org.cf0x.konamiku.ui.components.DsScaffold
+import org.cf0x.konamiku.ui.components.LocalOuterBottomPadding
+import org.cf0x.konamiku.ui.components.dsClickable
 import org.cf0x.konamiku.ui.screens.MainScreen
 import org.cf0x.konamiku.ui.screens.SettingScreen
 import org.cf0x.konamiku.ui.screens.SetupScreen
 import org.cf0x.konamiku.ui.screens.ToolsScreen
 import org.cf0x.konamiku.ui.theme.AppTokens
+import org.cf0x.konamiku.ui.theme.DsIcons
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
+import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import org.cf0x.konamiku.ui.viewmodels.StatusViewModel
 
 @SuppressLint("ConfigurationScreenWidthHeight")
@@ -178,31 +198,40 @@ fun MainLayout(
             horizontalArrangement = Arrangement.Center
         ) {
             if (!showBottomBar) {
-                NavigationRail(
-                    containerColor = if (isCoui) CouiTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
-                    header = { Spacer(Modifier.height(KonamikuSpacing.sm)) }
-                ) {
-                    navDestinations.forEach { screen ->
-                        val isSelected =
-                            currentDestination?.hierarchy?.any { it.route == screen.route } == true
-                        val label = stringResource(labelRes[screen.route] ?: R.string.app_name)
-                        val iconVec = when (screen) {
-                            Screen.Main -> DsIcons.navCards(isSelected)
-                            Screen.Tools -> DsIcons.navTools(isSelected)
-                            Screen.Settings -> DsIcons.navSettings(isSelected)
-                            else -> if (isSelected) screen.selectedIcon else screen.unselectedIcon
+                if (isCoui) {
+                    CouiNavigationRail(
+                        items = navItems,
+                        onNavigate = { idx ->
+                            navDestinations.getOrNull(idx)?.let(::navigate)
                         }
-                        NavigationRailItem(
-                            selected = isSelected,
-                            onClick = { navigate(screen) },
-                            icon = {
-                                Icon(
-                                    imageVector = iconVec,
-                                    contentDescription = label
-                                )
-                            },
-                            label = { Text(text = label, style = MaterialTheme.typography.labelMedium) }
-                        )
+                    )
+                } else {
+                    NavigationRail(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        header = { Spacer(Modifier.height(KonamikuSpacing.sm)) }
+                    ) {
+                        navDestinations.forEach { screen ->
+                            val isSelected =
+                                currentDestination?.hierarchy?.any { it.route == screen.route } == true
+                            val label = stringResource(labelRes[screen.route] ?: R.string.app_name)
+                            val iconVec = when (screen) {
+                                Screen.Main -> DsIcons.navCards(isSelected)
+                                Screen.Tools -> DsIcons.navTools(isSelected)
+                                Screen.Settings -> DsIcons.navSettings(isSelected)
+                                else -> if (isSelected) screen.selectedIcon else screen.unselectedIcon
+                            }
+                            NavigationRailItem(
+                                selected = isSelected,
+                                onClick = { navigate(screen) },
+                                icon = {
+                                    Icon(
+                                        imageVector = iconVec,
+                                        contentDescription = label
+                                    )
+                                },
+                                label = { Text(text = label, style = MaterialTheme.typography.labelMedium) }
+                            )
+                        }
                     }
                 }
             }
@@ -247,5 +276,80 @@ fun MainLayout(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CouiNavigationRail(
+    items: List<DsNavItem>,
+    onNavigate: (Int) -> Unit
+) {
+    val hairlineWidth = with(LocalDensity.current) { 1f.toDp() }
+    Row(modifier = Modifier.fillMaxHeight()) {
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .width(80.dp)
+                .background(CouiTheme.colorScheme.background)
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Vertical + WindowInsetsSides.Start
+                    )
+                )
+                .padding(horizontal = KonamikuSpacing.sm, vertical = KonamikuSpacing.md)
+                .selectableGroup(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)
+        ) {
+            items.forEachIndexed { idx, item ->
+                val contentColor = if (item.selected) {
+                    CouiTheme.colorScheme.accent
+                } else {
+                    CouiTheme.colorScheme.onSurfaceVariant
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (item.selected) {
+                                Modifier.background(
+                                    CouiTheme.colorScheme.accent.copy(alpha = 0.12f),
+                                    CouiShape(16.dp)
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .dsClickable(
+                            shape = CouiShape(16.dp),
+                            spotlightPreset = SpotlightPreset.OpaqueSmall1
+                        ) { onNavigate(idx) }
+                        .semantics { this.selected = item.selected }
+                        .padding(vertical = 10.dp, horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = if (item.selected) item.selectedIcon else item.unselectedIcon,
+                        contentDescription = item.label,
+                        tint = contentColor,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    CouiText(
+                        text = item.label,
+                        kind = CouiTextKind.GroupTitle,
+                        color = contentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .width(hairlineWidth)
+                .background(CouiTheme.colorScheme.outlineVariant)
+        )
     }
 }

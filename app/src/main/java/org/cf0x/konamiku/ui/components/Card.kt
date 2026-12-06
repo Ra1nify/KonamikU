@@ -24,43 +24,35 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.selection.SelectionContainer
 import com.itos.coui.button.Button as CouiButton
 import com.itos.coui.button.CouiButtonDefaults
 import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.effect.SpotlightPreset
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import com.itos.coui.layout.CouiPageDefaults
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.itos.coui.effect.rememberCouiSpotlight
-import com.itos.coui.motion.couiPressMotion
-import com.itos.coui.motion.couiTouchMotion
-import com.itos.coui.motion.rememberCouiPressMotion
-import com.itos.coui.motion.rememberCouiTouchMotion
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.graphicsLayer
 import com.itos.coui.theme.CouiTheme
 import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.DesignSystem
@@ -68,6 +60,7 @@ import org.cf0x.konamiku.data.IssuerDfc
 import org.cf0x.konamiku.data.NfcCard
 import org.cf0x.konamiku.ui.theme.AppTokens
 import org.cf0x.konamiku.ui.theme.DsIcons
+import org.cf0x.konamiku.ui.theme.DsSemanticColors
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import org.cf0x.konamiku.ui.theme.MonospaceNumericStyle
@@ -125,61 +118,77 @@ fun NfcCardItem(
 
     val isCoui = LocalDesignSystem.current == DesignSystem.COUI
     if (isCoui) {
+        val destructiveColor = DsSemanticColors.destructive()
         DsGroup(modifier = modifier.animateContentSize(animationSpec = motion.contentSize())) {
-            DsItem(
-                title = card.name,
-                summary = null,
-                icon = {
-                    Icon(
-                        imageVector = DsIcons.nfc(isActive),
-                        contentDescription = null,
-                        tint = CouiTheme.colorScheme.accent
-                    )
-                },
-                trailing = {
-                    val btnColors = if (isActive) {
-                        CouiButtonDefaults.primaryColors()
-                    } else {
-                        CouiButtonDefaults.secondaryColors().copy(
-                            content = CouiTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    CouiButton(
-                        modifier = Modifier.size(40.dp),
-                        onClick = onActivateClick,
-                        style = if (isActive) CouiButtonStyle.Primary else CouiButtonStyle.Secondary,
-                        colors = btnColors
-                    ) {
-                        CardActivateIcon(
-                            iconId = card.activateIcon,
-                            isActive = isActive,
-                            activeTint = CouiTheme.colorScheme.onAccent,
-                            inactiveTint = CouiTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                onClick = onExpandClick
-            )
-            if (isExpanded) {
-                DsDivider()
+            CompositionLocalProvider(
+                LocalDsItemPosition provides if (isExpanded) DsItemPosition.First else DsItemPosition.Single
+            ) {
                 DsItem(
-                    title = stringResource(R.string.tools_label_idm),
-                    summary = "16 Hex",
+                    title = card.name,
+                    summary = null,
+                    icon = {
+                        Icon(
+                            imageVector = DsIcons.nfc(isActive),
+                            contentDescription = null,
+                            tint = CouiTheme.colorScheme.accent
+                        )
+                    },
                     trailing = {
-                        SelectionContainer {
-                            DsText(
-                                text = card.idm,
-                                kind = DsTextKind.Body,
-                                color = CouiTheme.colorScheme.onSurfaceVariant
+                        val btnColors = if (isActive) {
+                            CouiButtonDefaults.primaryColors()
+                        } else {
+                            CouiButtonDefaults.secondaryColors().copy(
+                                content = CouiTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                    }
+                        CouiButton(
+                            modifier = Modifier.size(40.dp),
+                            onClick = onActivateClick,
+                            style = if (isActive) CouiButtonStyle.Primary else CouiButtonStyle.Secondary,
+                            colors = btnColors
+                        ) {
+                            CardActivateIcon(
+                                iconId = card.activateIcon,
+                                isActive = isActive,
+                                activeTint = CouiTheme.colorScheme.onAccent,
+                                inactiveTint = CouiTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    },
+                    onClick = onExpandClick
                 )
-                DsDivider()
+            }
+            if (isExpanded) {
+                DsDivider(hasLeadingIcon = true)
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Middle) {
+                    DsItem(
+                        title = stringResource(R.string.tools_label_idm),
+                        summary = "16 Hex",
+                        trailing = {
+                            SelectionContainer {
+                                BasicText(
+                                    text = card.idm,
+                                    style = CouiTheme.typography.label.copy(
+                                        fontSize = 14.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontFeatureSettings = "tnum",
+                                        color = CouiTheme.colorScheme.onSurfaceVariant
+                                    )
+                                )
+                            }
+                        }
+                    )
+                }
+                DsDivider(hasLeadingIcon = false)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = KonamikuSpacing.lg, vertical = KonamikuSpacing.md),
+                        .padding(
+                            start = CouiPageDefaults.rowPadding,
+                            end = CouiPageDefaults.rowPadding,
+                            top = CouiPageDefaults.contentPadding,
+                            bottom = CouiPageDefaults.contentPadding + 2.dp
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
                 ) {
@@ -222,7 +231,7 @@ fun NfcCardItem(
                             Icon(
                                 imageVector = DsIcons.delete(),
                                 contentDescription = stringResource(R.string.card_action_delete),
-                                tint = MaterialTheme.colorScheme.error,
+                                tint = destructiveColor,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -230,21 +239,18 @@ fun NfcCardItem(
                 }
             }
         }
-        DsBottomSheet(
-            visible = showDeleteDialog,
-            onDismissRequest = { showDeleteDialog = false },
-            title = stringResource(R.string.card_delete_title),
-            confirmText = stringResource(R.string.card_action_delete),
-            onConfirm = {
-                showDeleteDialog = false
-                onDeleteConfirmed()
-            },
-            dismissText = stringResource(R.string.card_add_cancel)
-        ) {
-            DsText(
-                text = stringResource(R.string.card_delete_desc, card.name),
-                kind = DsTextKind.Body,
-                color = CouiTheme.colorScheme.onSurfaceVariant
+        if (showDeleteDialog) {
+            DsAlertDialog(
+                onDismissRequest = { showDeleteDialog = false },
+                title = stringResource(R.string.card_delete_title),
+                message = stringResource(R.string.card_delete_desc, card.name),
+                confirmText = stringResource(R.string.card_action_delete),
+                isDestructive = true,
+                onConfirm = {
+                    showDeleteDialog = false
+                    onDeleteConfirmed()
+                },
+                dismissText = stringResource(R.string.card_add_cancel)
             )
         }
         return
@@ -297,7 +303,7 @@ fun NfcCardItem(
                     Text(
                         text = card.name,
                         style = MaterialTheme.typography.titleMedium,
-                        color = if (isCoui) CouiTheme.colorScheme.onSurface else primaryTextColor,
+                        color = primaryTextColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -309,46 +315,39 @@ fun NfcCardItem(
                     ) {
                         Surface(
                             shape = MaterialTheme.shapes.extraSmall,
-                            color = if (isCoui) CouiTheme.colorScheme.accent else MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primary
                         ) {
                             Text(
                                 text = stringResource(R.string.card_badge_on),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (isCoui) CouiTheme.colorScheme.onAccent else MaterialTheme.colorScheme.onPrimary,
+                                color = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                     }
                 }
 
-                if (isCoui) {
-                    DsSwitch(
-                        checked = isActive,
-                        onCheckedChange = { onActivateClick() }
+                FilledTonalIconButton(
+                    onClick = onActivateClick,
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = if (isActive) {
+                            MaterialTheme.colorScheme.surface
+                        } else {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        },
+                        contentColor = if (isActive) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        }
                     )
-                } else {
-                    FilledTonalIconButton(
-                        onClick = onActivateClick,
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = if (isActive) {
-                                MaterialTheme.colorScheme.surface
-                            } else {
-                                MaterialTheme.colorScheme.secondaryContainer
-                            },
-                            contentColor = if (isActive) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            }
-                        )
-                    ) {
-                        CardActivateIcon(
-                            iconId = card.activateIcon,
-                            isActive = isActive,
-                            activeTint = MaterialTheme.colorScheme.primary,
-                            inactiveTint = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    }
+                ) {
+                    CardActivateIcon(
+                        iconId = card.activateIcon,
+                        isActive = isActive,
+                        activeTint = MaterialTheme.colorScheme.primary,
+                        inactiveTint = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
                 }
             }
 
@@ -427,21 +426,18 @@ fun NfcCardItem(
         }
     }
 
-    DsBottomSheet(
-        visible = showDeleteDialog,
-        onDismissRequest = { showDeleteDialog = false },
-        title = stringResource(R.string.card_delete_title),
-        confirmText = stringResource(R.string.card_action_delete),
-        onConfirm = {
-            showDeleteDialog = false
-            onDeleteConfirmed()
-        },
-        dismissText = stringResource(R.string.card_add_cancel)
-    ) {
-        DsText(
-            text = stringResource(R.string.card_delete_desc, card.name),
-            kind = DsTextKind.Body,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+    if (showDeleteDialog) {
+        DsAlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = stringResource(R.string.card_delete_title),
+            message = stringResource(R.string.card_delete_desc, card.name),
+            confirmText = stringResource(R.string.card_action_delete),
+            isDestructive = true,
+            onConfirm = {
+                showDeleteDialog = false
+                onDeleteConfirmed()
+            },
+            dismissText = stringResource(R.string.card_add_cancel)
         )
     }
 }

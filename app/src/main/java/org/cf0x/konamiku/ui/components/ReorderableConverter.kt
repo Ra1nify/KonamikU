@@ -5,18 +5,21 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +27,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -39,13 +43,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
+import com.itos.coui.textfield.TextField as CouiTextField
 import com.itos.coui.theme.CouiTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -146,23 +154,27 @@ fun ReorderableConverter(
     if (LocalDesignSystem.current == DesignSystem.COUI) {
         val clipboard = LocalClipboard.current
         val scope = rememberCoroutineScope()
-        var editingSource by remember { mutableStateOf(false) }
-        var editFieldValue by remember(editingSource, sourceIdx) {
-            mutableStateOf(TextFieldValue(values[sourceIdx]))
-        }
 
-        Column(
-            modifier = modifier,
-            verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
-        ) {
-            CouiText(
-                text = stringResource(R.string.tools_id_converter_title),
-                kind = CouiTextKind.GroupTitle,
-                color = CouiTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(
-                    start = CouiPageDefaults.horizontalMargin + KonamikuSpacing.xs
+        Column(modifier = modifier.fillMaxWidth()) {
+            // 1. Title (matches CouiGroup native GroupTitle margin/spacing)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = CouiPageDefaults.categoryTopSpacing)
+                    .padding(horizontal = 32.dp, vertical = 8.dp)
+                    .heightIn(min = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CouiText(
+                    text = stringResource(R.string.tools_id_converter_title),
+                    kind = CouiTextKind.GroupTitle,
+                    color = CouiTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.semantics { heading() }
                 )
-            )
+            }
+
+            // 2. Sliding segmented selector
             DsSegmentedControl(
                 items = fields.map { it.label },
                 selectedIndex = sourceIdx,
@@ -172,34 +184,83 @@ fun ReorderableConverter(
                     .padding(horizontal = CouiPageDefaults.horizontalMargin)
             )
 
+            Spacer(Modifier.height(10.dp))
+
+            // 3. Input field card (tightly grouped with selector)
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = CouiPageDefaults.horizontalMargin)
+                    .fillMaxWidth()
+                    .clip(CouiPageDefaults.shape)
+                    .background(CouiTheme.colorScheme.card)
+            ) {
+                CouiTextField(
+                    modifier = Modifier.padding(vertical = 2.dp),
+                    value = values[sourceIdx],
+                    onValueChange = { v ->
+                        values[sourceIdx] = fields[sourceIdx].filter(v)
+                        clearResults()
+                    },
+                    title = fields[sourceIdx].label,
+                    placeholder = fields[sourceIdx].placeholder,
+                    textStyle = MonospaceNumericStyle,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = fields[sourceIdx].keyboardType,
+                        capitalization = fields[sourceIdx].capitalization,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = { if (canConvert) doConvert() }
+                    )
+                )
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            // 4. Convert button
+            DsButton(
+                text = "Convert",
+                onClick = ::doConvert,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = CouiPageDefaults.horizontalMargin),
+                enabled = canConvert,
+                style = DsButtonStyle.Primary
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            // 5. Results card (tightly grouped with Convert button)
             AnimatedContent(
                 targetState = displayOrder,
                 transitionSpec = { fadeIn(motion.fast()) togetherWith fadeOut(motion.fast()) },
                 label = "coui_converter_reorder"
             ) { order ->
-                val src = order[0]
-                Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)) {
-                    DsGroup {
-                        DsItem(
-                            title = fields[src].label,
-                            summary = values[src].ifBlank { fields[src].placeholder },
-                            showArrow = true,
-                            onClick = { editingSource = true }
-                        )
-                    }
-
-                    DsGroup {
-                        val targets = order.drop(1)
-                        targets.forEachIndexed { listIdx, idx ->
-                            var copied by remember(idx, values[idx]) { mutableStateOf(false) }
-                            val hasResult = isResult[idx] && values[idx].isNotEmpty()
-                            val summaryText = when {
-                                errors[idx] != null -> errors[idx]
-                                values[idx].isNotEmpty() && resultNotes[idx] != null ->
-                                    "${values[idx]} (${resultNotes[idx]})"
-                                values[idx].isNotEmpty() -> values[idx]
-                                else -> "—"
-                            }
+                val targets = order.drop(1)
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = CouiPageDefaults.horizontalMargin)
+                        .fillMaxWidth()
+                        .clip(CouiPageDefaults.shape)
+                        .background(CouiTheme.colorScheme.card)
+                ) {
+                    targets.forEachIndexed { listIdx, idx ->
+                        var copied by remember(idx, values[idx]) { mutableStateOf(false) }
+                        val hasResult = isResult[idx] && values[idx].isNotEmpty()
+                        val summaryText = when {
+                            errors[idx] != null -> errors[idx]
+                            values[idx].isNotEmpty() && resultNotes[idx] != null ->
+                                "${values[idx]} (${resultNotes[idx]})"
+                            values[idx].isNotEmpty() -> values[idx]
+                            else -> "—"
+                        }
+                        val pos = when {
+                            targets.size <= 1 -> DsItemPosition.Single
+                            listIdx == 0 -> DsItemPosition.First
+                            listIdx == targets.lastIndex -> DsItemPosition.Last
+                            else -> DsItemPosition.Middle
+                        }
+                        CompositionLocalProvider(LocalDsItemPosition provides pos) {
                             DsItem(
                                 title = fields[idx].label,
                                 summary = summaryText,
@@ -225,36 +286,13 @@ fun ReorderableConverter(
                                     }
                                 }
                             )
-                            if (listIdx < targets.lastIndex) {
-                                DsDivider()
-                            }
+                        }
+                        if (listIdx < targets.lastIndex) {
+                            DsDivider()
                         }
                     }
                 }
             }
-        }
-
-        if (editingSource) {
-            val field = fields[sourceIdx]
-            DsInputDialog(
-                value = editFieldValue,
-                onValueChange = { next ->
-                    val filtered = field.filter(next.text)
-                    editFieldValue = next.copy(text = filtered)
-                },
-                onDismissRequest = { editingSource = false },
-                title = field.label,
-                placeholder = field.placeholder,
-                confirmText = stringResource(R.string.card_add_confirm),
-                confirmEnabled = field.validate(editFieldValue.text),
-                onConfirm = {
-                    values[sourceIdx] = editFieldValue.text
-                    clearResults()
-                    editingSource = false
-                    doConvert()
-                },
-                dismissText = stringResource(R.string.card_add_cancel)
-            )
         }
         return
     }

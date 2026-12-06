@@ -20,21 +20,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,17 +48,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.segmentbutton.SegmentedControl as CouiSegmentedControl
+import com.itos.coui.text.CouiTextKind
+import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.system.StatusDetector
 import org.cf0x.konamiku.system.StatusDetector.RootProvider
 import org.cf0x.konamiku.ui.theme.AppTokens
 import org.cf0x.konamiku.ui.theme.DsIcons
+import org.cf0x.konamiku.ui.theme.DsSemanticColors
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
+import org.cf0x.konamiku.ui.theme.LocalExpressiveMode
 import org.cf0x.konamiku.ui.viewmodels.PendingAction
 import org.cf0x.konamiku.ui.viewmodels.StatusViewModel
 import org.cf0x.konamiku.xposed.KonamikuModule
@@ -149,14 +149,12 @@ fun StatusIndicatorBar(
             }
         }
     } else {
-        DsMorphCard(
-            onClick = {},
-            isActive = true,
-            baseCorner = 20.dp,
-            activeCorner = 24.dp,
-            containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f),
+        Surface(
             modifier = modifier
-                .padding(horizontal = KonamikuSpacing.lg, vertical = KonamikuSpacing.sm)
+                .fillMaxWidth()
+                .padding(horizontal = KonamikuSpacing.lg, vertical = KonamikuSpacing.sm),
+            shape = AppTokens.shapes.card,
+            color = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
             Column {
                 Row(
@@ -265,32 +263,30 @@ private fun StatusSegmentSlot(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isCoui = LocalDesignSystem.current == DesignSystem.COUI
     val motion = AppTokens.motion
+    val isExpressive = LocalExpressiveMode.current
+    val slotShape = if (isExpressive) CircleShape else RoundedCornerShape(8.dp)
     val bgColor by animateColorAsState(
-        targetValue = when {
-            selected && isCoui -> CouiTheme.colorScheme.accent.copy(alpha = 0.14f)
-            selected -> MaterialTheme.colorScheme.secondaryContainer
-            else -> Color.Transparent
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            Color.Transparent
         },
         animationSpec = motion.fast(),
         label = "status_bg"
     )
     val contentColor by animateColorAsState(
         targetValue = when {
-            selected && isCoui -> CouiTheme.colorScheme.accent
             selected -> MaterialTheme.colorScheme.onSecondaryContainer
-            tone == StatusTone.Active && isCoui -> CouiTheme.colorScheme.accent
             tone == StatusTone.Active -> MaterialTheme.colorScheme.primary
             tone == StatusTone.Warning -> MaterialTheme.colorScheme.tertiary
-            isCoui -> CouiTheme.colorScheme.onSurfaceVariant
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         },
         animationSpec = motion.fast(),
         label = "status_fg"
     )
     val dotColor = when (tone) {
-        StatusTone.Active -> if (isCoui) CouiTheme.colorScheme.accent else MaterialTheme.colorScheme.primary
+        StatusTone.Active -> MaterialTheme.colorScheme.primary
         StatusTone.Warning -> MaterialTheme.colorScheme.tertiary
         StatusTone.Inactive -> MaterialTheme.colorScheme.outlineVariant
     }
@@ -298,7 +294,7 @@ private fun StatusSegmentSlot(
     Row(
         modifier = modifier
             .height(48.dp)
-            .clip(AppTokens.shapes.control)
+            .clip(slotShape)
             .background(bgColor)
             .semantics { this.selected = selected }
             .clickable(role = Role.Tab, onClick = onClick)
@@ -358,11 +354,12 @@ private fun PanelHcef(nfc: StatusDetector.NfcStatus?, onActionClick: () -> Unit)
             detail = stringResource(if (runtimeOk) R.string.status_ready else R.string.status_unavailable)
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            FilledTonalButton(onClick = onActionClick, shape = AppTokens.shapes.control) {
-                Icon(DsIcons.refresh(), contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.dialog_nfc_enable_title))
-            }
+            DsButton(
+                text = stringResource(R.string.dialog_nfc_enable_title),
+                onClick = onActionClick,
+                style = DsButtonStyle.Secondary,
+                icon = DsIcons.refresh()
+            )
         }
     }
 }
@@ -393,11 +390,12 @@ private fun PanelRoot(
             detail = chip ?: none
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            FilledTonalButton(onClick = onActionClick, shape = AppTokens.shapes.control) {
-                Icon(DsIcons.refresh(), contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.dialog_nfc_restart_title))
-            }
+            DsButton(
+                text = stringResource(R.string.dialog_nfc_restart_title),
+                onClick = onActionClick,
+                style = DsButtonStyle.Secondary,
+                icon = DsIcons.refresh()
+            )
         }
     }
 }
@@ -443,11 +441,12 @@ private fun PanelXposed(
             )
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            FilledTonalButton(onClick = onActionClick, shape = AppTokens.shapes.control) {
-                Icon(DsIcons.refresh(), contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.dialog_xposed_refresh_title))
-            }
+            DsButton(
+                text = stringResource(R.string.dialog_xposed_refresh_title),
+                onClick = onActionClick,
+                style = DsButtonStyle.Secondary,
+                icon = DsIcons.refresh()
+            )
         }
     }
 }
@@ -533,6 +532,15 @@ private fun DetailRow(active: Boolean, label: String, detail: String) {
 }
 
 @Composable
+private fun CouiStatusValue(text: String, color: Color = CouiTheme.colorScheme.onSurfaceVariant) {
+    CouiText(
+        text = text,
+        kind = CouiTextKind.ItemValue,
+        color = color
+    )
+}
+
+@Composable
 private fun CouiStatusDetailItems(
     expanded: StatusPanel?,
     allStatus: StatusDetector.AllStatus?,
@@ -543,6 +551,10 @@ private fun CouiStatusDetailItems(
     val unavailable = stringResource(R.string.status_unavailable)
     val none = stringResource(R.string.status_none)
     val accent = CouiTheme.colorScheme.accent
+    val okColor = DsSemanticColors.success()
+    val warnColor = DsSemanticColors.warning()
+    val errColor = DsSemanticColors.destructive()
+    val neutralColor = CouiTheme.colorScheme.onSurfaceVariant
 
     Column {
         when (panel) {
@@ -557,100 +569,166 @@ private fun CouiStatusDetailItems(
                     stock012e -> "012E/02FE"
                     else -> "02FE"
                 }
-                DsItem(
-                    title = stringResource(R.string.status_nfc_status),
-                    summary = stringResource(if (rfOn) R.string.status_on else R.string.status_off)
-                )
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.First) {
+                    DsItem(
+                        title = stringResource(R.string.status_nfc_status),
+                        trailing = {
+                            CouiStatusValue(
+                                text = stringResource(if (rfOn) R.string.status_on else R.string.status_off),
+                                color = if (rfOn) okColor else errColor
+                            )
+                        }
+                    )
+                }
                 DsDivider()
-                DsItem(
-                    title = stringResource(R.string.status_hcef),
-                    summary = hcefText
-                )
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Middle) {
+                    DsItem(
+                        title = stringResource(R.string.status_hcef),
+                        trailing = {
+                            CouiStatusValue(
+                                text = hcefText,
+                                color = if (hcefSupported) neutralColor else errColor
+                            )
+                        }
+                    )
+                }
                 DsDivider()
-                DsItem(
-                    title = stringResource(R.string.status_hcef_runtime),
-                    summary = stringResource(if (runtimeOk) R.string.status_ready else R.string.status_unavailable)
-                )
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Middle) {
+                    DsItem(
+                        title = stringResource(R.string.status_hcef_runtime),
+                        trailing = {
+                            CouiStatusValue(
+                                text = stringResource(if (runtimeOk) R.string.status_ready else R.string.status_unavailable),
+                                color = if (runtimeOk) okColor else errColor
+                            )
+                        }
+                    )
+                }
                 DsDivider()
-                DsItem(
-                    title = stringResource(R.string.dialog_nfc_enable_title),
-                    icon = { Icon(DsIcons.refresh(), contentDescription = null, tint = accent) },
-                    showArrow = true,
-                    onClick = { viewModel.onNfcLongPress() }
-                )
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Last) {
+                    DsItem(
+                        title = stringResource(R.string.dialog_nfc_enable_title),
+                        icon = { Icon(DsIcons.refresh(), contentDescription = null, tint = accent) },
+                        showArrow = true,
+                        onClick = { viewModel.onNfcLongPress() }
+                    )
+                }
             }
             StatusPanel.ROOT -> {
                 val root = allStatus?.root
                 val pid = root?.nfcPid
-                DsItem(
-                    title = stringResource(R.string.status_version),
-                    summary = root?.version ?: none
-                )
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.First) {
+                    DsItem(
+                        title = stringResource(R.string.status_version),
+                        trailing = { CouiStatusValue(text = root?.version ?: none) }
+                    )
+                }
                 DsDivider()
-                DsItem(
-                    title = stringResource(R.string.status_nfc_pid_label),
-                    summary = pid?.toString() ?: stringResource(R.string.status_not_running)
-                )
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Middle) {
+                    DsItem(
+                        title = stringResource(R.string.status_nfc_pid_label),
+                        trailing = {
+                            CouiStatusValue(
+                                text = pid?.toString() ?: stringResource(R.string.status_not_running),
+                                color = if (pid != null) neutralColor else errColor
+                            )
+                        }
+                    )
+                }
                 DsDivider()
-                DsItem(
-                    title = stringResource(R.string.status_nfc_chip),
-                    summary = root?.nfcChip ?: none
-                )
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Middle) {
+                    DsItem(
+                        title = stringResource(R.string.status_nfc_chip),
+                        trailing = { CouiStatusValue(text = root?.nfcChip ?: none) }
+                    )
+                }
                 DsDivider()
-                DsItem(
-                    title = stringResource(R.string.dialog_nfc_restart_title),
-                    icon = { Icon(DsIcons.refresh(), contentDescription = null, tint = accent) },
-                    showArrow = true,
-                    onClick = { viewModel.onRootLongPress() }
-                )
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Last) {
+                    DsItem(
+                        title = stringResource(R.string.dialog_nfc_restart_title),
+                        icon = { Icon(DsIcons.refresh(), contentDescription = null, tint = accent) },
+                        showArrow = true,
+                        onClick = { viewModel.onRootLongPress() }
+                    )
+                }
             }
             StatusPanel.XPOSED -> {
                 val xposed = allStatus?.xposed
                 val xposedAvail = xposed?.active == true
                 val modeUnlocked = xposedAvail && xposed?.pmmActive == true
-                DsItem(
-                    title = stringResource(R.string.status_version),
-                    summary = when {
-                        xposed == null || (!xposed.active && !xposed.needsRestart) -> unavailable
-                        else -> xposed.version.ifBlank { unavailable }
+                val versionDetail = when {
+                    xposed == null || (!xposed.active && !xposed.needsRestart) -> unavailable
+                    else -> xposed.version.ifBlank { unavailable }
+                }
+                val unlockDetail = when {
+                    xposed?.needsRestart == true -> stringResource(R.string.status_needs_restart_short)
+                    modeUnlocked -> stringResource(R.string.status_on)
+                    else -> stringResource(R.string.status_off)
+                }
+                val (pmmDetail, pmmTone) = if (xposedAvail && pmmEnabled && xposed != null) {
+                    val labelRes = when (xposed.pmmState) {
+                        KonamikuModule.PmmState.INSTALLED -> R.string.status_pmm_installed
+                        KonamikuModule.PmmState.WAITING_NCI -> R.string.status_pmm_waiting
+                        KonamikuModule.PmmState.NO_SYMBOL -> R.string.status_pmm_no_symbol
+                        KonamikuModule.PmmState.HOOK_FAILED -> R.string.status_pmm_hook_failed
+                        KonamikuModule.PmmState.JNI_UNAVAILABLE -> R.string.status_pmm_jni_unavailable
+                        KonamikuModule.PmmState.NOT_ATTEMPTED -> R.string.status_pmm_idle
                     }
-                )
-                DsDivider()
-                DsItem(
-                    title = stringResource(R.string.status_mode_unlock),
-                    summary = when {
-                        xposed?.needsRestart == true -> stringResource(R.string.status_needs_restart_short)
-                        modeUnlocked -> stringResource(R.string.status_on)
-                        else -> stringResource(R.string.status_off)
+                    val tone = when (xposed.pmmState) {
+                        KonamikuModule.PmmState.INSTALLED -> okColor
+                        KonamikuModule.PmmState.WAITING_NCI -> warnColor
+                        KonamikuModule.PmmState.NOT_ATTEMPTED -> neutralColor
+                        else -> errColor
                     }
-                )
+                    stringResource(labelRes) to tone
+                } else {
+                    stringResource(
+                        if (pmmEnabled) R.string.status_unavailable else R.string.status_pmm_disabled
+                    ) to neutralColor
+                }
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.First) {
+                    DsItem(
+                        title = stringResource(R.string.status_version),
+                        trailing = {
+                            CouiStatusValue(
+                                text = versionDetail,
+                                color = if (xposedAvail) neutralColor else errColor
+                            )
+                        }
+                    )
+                }
                 DsDivider()
-                DsItem(
-                    title = stringResource(R.string.status_pmmtool),
-                    summary = if (xposedAvail && pmmEnabled && xposed != null) {
-                        stringResource(
-                            when (xposed.pmmState) {
-                                KonamikuModule.PmmState.INSTALLED -> R.string.status_pmm_installed
-                                KonamikuModule.PmmState.WAITING_NCI -> R.string.status_pmm_waiting
-                                KonamikuModule.PmmState.NO_SYMBOL -> R.string.status_pmm_no_symbol
-                                KonamikuModule.PmmState.HOOK_FAILED -> R.string.status_pmm_hook_failed
-                                KonamikuModule.PmmState.JNI_UNAVAILABLE -> R.string.status_pmm_jni_unavailable
-                                KonamikuModule.PmmState.NOT_ATTEMPTED -> R.string.status_pmm_idle
-                            }
-                        )
-                    } else {
-                        stringResource(
-                            if (pmmEnabled) R.string.status_unavailable else R.string.status_pmm_disabled
-                        )
-                    }
-                )
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Middle) {
+                    DsItem(
+                        title = stringResource(R.string.status_mode_unlock),
+                        trailing = {
+                            CouiStatusValue(
+                                text = unlockDetail,
+                                color = when {
+                                    xposed?.needsRestart == true -> warnColor
+                                    modeUnlocked -> okColor
+                                    else -> errColor
+                                }
+                            )
+                        }
+                    )
+                }
                 DsDivider()
-                DsItem(
-                    title = stringResource(R.string.dialog_xposed_refresh_title),
-                    icon = { Icon(DsIcons.refresh(), contentDescription = null, tint = accent) },
-                    showArrow = true,
-                    onClick = { viewModel.onXposedLongPress() }
-                )
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Middle) {
+                    DsItem(
+                        title = stringResource(R.string.status_pmmtool),
+                        trailing = { CouiStatusValue(text = pmmDetail, color = pmmTone) }
+                    )
+                }
+                DsDivider()
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Last) {
+                    DsItem(
+                        title = stringResource(R.string.dialog_xposed_refresh_title),
+                        icon = { Icon(DsIcons.refresh(), contentDescription = null, tint = accent) },
+                        showArrow = true,
+                        onClick = { viewModel.onXposedLongPress() }
+                    )
+                }
             }
         }
     }

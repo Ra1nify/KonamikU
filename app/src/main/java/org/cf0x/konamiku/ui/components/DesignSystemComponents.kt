@@ -1,5 +1,6 @@
 package org.cf0x.konamiku.ui.components
 
+import android.graphics.BlendMode as AndroidBlendMode
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -69,6 +72,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.Modifier
@@ -83,17 +87,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.itos.coui.backdrop.CouiBackdrop
 import com.itos.coui.backdrop.rememberCouiBackdrop
 import com.itos.coui.button.Button as CouiButton
 import com.itos.coui.button.CouiButtonDefaults
 import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.chip.ChipTab as CouiChipTab
-import com.itos.coui.chip.ChipTabRow as CouiChipTabRow
-import com.itos.coui.chip.CouiChipTabItem
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.CouiDialogActionStyle
+import com.itos.coui.dialog.CouiDialogDefaults
+import com.itos.coui.dialog.CouiDialogMaterial
 import com.itos.coui.dialog.Dialog as CouiDialog
 import com.itos.coui.dialog.InputDialog as CouiInputDialog
+import com.itos.coui.effect.CouiFloatingMaterial
 import com.itos.coui.effect.SpotlightPreset
 import com.itos.coui.effect.rememberCouiSpotlight
 import com.itos.coui.floatingactionbutton.Fab as CouiFab
@@ -106,7 +112,9 @@ import com.itos.coui.menu.CouiMenuItem
 import com.itos.coui.menu.Menu as CouiMenu
 import com.itos.coui.menu.couiMenuAnchor
 import com.itos.coui.menu.rememberCouiMenuAnchor
+import com.itos.coui.menu.rememberCouiWindowBackdrop
 import com.itos.coui.navigation.CouiNavigationBarAction
+import com.itos.coui.navigation.CouiNavigationBarDefaults
 import com.itos.coui.navigation.CouiNavigationItem
 import com.itos.coui.navigation.NavigationBar as CouiNavigationBar
 import com.itos.coui.progressbar.ConicGlowProgressBar
@@ -118,19 +126,28 @@ import com.itos.coui.segmentbutton.SegmentedControl as CouiSegmentedControl
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.sheet.BottomSheet as CouiBottomSheet
 import com.itos.coui.sheet.CouiSheetButton
+import com.itos.coui.sheet.CouiSheetDefaults
 import com.itos.coui.switch.Switch as CouiSwitch
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 import com.itos.coui.topappbar.CouiTopAppBarDefaults
 import com.itos.coui.topappbar.TopAppBar as CouiTopAppBar
+import org.cf0x.konamiku.data.CouiMaterialStyle
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.ui.theme.AppTokens
 import org.cf0x.konamiku.ui.theme.DsIcons
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
+import org.cf0x.konamiku.ui.theme.LocalCouiMaterialStyle
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
+import org.cf0x.konamiku.ui.theme.LocalExpressiveMode
 
 val LocalOuterBottomPadding = compositionLocalOf { 0.dp }
+
+/** Position of a list item within a COUI [Group] to apply native 2dp edge padding. */
+enum class DsItemPosition { Single, First, Middle, Last }
+
+val LocalDsItemPosition = compositionLocalOf { DsItemPosition.Single }
 
 @Immutable
 data class DsNavItem(
@@ -262,7 +279,7 @@ fun DsNavigationBar(
         DesignSystem.MATERIAL_YOU -> {
             NavigationBar(
                 modifier = modifier,
-                containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f)
+                containerColor = MaterialTheme.colorScheme.surfaceContainer
             ) {
                 items.forEach { item ->
                     NavigationBarItem(
@@ -283,6 +300,28 @@ fun DsNavigationBar(
         }
         DesignSystem.COUI -> {
             if (items.isEmpty()) return
+            val dark = CouiTheme.isDark
+            val materialStyle = LocalCouiMaterialStyle.current
+            val navMaterial = if (materialStyle == CouiMaterialStyle.SOLID) {
+                val navSurface = CouiTheme.colorSchemeFor(dark).surface
+                remember(dark, navSurface) {
+                    CouiFloatingMaterial(
+                        firstColor = navSurface,
+                        firstBlendMode = AndroidBlendMode.SRC_OVER,
+                        secondColor = Color.Transparent,
+                        secondBlendMode = AndroidBlendMode.SRC_OVER,
+                        blurRadius = 0f,
+                        edgeAlpha = if (dark) 0.16f else 0.08f,
+                        innerGlowAlpha = 0f,
+                        themeTint = Color.Transparent,
+                    )
+                }
+            } else {
+                CouiNavigationBarDefaults.material(dark)
+            }
+            val solidActionStyle = if (materialStyle == CouiMaterialStyle.SOLID) {
+                CouiNavigationBarDefaults.transparentActionStyle(dark, navMaterial)
+            } else null
             val selectedIndex = items.indexOfFirst { it.selected }.coerceAtLeast(0)
             CouiNavigationBar(
                 modifier = modifier,
@@ -294,12 +333,14 @@ fun DsNavigationBar(
                     )
                 },
                 selectedIndex = selectedIndex,
+                material = navMaterial,
                 leftAction = leftAction?.let { act ->
                     CouiNavigationBarAction(
                         icon = act.icon,
                         contentDescription = act.contentDescription,
                         onClick = act.onClick,
-                        visible = act.visible
+                        visible = act.visible,
+                        style = solidActionStyle
                     )
                 },
                 rightAction = action?.let { act ->
@@ -307,7 +348,8 @@ fun DsNavigationBar(
                         icon = act.icon,
                         contentDescription = act.contentDescription,
                         onClick = act.onClick,
-                        visible = act.visible
+                        visible = act.visible,
+                        style = solidActionStyle
                     )
                 },
                 onSelection = { idx -> items.getOrNull(idx)?.onClick?.invoke() }
@@ -319,9 +361,10 @@ fun DsNavigationBar(
 @Composable
 fun DsSwitch(
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+    onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    onDragCheckedChange: ((Boolean) -> Unit)? = onCheckedChange
 ) {
     when (LocalDesignSystem.current) {
         DesignSystem.MATERIAL_YOU -> {
@@ -336,6 +379,7 @@ fun DsSwitch(
             CouiSwitch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
+                onDragCheckedChange = onDragCheckedChange,
                 modifier = modifier,
                 enabled = enabled
             )
@@ -361,9 +405,25 @@ fun DsFloatingActionButton(
             )
         }
         DesignSystem.COUI -> {
+            val solidMaterial = if (LocalCouiMaterialStyle.current == CouiMaterialStyle.SOLID) {
+                val accent = CouiTheme.colorScheme.controlAccent
+                remember(accent) {
+                    CouiFloatingMaterial(
+                        firstColor = accent,
+                        firstBlendMode = AndroidBlendMode.SRC_OVER,
+                        secondColor = Color.Transparent,
+                        secondBlendMode = AndroidBlendMode.SRC_OVER,
+                        blurRadius = 0f,
+                        edgeAlpha = 0f,
+                        innerGlowAlpha = 0f,
+                        themeTint = Color.Transparent,
+                    )
+                }
+            } else null
             CouiFab(
                 onClick = onClick,
                 modifier = modifier,
+                material = solidMaterial,
                 content = content
             )
         }
@@ -501,15 +561,15 @@ fun DsItem(
             Row(
                 modifier = modifier
                     .fillMaxWidth()
+                    .defaultMinSize(minHeight = 56.dp)
                     .then(
-                        if (onClick != null && enabled) {
-                            Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable(onClick = onClick)
+                        if (onClick != null) {
+                            Modifier.clickable(enabled = enabled, onClick = onClick)
                         } else {
                             Modifier
                         }
                     )
+                    .graphicsLayer { alpha = if (enabled) 1f else 0.38f }
                     .padding(horizontal = KonamikuSpacing.lg, vertical = KonamikuSpacing.md),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -523,7 +583,7 @@ fun DsItem(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     if (summary != null) {
                         Spacer(modifier = Modifier.height(2.dp))
@@ -549,11 +609,25 @@ fun DsItem(
             }
         }
         DesignSystem.COUI -> {
+            val pos = LocalDsItemPosition.current
+            val topPad = CouiPageDefaults.contentPadding + if (pos == DsItemPosition.First) 2.dp else 0.dp
+            val bottomPad = CouiPageDefaults.contentPadding + if (pos == DsItemPosition.Last) 2.dp else 0.dp
+            val minH = if (pos == DsItemPosition.First || pos == DsItemPosition.Last) {
+                CouiPageDefaults.rowMinHeight + 2.dp
+            } else {
+                CouiPageDefaults.rowMinHeight
+            }
             CouiItem(
-                modifier = modifier,
+                modifier = modifier.defaultMinSize(minHeight = minH),
                 icon = icon?.let { iconContent ->
                     {
-                        CompositionLocalProvider(LocalContentColor provides CouiTheme.colorScheme.accent) {
+                        CompositionLocalProvider(
+                            LocalContentColor provides if (enabled) {
+                                CouiTheme.colorScheme.accent
+                            } else {
+                                CouiTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+                            }
+                        ) {
                             iconContent()
                         }
                     }
@@ -562,7 +636,11 @@ fun DsItem(
                     CouiText(
                         text = title,
                         kind = CouiTextKind.ItemTitle,
-                        color = if (enabled) CouiTheme.colorScheme.onSurface else CouiTheme.colorScheme.onSurfaceVariant
+                        color = if (enabled) {
+                            CouiTheme.colorScheme.onSurface
+                        } else {
+                            CouiTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+                        }
                     )
                 },
                 summary = summary?.let { text ->
@@ -570,12 +648,22 @@ fun DsItem(
                         CouiText(
                             text = text,
                             kind = CouiTextKind.ItemSummary,
-                            color = CouiTheme.colorScheme.onSurfaceVariant
+                            color = if (enabled) {
+                                CouiTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                CouiTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+                            }
                         )
                     }
                 },
                 onClick = onClick,
                 enabled = enabled,
+                contentPadding = PaddingValues(
+                    start = CouiPageDefaults.rowPadding,
+                    top = topPad,
+                    end = CouiPageDefaults.rowPadding,
+                    bottom = bottomPad
+                ),
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         trailing?.invoke()
@@ -599,20 +687,35 @@ fun DsItem(
 @Composable
 fun DsDivider(
     modifier: Modifier = Modifier,
-    startIndent: Dp = 0.dp
+    hasLeadingIcon: Boolean = false,
+    startIndent: Dp = Dp.Unspecified
 ) {
     when (LocalDesignSystem.current) {
         DesignSystem.MATERIAL_YOU -> {
+            val resolvedIndent = if (startIndent != Dp.Unspecified) {
+                startIndent
+            } else if (hasLeadingIcon) {
+                52.dp
+            } else {
+                0.dp
+            }
             HorizontalDivider(
-                modifier = modifier.padding(start = startIndent),
+                modifier = modifier.padding(start = resolvedIndent),
                 thickness = 1.dp,
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
             )
         }
         DesignSystem.COUI -> {
+            val resolvedIndent = if (startIndent != Dp.Unspecified) {
+                startIndent
+            } else if (hasLeadingIcon) {
+                CouiPageDefaults.rowPadding + CouiPageDefaults.iconSize + CouiPageDefaults.iconSpacing
+            } else {
+                CouiPageDefaults.rowPadding
+            }
             CouiDivider(
                 modifier = modifier,
-                startIndent = startIndent
+                startIndent = resolvedIndent
             )
         }
     }
@@ -699,6 +802,30 @@ fun DsProgressIndicator(
 }
 
 @Composable
+internal fun rememberCouiDialogMaterialAndBackdrop(): Pair<CouiDialogMaterial?, CouiBackdrop?> {
+    val style = LocalCouiMaterialStyle.current
+    val backdrop = rememberCouiWindowBackdrop()
+    val dark = CouiTheme.isDark
+    return if (style != CouiMaterialStyle.SOLID && backdrop != null && CouiDialogDefaults.isMaterialSupported()) {
+        remember(dark) { CouiDialogDefaults.material(dark) } to backdrop
+    } else {
+        null to null
+    }
+}
+
+@Composable
+internal fun rememberCouiSheetMaterialAndBackdrop(): Pair<CouiDialogMaterial?, CouiBackdrop?> {
+    val style = LocalCouiMaterialStyle.current
+    val backdrop = rememberCouiWindowBackdrop()
+    val dark = CouiTheme.isDark
+    return if (style != CouiMaterialStyle.SOLID && backdrop != null && CouiDialogDefaults.isMaterialSupported()) {
+        remember(dark) { CouiSheetDefaults.material(dark) } to backdrop
+    } else {
+        null to null
+    }
+}
+
+@Composable
 fun DsAlertDialog(
     onDismissRequest: () -> Unit,
     confirmText: String,
@@ -707,26 +834,36 @@ fun DsAlertDialog(
     title: String? = null,
     message: String? = null,
     confirmEnabled: Boolean = true,
+    isDestructive: Boolean = false,
     dismissText: String? = null,
     onDismiss: (() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit = {}
+    content: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     when (LocalDesignSystem.current) {
         DesignSystem.MATERIAL_YOU -> {
             AlertDialog(
                 onDismissRequest = onDismissRequest,
                 modifier = modifier,
+                shape = AppTokens.shapes.panel,
                 title = title?.let { { Text(it) } },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)) {
                         if (message != null) {
                             Text(message)
                         }
-                        content()
+                        content?.invoke(this)
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = onConfirm, enabled = confirmEnabled) {
+                    TextButton(
+                        onClick = onConfirm,
+                        enabled = confirmEnabled,
+                        colors = if (isDestructive) {
+                            ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                        } else {
+                            ButtonDefaults.textButtonColors()
+                        }
+                    ) {
                         Text(confirmText)
                     }
                 },
@@ -740,16 +877,29 @@ fun DsAlertDialog(
             )
         }
         DesignSystem.COUI -> {
+            val (dialogMaterial, windowBackdrop) = rememberCouiDialogMaterialAndBackdrop()
+            val dark = CouiTheme.isDark
+            val destructiveColor = CouiDialogDefaults.themeColors(dark).destructive
             CouiDialog(
                 modifier = modifier,
                 onDismissRequest = onDismissRequest,
                 title = title,
                 message = message,
+                material = dialogMaterial,
+                backdrop = windowBackdrop,
                 confirmAction = CouiDialogAction(
                     text = confirmText,
                     onClick = onConfirm,
                     enabled = confirmEnabled,
-                    style = CouiDialogActionStyle.Primary
+                    style = if (isDestructive) CouiDialogActionStyle.Secondary else CouiDialogActionStyle.Primary,
+                    colors = if (isDestructive) {
+                        CouiButtonDefaults.secondaryColors(dark).copy(
+                            content = destructiveColor,
+                            disabledContent = destructiveColor.copy(alpha = 0.38f)
+                        )
+                    } else {
+                        null
+                    }
                 ),
                 dismissAction = dismissText?.let { text ->
                     CouiDialogAction(
@@ -759,14 +909,17 @@ fun DsAlertDialog(
                     )
                 },
                 content = {
-                    Column(
-                        modifier = Modifier.padding(
-                            horizontal = KonamikuSpacing.md,
-                            vertical = KonamikuSpacing.sm
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)
-                    ) {
-                        content()
+                    if (content != null) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    horizontal = CouiDialogDefaults.contentPadding,
+                                    vertical = KonamikuSpacing.xs
+                                ),
+                            verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm),
+                            content = content
+                        )
                     }
                 }
             )
@@ -794,6 +947,7 @@ fun DsInputDialog(
             AlertDialog(
                 onDismissRequest = onDismissRequest,
                 modifier = modifier,
+                shape = AppTokens.shapes.panel,
                 title = { Text(title) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)) {
@@ -805,6 +959,7 @@ fun DsInputDialog(
                             onValueChange = onValueChange,
                             placeholder = placeholder?.let { { Text(it) } },
                             singleLine = true,
+                            shape = AppTokens.shapes.control,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -822,18 +977,29 @@ fun DsInputDialog(
             )
         }
         DesignSystem.COUI -> {
-            val state = remember(value.text) { TextFieldState(value.text) }
-            LaunchedEffect(state.text) {
-                onValueChange(TextFieldValue(state.text.toString()))
+            val (dialogMaterial, windowBackdrop) = rememberCouiDialogMaterialAndBackdrop()
+            val state = remember { TextFieldState(value.text) }
+            LaunchedEffect(value.text) {
+                if (state.text.toString() != value.text) {
+                    state.edit { replace(0, length, value.text) }
+                }
+            }
+            LaunchedEffect(state) {
+                snapshotFlow { state.text.toString() }.collect { text ->
+                    if (text != value.text) {
+                        onValueChange(value.copy(text = text))
+                    }
+                }
             }
             CouiInputDialog(
                 modifier = modifier,
                 state = state,
                 onDismissRequest = onDismissRequest,
-                clearContentDescription = "Clear",
                 title = title,
                 message = message,
                 placeholder = placeholder,
+                material = dialogMaterial,
+                backdrop = windowBackdrop,
                 confirmAction = CouiDialogAction(
                     text = confirmText,
                     onClick = onConfirm,
@@ -850,27 +1016,29 @@ fun DsInputDialog(
     }
 }
 
-/** Morphable glass-ready card surface with spring press contraction and corner morphing. */
+/** Expressive morphing card surface; remains a clean crisp M3 card when expressive mode is off. */
 @Composable
 fun DsMorphCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isActive: Boolean = false,
-    baseCorner: Dp = 18.dp,
-    activeCorner: Dp = 26.dp,
+    baseCorner: Dp = 24.dp,
+    activeCorner: Dp = 28.dp,
     containerColor: Color? = null,
     border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val motion = AppTokens.motion
     val isCoui = LocalDesignSystem.current == DesignSystem.COUI
+    val isExpressive = !isCoui && LocalExpressiveMode.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val targetCorner = when {
-        isPressed -> (baseCorner - 6.dp).coerceAtLeast(10.dp)
-        isActive -> activeCorner
-        else -> baseCorner
+        isExpressive && isPressed -> (baseCorner - 8.dp).coerceAtLeast(12.dp)
+        isExpressive && isActive -> activeCorner
+        isExpressive -> baseCorner
+        else -> 12.dp
     }
     val cornerRadius by animateDpAsState(
         targetValue = targetCorner,
@@ -878,21 +1046,17 @@ fun DsMorphCard(
         label = "morph_corner"
     )
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && !motion.reduceMotion) 0.978f else 1f,
+        targetValue = if (isExpressive && isPressed && !motion.reduceMotion) 0.98f else 1f,
         animationSpec = motion.fast(),
         label = "morph_scale"
     )
     val resolvedColor = containerColor ?: if (isCoui) {
-        if (isActive) {
-            CouiTheme.colorScheme.card.copy(alpha = 0.94f)
-        } else {
-            CouiTheme.colorScheme.card.copy(alpha = 0.82f)
-        }
+        CouiTheme.colorScheme.card
     } else {
         if (isActive) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f)
+            MaterialTheme.colorScheme.surfaceContainerLow
         }
     }
     val animatedColor by animateColorAsState(
@@ -900,21 +1064,12 @@ fun DsMorphCard(
         animationSpec = motion.medium(),
         label = "morph_color"
     )
-    val resolvedBorder = border ?: if (isActive) {
-        BorderStroke(
-            width = 1.25.dp,
-            color = if (isCoui) {
-                CouiTheme.colorScheme.accent.copy(alpha = 0.55f)
-            } else {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-            }
-        )
-    } else if (isCoui) {
-        BorderStroke(
-            width = 0.75.dp,
-            color = CouiTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-        )
-    } else null
+    val resolvedBorder = border ?: when {
+        isCoui && isActive -> BorderStroke(1.dp, CouiTheme.colorScheme.accent.copy(alpha = 0.55f))
+        isCoui -> BorderStroke(0.5.dp, CouiTheme.colorScheme.outlineVariant)
+        isExpressive && isActive -> BorderStroke(1.25.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+        else -> null
+    }
 
     val shape = if (isCoui) CouiShape(cornerRadius) else RoundedCornerShape(cornerRadius)
 
@@ -930,7 +1085,7 @@ fun DsMorphCard(
         shape = shape,
         color = animatedColor,
         border = resolvedBorder,
-        tonalElevation = if (isActive && !isCoui) 2.dp else 0.dp
+        tonalElevation = if (isActive && !isCoui && !isExpressive) 2.dp else 0.dp
     ) {
         Column(modifier = Modifier.fillMaxWidth(), content = content)
     }
@@ -982,19 +1137,20 @@ fun DsBottomSheet(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             if (dismissText != null) {
-                                TextButton(onClick = onDismissRequest) {
-                                    Text(dismissText)
-                                }
+                                DsButton(
+                                    text = dismissText,
+                                    onClick = onDismissRequest,
+                                    style = DsButtonStyle.Text
+                                )
                             }
                             if (confirmText != null && onConfirm != null) {
                                 Spacer(Modifier.width(KonamikuSpacing.sm))
-                                Button(
+                                DsButton(
+                                    text = confirmText,
                                     onClick = onConfirm,
                                     enabled = confirmEnabled,
-                                    shape = AppTokens.shapes.control
-                                ) {
-                                    Text(confirmText)
-                                }
+                                    style = DsButtonStyle.Primary
+                                )
                             }
                         }
                     }
@@ -1002,12 +1158,15 @@ fun DsBottomSheet(
             }
         }
         DesignSystem.COUI -> {
+            val (sheetMaterial, windowBackdrop) = rememberCouiSheetMaterialAndBackdrop()
             val showState = remember { mutableStateOf(visible) }
             showState.value = visible
             CouiBottomSheet(
                 modifier = modifier,
                 visible = showState,
                 onDismissRequest = onDismissRequest,
+                material = sheetMaterial,
+                backdrop = windowBackdrop,
                 titleContent = title?.let { text ->
                     {
                         CouiText(
@@ -1033,7 +1192,6 @@ fun DsBottomSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = KonamikuSpacing.lg)
                         .padding(bottom = KonamikuSpacing.lg),
                     verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.md),
                     content = content
@@ -1054,6 +1212,7 @@ fun DsChipTabRow(
     when (LocalDesignSystem.current) {
         DesignSystem.MATERIAL_YOU -> {
             val motion = AppTokens.motion
+            val isExpressive = LocalExpressiveMode.current
             Row(
                 modifier = modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.xs),
@@ -1065,18 +1224,22 @@ fun DsChipTabRow(
                         targetValue = if (selected) {
                             MaterialTheme.colorScheme.secondaryContainer
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f)
+                            MaterialTheme.colorScheme.surfaceContainerHigh
                         },
                         animationSpec = motion.fast(),
                         label = "chip_bg"
                     )
                     val corner by animateDpAsState(
-                        targetValue = if (selected) 20.dp else 12.dp,
+                        targetValue = when {
+                            isExpressive && selected -> 20.dp
+                            isExpressive -> 12.dp
+                            else -> 8.dp
+                        },
                         animationSpec = motion.fast(),
                         label = "chip_corner"
                     )
                     Surface(
-                        modifier = Modifier.weight(if (selected) 1.15f else 1f),
+                        modifier = Modifier.weight(if (isExpressive && selected) 1.15f else 1f),
                         onClick = { onSelected(item.key) },
                         shape = RoundedCornerShape(corner),
                         color = bgColor
@@ -1233,7 +1396,7 @@ fun DsDropdownButton(
                 ) {
                     CouiText(
                         text = currentLabel,
-                        kind = CouiTextKind.ItemTitle,
+                        kind = CouiTextKind.ItemValue,
                         color = CouiTheme.colorScheme.onSurfaceVariant
                     )
                     Icon(
@@ -1359,20 +1522,21 @@ fun DsButton(
                     onClick = onClick,
                     modifier = modifier,
                     enabled = enabled,
-                    shape = AppTokens.shapes.control,
+                    shape = AppTokens.shapes.button,
                     content = content
                 )
                 DsButtonStyle.Secondary -> FilledTonalButton(
                     onClick = onClick,
                     modifier = modifier,
                     enabled = enabled,
-                    shape = AppTokens.shapes.control,
+                    shape = AppTokens.shapes.button,
                     content = content
                 )
                 DsButtonStyle.Text -> TextButton(
                     onClick = onClick,
                     modifier = modifier,
                     enabled = enabled,
+                    shape = AppTokens.shapes.button,
                     content = content
                 )
             }

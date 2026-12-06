@@ -50,12 +50,12 @@ import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
+import com.itos.coui.layout.CouiPageDefaults
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -122,6 +122,7 @@ fun ColorPickerWheel(
     ) {
         BoxWithConstraints(
             modifier = Modifier
+                .then(if (isCoui) Modifier.padding(horizontal = CouiPageDefaults.horizontalMargin) else Modifier)
                 .widthIn(max = wheelMaxSize)
                 .fillMaxWidth()
                 .aspectRatio(1f)
