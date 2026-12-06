@@ -15,9 +15,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.itos.coui.dialog.CouiDialogDefaults
 import com.itos.coui.effect.LocalCouiContourGlowEnabled
 import com.itos.coui.material3.CouiMaterial3Style
 import com.itos.coui.menu.ProvideCouiMenuBackdrop
+import com.itos.coui.theme.CouiColor
 import com.itos.coui.theme.CouiTheme
 import com.itos.coui.theme.CouiTypography
 import com.itos.coui.theme.LocalCouiDarkTheme
@@ -31,6 +33,37 @@ import org.cf0x.konamiku.data.ThemeMode
 
 val LocalDesignSystem = staticCompositionLocalOf { DesignSystem.MATERIAL_YOU }
 val LocalCouiMaterialStyle = staticCompositionLocalOf { CouiMaterialStyle.BLUR }
+
+/** Semantic status colors resolved strictly from the active design system. */
+object DsSemanticColors {
+    @Composable
+    fun accent(): Color = if (LocalDesignSystem.current == DesignSystem.COUI) {
+        CouiTheme.colorScheme.accent
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+
+    @Composable
+    fun success(): Color = if (LocalDesignSystem.current == DesignSystem.COUI) {
+        if (CouiTheme.isDark) CouiColor.Night.GREEN else CouiColor.Day.GREEN
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+
+    @Composable
+    fun warning(): Color = if (LocalDesignSystem.current == DesignSystem.COUI) {
+        if (CouiTheme.isDark) CouiColor.Night.YELLOW else CouiColor.Day.ORANGE
+    } else {
+        MaterialTheme.colorScheme.tertiary
+    }
+
+    @Composable
+    fun destructive(): Color = if (LocalDesignSystem.current == DesignSystem.COUI) {
+        CouiDialogDefaults.themeColors(CouiTheme.isDark).destructive
+    } else {
+        MaterialTheme.colorScheme.error
+    }
+}
 
 /** Root theme wrapper supporting Material You and COUI-Kit design languages. */
 @Composable
@@ -104,11 +137,12 @@ fun KonamikuTheme(
                 CouiInit.ensure()
                 when (couiColorMode) {
                     CouiColorMode.NATIVE -> {
-                        val palette = remember(isDark, effectiveSeed) {
-                            buildCouiPalette(isDark = isDark, accentSeed = effectiveSeed)
+                        val couiColors = remember(isDark, effectiveSeed) {
+                            couiNativeColorScheme(isDark = isDark, accentSeed = effectiveSeed)
                         }
-                        val couiColors = remember(palette) { palette.toCouiColorScheme() }
-                        val materialColors = remember(palette, isDark) { palette.toMaterialColorScheme(isDark) }
+                        val materialColors = remember(isDark, effectiveSeed) {
+                            couiNativeMaterialFallbackScheme(isDark = isDark, accentSeed = effectiveSeed)
+                        }
                         val couiTypography = remember { CouiTypography() }
 
                         MaterialTheme(
@@ -128,7 +162,7 @@ fun KonamikuTheme(
                                 ) {
                                     CouiMaterialPageRoot(usesBackdrop = couiMaterialStyle != CouiMaterialStyle.SOLID) {
                                         Surface(
-                                            color = palette.background,
+                                            color = couiColors.background,
                                             content = content
                                         )
                                     }
@@ -145,27 +179,13 @@ fun KonamikuTheme(
                             typography = typography,
                             shapes = tokens.shapes.materialShapes
                         ) {
-                            val m3 = MaterialTheme.colorScheme
                             val m3Style = remember { CouiMaterial3Style(useHctColors = true) }
                             val couiDefaults = m3Style.themeDefaults(isDark)
-                            // Override flat M3 surface/background mapping so cards and menus separate from page background.
-                            val couiColors = remember(couiDefaults.colorScheme, m3, isDark) {
-                                val pageBg = if (isDark) m3.surfaceContainerLowest else m3.surfaceContainer
-                                val cardBg = if (isDark) m3.surfaceContainer else m3.surfaceContainerLowest
-                                val elevatedBg = m3.surfaceContainerHigh
-                                couiDefaults.colorScheme.copy(
-                                    surface = cardBg,
-                                    container = elevatedBg,
-                                    menuSurface = elevatedBg,
-                                    background = pageBg,
-                                    card = cardBg
-                                )
-                            }
                             CouiTheme(
                                 darkTheme = isDark,
-                                colorScheme = couiColors,
+                                colorScheme = couiDefaults.colorScheme,
                                 typography = couiDefaults.typography,
-                                materialTint = Color.Transparent
+                                materialTint = couiDefaults.materialTint
                             ) {
                                 CompositionLocalProvider(
                                     LocalCouiDarkTheme provides isDark,
@@ -173,7 +193,7 @@ fun KonamikuTheme(
                                 ) {
                                     CouiMaterialPageRoot(usesBackdrop = couiMaterialStyle != CouiMaterialStyle.SOLID) {
                                         Surface(
-                                            color = couiColors.background,
+                                            color = couiDefaults.colorScheme.background,
                                             content = content
                                         )
                                     }
@@ -193,10 +213,14 @@ private fun CouiMaterialPageRoot(
     usesBackdrop: Boolean,
     content: @Composable () -> Unit
 ) {
-    ProvideCouiMenuBackdrop { backdropModifier ->
-        Box(
-            modifier = Modifier.fillMaxSize().then(if (usesBackdrop) backdropModifier else Modifier)
-        ) {
+    if (usesBackdrop) {
+        ProvideCouiMenuBackdrop { backdropModifier ->
+            Box(modifier = Modifier.fillMaxSize().then(backdropModifier)) {
+                content()
+            }
+        }
+    } else {
+        Box(modifier = Modifier.fillMaxSize()) {
             content()
         }
     }

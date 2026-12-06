@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
@@ -28,12 +29,13 @@ object KonamikuSpacing {
     val maxContentWidth: Dp = 840.dp
 }
 
-/** Unified shape roles for cards, controls, and connected list groups. */
+/** Unified shape roles for cards, controls, buttons, and connected list groups. */
 @Immutable
 data class KonamikuShapeTokens(
     val card: CornerBasedShape,
     val panel: CornerBasedShape,
     val control: CornerBasedShape,
+    val button: CornerBasedShape,
     val iconBadge: CornerBasedShape,
     val groupTop: CornerBasedShape,
     val groupMiddle: CornerBasedShape,
@@ -112,15 +114,16 @@ object AppTokens {
 }
 
 fun buildKonamikuTokens(isExpressive: Boolean, reduceMotion: Boolean): KonamikuTokens {
-    val outer = if (isExpressive) 24.dp else 16.dp
-    val inner = 4.dp
-    val controlRadius = 12.dp
-    val iconRadius = if (isExpressive) 16.dp else 12.dp
+    val outer = if (isExpressive) 24.dp else 12.dp
+    val inner = if (isExpressive) 4.dp else 12.dp
+    val controlRadius = if (isExpressive) 16.dp else 12.dp
+    val iconRadius = if (isExpressive) 18.dp else 16.dp
 
     val shapes = KonamikuShapeTokens(
         card = RoundedCornerShape(outer),
         panel = RoundedCornerShape(28.dp),
         control = RoundedCornerShape(controlRadius),
+        button = CircleShape,
         iconBadge = RoundedCornerShape(iconRadius),
         groupTop = RoundedCornerShape(topStart = outer, topEnd = outer, bottomStart = inner, bottomEnd = inner),
         groupMiddle = RoundedCornerShape(inner),
@@ -129,8 +132,8 @@ fun buildKonamikuTokens(isExpressive: Boolean, reduceMotion: Boolean): KonamikuT
         materialShapes = Shapes(
             extraSmall = RoundedCornerShape(4.dp),
             small = RoundedCornerShape(8.dp),
-            medium = RoundedCornerShape(controlRadius),
-            large = RoundedCornerShape(outer),
+            medium = RoundedCornerShape(12.dp),
+            large = RoundedCornerShape(if (isExpressive) 24.dp else 16.dp),
             extraLarge = RoundedCornerShape(28.dp)
         )
     )
