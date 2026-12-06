@@ -18,15 +18,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.itos.coui.theme.CouiTheme
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
@@ -37,15 +42,24 @@ import org.cf0x.konamiku.BuildConfig
 import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.AppLocale
+import org.cf0x.konamiku.data.ColorSource
+import org.cf0x.konamiku.data.CouiColorMode
+import org.cf0x.konamiku.data.CouiMaterialStyle
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.system.StatusDetector
+import org.cf0x.konamiku.ui.components.ColorPickerWheel
+import org.cf0x.konamiku.ui.components.DsBottomSheet
+import org.cf0x.konamiku.ui.components.DsButton
+import org.cf0x.konamiku.ui.components.DsButtonStyle
 import org.cf0x.konamiku.ui.components.DsDivider
 import org.cf0x.konamiku.ui.components.DsGroup
 import org.cf0x.konamiku.ui.components.DsItem
 import org.cf0x.konamiku.ui.components.DsRadioButton
 import org.cf0x.konamiku.ui.components.DsScaffold
+import org.cf0x.konamiku.ui.components.DsSwitch
 import org.cf0x.konamiku.ui.components.DsText
 import org.cf0x.konamiku.ui.components.DsTextKind
+import org.cf0x.konamiku.ui.components.dsVerticalScroll
 import org.cf0x.konamiku.ui.theme.AppTokens
 import org.cf0x.konamiku.ui.theme.DsIcons
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
@@ -73,7 +87,8 @@ private fun localizedString(locale: AppLocale?, resId: Int): String {
 fun SetupScreen(dataStore: AppDataStore) {
     val context     = LocalContext.current
     val scope       = rememberCoroutineScope()
-    val pagerState  = rememberPagerState(pageCount = { 4 })
+    val pagerState  = rememberPagerState(pageCount = { 5 })
+    val isCoui      = LocalDesignSystem.current == DesignSystem.COUI
 
     // --- Load greetings for all locales ---
     val allGreetings = remember {
@@ -110,9 +125,9 @@ fun SetupScreen(dataStore: AppDataStore) {
     // Auto-transition for page 4
     var startFinish by remember { mutableStateOf(false) }
 
-    // Trigger transition when reaching page 4
+    // Trigger transition when reaching final page
     LaunchedEffect(pagerState.currentPage) {
-        if (pagerState.currentPage == 3) {
+        if (pagerState.currentPage == 4) {
             startFinish = true
         }
     }
@@ -152,33 +167,34 @@ fun SetupScreen(dataStore: AppDataStore) {
         }
     }
 
-    // --- Bottom bar (visible for pages 1-3, hidden for page 4) ---
-    val showBottomBar = pagerState.currentPage < 3
+    // --- Bottom bar (visible for pages 1-4, hidden for finish page) ---
+    val showBottomBar = pagerState.currentPage < 4
 
     DsScaffold(
         bottomBar = {
             if (showBottomBar) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 3.dp
+                    color = if (isCoui) CouiTheme.colorScheme.background else MaterialTheme.colorScheme.surface,
+                    tonalElevation = if (isCoui) 0.dp else 3.dp
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .navigationBarsPadding()
                             .padding(horizontal = 24.dp, vertical = 16.dp)
                     ) {
                         // Previous (hidden on first page, left-aligned)
                         if (pagerState.currentPage > 0) {
-                            TextButton(
-                                modifier = Modifier.align(Alignment.CenterStart),
+                            DsButton(
+                                text = localizedString(effectiveLocale, R.string.oobe_previous),
                                 onClick = {
                                     scope.launch {
                                         pagerState.animateScrollToPage(pagerState.currentPage - 1)
                                     }
-                                }
-                            ) {
-                                Text(localizedString(effectiveLocale, R.string.oobe_previous))
-                            }
+                                },
+                                modifier = Modifier.align(Alignment.CenterStart),
+                                style = DsButtonStyle.Text
+                            )
                         }
 
                         // Page indicator (centered)
@@ -187,15 +203,14 @@ fun SetupScreen(dataStore: AppDataStore) {
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            repeat(4) { index ->
+                            val activeDot = if (isCoui) CouiTheme.colorScheme.accent else MaterialTheme.colorScheme.primary
+                            val idleDot = if (isCoui) CouiTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.outlineVariant
+                            repeat(5) { index ->
                                 Box(
                                     modifier = Modifier
                                         .size(if (pagerState.currentPage == index) 10.dp else 8.dp)
                                         .background(
-                                            color = if (pagerState.currentPage == index)
-                                                MaterialTheme.colorScheme.primary
-                                            else
-                                                MaterialTheme.colorScheme.outlineVariant,
+                                            color = if (pagerState.currentPage == index) activeDot else idleDot,
                                             shape = CircleShape
                                         )
                                 )
@@ -203,24 +218,25 @@ fun SetupScreen(dataStore: AppDataStore) {
                         }
 
                         // Next (right-aligned)
-                        FilledTonalButton(
-                            modifier = Modifier.align(Alignment.CenterEnd),
-                            shape = AppTokens.shapes.control,
+                        DsButton(
+                            text = localizedString(effectiveLocale, R.string.oobe_next),
                             onClick = {
                                 scope.launch {
                                     pagerState.animateScrollToPage(pagerState.currentPage + 1)
                                 }
+                            },
+                            modifier = Modifier.align(Alignment.CenterEnd),
+                            style = if (LocalDesignSystem.current == DesignSystem.COUI) {
+                                DsButtonStyle.Primary
+                            } else {
+                                DsButtonStyle.Secondary
                             }
-                        ) {
-                            Text(
-                                localizedString(effectiveLocale, R.string.oobe_next)
-                            )
-                        }
+                        )
                     }
                 }
             }
         },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = if (isCoui) CouiTheme.colorScheme.background else MaterialTheme.colorScheme.surface
     ) { innerPadding ->
         HorizontalPager(
             state      = pagerState,
@@ -232,8 +248,8 @@ fun SetupScreen(dataStore: AppDataStore) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 32.dp),
+                    .dsVerticalScroll(rememberScrollState())
+                    .padding(horizontal = if (isCoui) 16.dp else 32.dp),
                 contentAlignment = Alignment.Center
             ) {
                 when (page) {
@@ -245,8 +261,12 @@ fun SetupScreen(dataStore: AppDataStore) {
                         onSelect     = { pendingLocale = it },
                         effectiveLocale = effectiveLocale
                     )
-                    2 -> StatusPage(effectiveLocale)
-                    3 -> FinishPage(visible = startFinish, effectiveLocale = effectiveLocale)
+                    2 -> PersonalizationPage(
+                        dataStore = dataStore,
+                        effectiveLocale = effectiveLocale
+                    )
+                    3 -> StatusPage(effectiveLocale)
+                    4 -> FinishPage(visible = startFinish, effectiveLocale = effectiveLocale)
                 }
             }
         }
@@ -423,7 +443,215 @@ private fun LanguagePage(
     }
 }
 
-// --- Page 3: Status Check ---
+// --- Page 3: Personalization ---
+
+@Composable
+private fun PersonalizationPage(
+    dataStore: AppDataStore,
+    effectiveLocale: AppLocale?
+) {
+    val scope = rememberCoroutineScope()
+    val designSystem by dataStore.designSystem.collectAsState(initial = DesignSystem.MATERIAL_YOU)
+    val isExpressive by dataStore.themeExpressive.collectAsState(initial = true)
+    val colorSource by dataStore.colorSource.collectAsState(initial = ColorSource.MONET)
+    val savedColor by dataStore.presetColor.collectAsState(initial = Color(0xFF6750A4))
+    val couiColorMode by dataStore.couiColorMode.collectAsState(initial = CouiColorMode.NATIVE)
+    val couiMaterialStyle by dataStore.couiMaterialStyle.collectAsState(initial = CouiMaterialStyle.BLUR)
+
+    var showColorPicker by rememberSaveable { mutableStateOf(false) }
+    var previewColor by remember(savedColor) { mutableStateOf(savedColor) }
+    val isCoui = designSystem == DesignSystem.COUI
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = KonamikuSpacing.lg),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.lg)
+    ) {
+        Text(
+            text = localizedString(effectiveLocale, R.string.setting_personalization),
+            style = MaterialTheme.typography.headlineMedium,
+            color = if (isCoui) CouiTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center
+        )
+
+        DsGroup(title = localizedString(effectiveLocale, R.string.setting_design_system)) {
+            val designOptions = listOf(
+                localizedString(effectiveLocale, R.string.setting_design_material_you) to DesignSystem.MATERIAL_YOU,
+                localizedString(effectiveLocale, R.string.setting_design_coui) to DesignSystem.COUI
+            )
+            designOptions.forEachIndexed { idx, (label, value) ->
+                if (idx > 0) DsDivider()
+                DsItem(
+                    title = label,
+                    icon = {
+                        Icon(
+                            imageVector = DsIcons.designSystem(),
+                            contentDescription = null,
+                            tint = if (isCoui) CouiTheme.colorScheme.accent else MaterialTheme.colorScheme.primary
+                        )
+                    },
+                    trailing = { DsRadioButton(selected = designSystem == value) },
+                    onClick = { scope.launch { dataStore.saveDesignSystem(value) } }
+                )
+            }
+        }
+
+        if (isCoui) {
+            DsGroup(title = localizedString(effectiveLocale, R.string.setting_coui_color_mode)) {
+                val colorModes = listOf(
+                    localizedString(effectiveLocale, R.string.setting_coui_color_native) to CouiColorMode.NATIVE,
+                    localizedString(effectiveLocale, R.string.setting_coui_color_accent) to CouiColorMode.ACCENT
+                )
+                colorModes.forEachIndexed { idx, (label, value) ->
+                    if (idx > 0) DsDivider()
+                    DsItem(
+                        title = label,
+                        icon = {
+                            Icon(
+                                imageVector = DsIcons.palette(),
+                                contentDescription = null,
+                                tint = CouiTheme.colorScheme.accent
+                            )
+                        },
+                        trailing = { DsRadioButton(selected = couiColorMode == value) },
+                        onClick = { scope.launch { dataStore.saveCouiColorMode(value) } }
+                    )
+                }
+            }
+
+            DsGroup(title = localizedString(effectiveLocale, R.string.setting_coui_material_style)) {
+                val materials = listOf(
+                    localizedString(effectiveLocale, R.string.setting_coui_material_solid) to CouiMaterialStyle.SOLID,
+                    localizedString(effectiveLocale, R.string.setting_coui_material_blur) to CouiMaterialStyle.BLUR,
+                    localizedString(effectiveLocale, R.string.setting_coui_material_glass) to CouiMaterialStyle.GLASS
+                )
+                materials.forEachIndexed { idx, (label, value) ->
+                    if (idx > 0) DsDivider()
+                    DsItem(
+                        title = label,
+                        icon = {
+                            Icon(
+                                imageVector = DsIcons.materialStyle(),
+                                contentDescription = null,
+                                tint = CouiTheme.colorScheme.accent
+                            )
+                        },
+                        trailing = { DsRadioButton(selected = couiMaterialStyle == value) },
+                        onClick = { scope.launch { dataStore.saveCouiMaterialStyle(value) } }
+                    )
+                }
+            }
+        } else {
+            DsGroup {
+                DsItem(
+                    title = localizedString(effectiveLocale, R.string.setting_theme_expressive),
+                    summary = localizedString(effectiveLocale, R.string.setting_theme_expressive_desc),
+                    icon = {
+                        Icon(
+                            imageVector = DsIcons.expressive(),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    },
+                    trailing = {
+                        DsSwitch(
+                            checked = isExpressive,
+                            onCheckedChange = { v -> scope.launch { dataStore.saveThemeExpressive(v) } }
+                        )
+                    },
+                    onClick = { scope.launch { dataStore.saveThemeExpressive(!isExpressive) } }
+                )
+            }
+
+            DsGroup(title = localizedString(effectiveLocale, R.string.setting_color_source)) {
+                val sources = listOf(
+                    localizedString(effectiveLocale, R.string.setting_color_system) to ColorSource.MONET,
+                    localizedString(effectiveLocale, R.string.setting_color_custom) to ColorSource.PRESET
+                )
+                sources.forEachIndexed { idx, (label, value) ->
+                    if (idx > 0) DsDivider()
+                    DsItem(
+                        title = label,
+                        icon = {
+                            Icon(
+                                imageVector = DsIcons.painter(),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        trailing = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)
+                            ) {
+                                if (value == ColorSource.PRESET && colorSource == ColorSource.PRESET) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .background(savedColor)
+                                    )
+                                }
+                                DsRadioButton(selected = colorSource == value)
+                            }
+                        },
+                        onClick = {
+                            scope.launch { dataStore.saveColorSource(value) }
+                            if (value == ColorSource.PRESET) {
+                                previewColor = savedColor
+                                showColorPicker = true
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    DsBottomSheet(
+        visible = showColorPicker,
+        onDismissRequest = {
+            previewColor = savedColor
+            showColorPicker = false
+        },
+        title = localizedString(effectiveLocale, R.string.setting_color_custom)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)) {
+            ColorPickerWheel(
+                initialColor = previewColor,
+                onColorChanged = { previewColor = it },
+                modifier = Modifier.padding(top = KonamikuSpacing.xs)
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                DsButton(
+                    text = localizedString(effectiveLocale, R.string.card_add_cancel),
+                    onClick = {
+                        previewColor = savedColor
+                        showColorPicker = false
+                    },
+                    style = DsButtonStyle.Text
+                )
+                Spacer(Modifier.width(KonamikuSpacing.sm))
+                DsButton(
+                    text = localizedString(effectiveLocale, R.string.card_add_confirm),
+                    onClick = {
+                        scope.launch { dataStore.savePresetColor(previewColor.toArgb()) }
+                        showColorPicker = false
+                    },
+                    style = DsButtonStyle.Primary
+                )
+            }
+        }
+    }
+}
+
+// --- Page 4: Status Check ---
 
 @Composable
 private fun StatusPage(effectiveLocale: AppLocale?) {

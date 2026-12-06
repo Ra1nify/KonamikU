@@ -35,6 +35,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.itos.coui.theme.CouiTheme
 import org.cf0x.konamiku.ui.components.DsBottomSheet
+import org.cf0x.konamiku.ui.components.DsButton
+import org.cf0x.konamiku.ui.components.DsButtonStyle
 import org.cf0x.konamiku.ui.components.DsItem
 import org.cf0x.konamiku.ui.components.DsRadioButton
 import org.cf0x.konamiku.ui.components.dsClickable
@@ -329,16 +331,17 @@ private fun ColorSourceItem(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = { previewColor = savedColor; showPicker = false }) {
-                        Text(stringResource(R.string.card_add_cancel))
-                    }
+                    DsButton(
+                        text = stringResource(R.string.card_add_cancel),
+                        onClick = { previewColor = savedColor; showPicker = false },
+                        style = DsButtonStyle.Text
+                    )
                     Spacer(Modifier.width(KonamikuSpacing.sm))
-                    Button(
+                    DsButton(
+                        text = stringResource(R.string.card_add_confirm),
                         onClick = { onSaveColor(previewColor); showPicker = false },
-                        shape = AppTokens.shapes.control
-                    ) {
-                        Text(stringResource(R.string.card_add_confirm))
-                    }
+                        style = DsButtonStyle.Primary
+                    )
                 }
             }
         }

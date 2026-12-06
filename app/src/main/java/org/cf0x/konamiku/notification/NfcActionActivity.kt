@@ -80,6 +80,7 @@ class NfcActionActivity : ComponentActivity() {
         dataStore.saveActiveCardId(null)
         EmuCard.invalidateCard()
         if (cancelNotification) LiveUpdateManager.cancel(this)
+        Log.i("KonamikU-Event", "KM_EVENT:CARD_DEACTIVATED")
     }
 
     /** Re-register the active card after com.android.nfc was killed/restarted. */
@@ -88,12 +89,15 @@ class NfcActionActivity : ComponentActivity() {
         val activeId = dataStore.activeCardId.first() ?: return
         val card = withContext(Dispatchers.IO) { JsonManager(this@NfcActionActivity).loadCards() }
             .find { it.id == activeId } ?: return
-        val ok = updateHceRegistration(this, card.idm, card.resolvedConfig(), this)
+        val cfg = card.resolvedConfig()
+        val ok = updateHceRegistration(this, card.idm, cfg, this)
         Log.i(TAG, "restoreRegistration -> $ok")
         if (!ok) {
             dataStore.saveActiveCardId(null)
             EmuCard.invalidateCard()
             LiveUpdateManager.cancel(this)
+        } else {
+            Log.i("KonamikU-Event", "KM_EVENT:CARD_ACTIVATED head=${cfg.idmHeadOverride} format=${cfg.responseFormat}")
         }
     }
 
@@ -130,6 +134,7 @@ class NfcActionActivity : ComponentActivity() {
             return
         }
         LiveUpdateManager.postActive(this, active.name, nextConfig)
+        Log.i("KonamikU-Event", "KM_EVENT:CARD_ACTIVATED head=${nextConfig.idmHeadOverride} format=${nextConfig.responseFormat}")
     }
 
     private suspend fun nextCard() {
@@ -150,6 +155,8 @@ class NfcActionActivity : ComponentActivity() {
             LiveUpdateManager.cancel(this)
             return
         }
-        LiveUpdateManager.postActive(this, next.name, next.resolvedConfig())
+        val nextCfg = next.resolvedConfig()
+        LiveUpdateManager.postActive(this, next.name, nextCfg)
+        Log.i("KonamikU-Event", "KM_EVENT:CARD_ACTIVATED head=${nextCfg.idmHeadOverride} format=${nextCfg.responseFormat}")
     }
 }

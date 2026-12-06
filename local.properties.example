@@ -1,0 +1,30 @@
+## KonamikU local.properties example template
+# Copy or merge these keys into your local.properties (which is git-ignored).
+
+# Android SDK Path (usually generated automatically by Android Studio)
+# Windows: sdk.dir=D:/DevHub/AndroidSdk
+# macOS:   sdk.dir=/Users/you/Library/Android/sdk
+# Linux:   sdk.dir=/home/you/Android/Sdk
+
+# ---------------------------------------------------------------
+# 1. Version Controller
+# ---------------------------------------------------------------
+# Release versionName = yy.MM.<major>.<minor>
+# Release versionCode = yyMM<major><minor>
+# Debug builds always use epoch seconds for versionCode so LSPosed
+# refreshes the module on every install.
+# Each digit must be 0..9 (defaults to 0 when omitted).
+konamiku.ver.major=0
+konamiku.ver.minor=0
+
+# ---------------------------------------------------------------
+# 2. Local COUI-Kit Override (Composite Build)
+# ---------------------------------------------------------------
+# Leave empty (or point to a non-existent path) to use the remote
+# JitPack artifact configured in gradle/libs.versions.toml.
+# Point to a local COUI-Kit clone to build against local changes
+# (supports forward slashes, ~/, and relative paths on all OSes):
+#   Windows: konamiku.couikit.mode=F:/CODEX/COUI-Kit
+#   macOS:   konamiku.couikit.mode=~/Projects/COUI-Kit
+#   Linux:   konamiku.couikit.mode=../COUI-Kit
+konamiku.couikit.mode=

@@ -84,9 +84,9 @@ object KonamikuLog {
             }
         }
 
-    private fun appendToRing(levelChar: Char, tag: String, msg: String) {
+    private fun appendToRing(levelChar: Char, tag: String, safeMsg: String) {
         val ts = synchronized(timeFormat) { timeFormat.format(Date()) }
-        val line = "$ts $levelChar/$tag: ${redactSensitiveHex(msg)}"
+        val line = "$ts $levelChar/$tag: $safeMsg"
         synchronized(ringBuffer) {
             if (ringBuffer.size >= MAX_BUFFERED_LOGS) {
                 ringBuffer.removeFirst()
@@ -101,60 +101,69 @@ object KonamikuLog {
 
     fun e(tag: String, msg: String) {
         if (enabled(LogLevel.ERROR)) {
-            appendToRing('E', tag, msg)
-            Log.e(tag, msg)
+            val safe = redactSensitiveHex(msg)
+            appendToRing('E', tag, safe)
+            Log.e(tag, safe)
         }
     }
 
     fun e(tag: String, msg: String, tr: Throwable) {
         if (enabled(LogLevel.ERROR)) {
-            appendToRing('E', tag, "$msg (${tr.javaClass.simpleName}: ${tr.message})")
-            Log.e(tag, msg, tr)
+            val safe = redactSensitiveHex(msg)
+            appendToRing('E', tag, "$safe (${tr.javaClass.simpleName}: ${tr.message})")
+            Log.e(tag, safe, tr)
         }
     }
 
     fun w(tag: String, msg: String) {
         if (enabled(LogLevel.WARNING)) {
-            appendToRing('W', tag, msg)
-            Log.w(tag, msg)
+            val safe = redactSensitiveHex(msg)
+            appendToRing('W', tag, safe)
+            Log.w(tag, safe)
         }
     }
 
     fun w(tag: String, msg: String, tr: Throwable) {
         if (enabled(LogLevel.WARNING)) {
-            appendToRing('W', tag, "$msg (${tr.javaClass.simpleName}: ${tr.message})")
-            Log.w(tag, msg, tr)
+            val safe = redactSensitiveHex(msg)
+            appendToRing('W', tag, "$safe (${tr.javaClass.simpleName}: ${tr.message})")
+            Log.w(tag, safe, tr)
         }
     }
 
     fun i(tag: String, msg: String) {
         if (enabled(LogLevel.INFO)) {
-            appendToRing('I', tag, msg)
-            Log.i(tag, msg)
+            val safe = redactSensitiveHex(msg)
+            appendToRing('I', tag, safe)
+            Log.i(tag, safe)
         }
     }
 
     fun d(tag: String, msg: String) {
         if (enabled(LogLevel.DEBUG)) {
-            appendToRing('D', tag, msg)
-            Log.d(tag, msg)
+            val safe = redactSensitiveHex(msg)
+            appendToRing('D', tag, safe)
+            Log.d(tag, safe)
         }
     }
 
     fun v(tag: String, msg: String) {
         if (enabled(LogLevel.VERBOSE)) {
-            appendToRing('V', tag, msg)
-            Log.v(tag, msg)
+            val safe = redactSensitiveHex(msg)
+            appendToRing('V', tag, safe)
+            Log.v(tag, safe)
         }
     }
 
     /**
-     * For fatal injection failures only. These are rare enough that even the
-     * NONE level must not hide them; otherwise the status panel lies with no
-     * way to find out why.
+     * High-importance diagnostic log gated at [LogLevel.INFO].
+     * [LogLevel.NONE] stays completely silent to avoid background power cost.
      */
     fun critical(tag: String, msg: String) {
-        appendToRing('E', tag, msg)
-        Log.e(tag, msg)
+        if (enabled(LogLevel.INFO)) {
+            val safe = redactSensitiveHex(msg)
+            appendToRing('E', tag, safe)
+            Log.e(tag, safe)
+        }
     }
 }

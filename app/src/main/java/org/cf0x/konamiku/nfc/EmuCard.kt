@@ -83,11 +83,13 @@ class EmuCard : HostNfcFService() {
 
         // Pass-through mode: let the real NFC controller handle commands.
         if (!card.config.isFelicaResponse) {
+            val cmdHex = if (commandPacket.size > 1) "0x%02X".format(commandPacket[1].toInt() and 0xFF) else "?"
             NfcDiagStore.recordFrame(
-                command = if (commandPacket.size > 1) "0x%02X".format(commandPacket[1].toInt() and 0xFF) else "?",
+                command = cmdHex,
                 blocks = emptyList(),
                 responded = false
             )
+            Log.i("KonamikU-Event", "KM_EVENT:HCEF_RX cmd=$cmdHex responded=false")
             return null
         }
 
@@ -188,6 +190,7 @@ class EmuCard : HostNfcFService() {
             }
 
             NfcDiagStore.recordFrame("0x06 Read", requestedBlocks, responded = true)
+            Log.i("KonamikU-Event", "KM_EVENT:HCEF_RX cmd=0x06 blocks=${requestedBlocks.size} responded=true")
             fireScanBroadcast()
             response
         }.getOrNull()
@@ -201,6 +204,7 @@ class EmuCard : HostNfcFService() {
         resp[1] = 0x09
         card.activeIdmBytes.copyInto(resp, 2)
         NfcDiagStore.recordFrame("0x08 Write", emptyList(), responded = true)
+        Log.i("KonamikU-Event", "KM_EVENT:HCEF_RX cmd=0x08 responded=true")
         return resp
     }
 

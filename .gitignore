@@ -12,3 +12,6 @@ version.properties
 # Local analysis scratch space (pulled .so dumps, probe projects)
 _nfcso/
 _mcp_probe/
+
+# ADB NFC diagnostic collector outputs
+konamiku-adb-diag-*

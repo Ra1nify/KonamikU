@@ -253,7 +253,7 @@ fun MainScreen(
             }
             suspend fun registerOnce(): Boolean = try {
                 val emulation = freshEmulation()
-                Log.critical("KonamikU", "registerOnce: emulation=$emulation")
+                Log.i("KonamikU", "registerOnce: emulation=$emulation")
                 if (emulation == null) return false
 
                 emulation.disableService(activity)
@@ -266,10 +266,10 @@ fun MainScreen(
                 }
 
                 val enableOk = emulation.enableService(activity, serviceComponent)
-                Log.critical("KonamikU", "registerOnce result: idmOk=$idmOk sysOk=$sysOk enableOk=$enableOk")
+                Log.i("KonamikU", "registerOnce result: idmOk=$idmOk sysOk=$sysOk enableOk=$enableOk")
                 idmOk && sysOk && enableOk
             } catch (e: Exception) {
-                Log.critical("KonamikU", "registerOnce failed: ${e.javaClass.simpleName}: ${e.message}")
+                Log.e("KonamikU", "registerOnce failed: ${e.javaClass.simpleName}: ${e.message}")
                 false
             }
 
@@ -288,6 +288,7 @@ fun MainScreen(
             }
             dataStore.saveActiveCardId(card.id)
             EmuCard.invalidateCard()
+            Log.i("KonamikU-Event", "KM_EVENT:CARD_ACTIVATED head=${config.idmHeadOverride} format=${config.responseFormat}")
             if (backgroundEmu) {
                 LiveUpdateManager.postActive(context, card.name, config)
             }
@@ -303,6 +304,7 @@ fun MainScreen(
             dataStore.saveActiveCardId(null)
             EmuCard.invalidateCard()
             LiveUpdateManager.cancel(context)
+            Log.i("KonamikU-Event", "KM_EVENT:CARD_DEACTIVATED")
         }
     }
 

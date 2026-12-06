@@ -285,25 +285,16 @@ fun ReorderableConverter(
                     focusRequester = focusRequester
                 )
 
-                Button(
+                DsButton(
+                    text = "Convert",
                     onClick = ::doConvert,
-                    enabled = canConvert,
-                    shape = AppTokens.shapes.control,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
-                ) {
-                    Icon(
-                        imageVector = DsIcons.swap(),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(KonamikuSpacing.sm))
-                    Text(
-                        text = "Convert",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
+                        .height(48.dp),
+                    enabled = canConvert,
+                    style = DsButtonStyle.Primary,
+                    icon = DsIcons.swap()
+                )
 
                 order.drop(1).forEach { idx ->
                     FieldItem(

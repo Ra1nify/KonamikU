@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -35,6 +36,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -61,12 +63,14 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -80,6 +84,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.itos.coui.backdrop.rememberCouiBackdrop
+import com.itos.coui.button.Button as CouiButton
+import com.itos.coui.button.CouiButtonDefaults
+import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.chip.ChipTab as CouiChipTab
 import com.itos.coui.chip.ChipTabRow as CouiChipTabRow
 import com.itos.coui.chip.CouiChipTabItem
@@ -815,10 +822,13 @@ fun DsInputDialog(
             )
         }
         DesignSystem.COUI -> {
+            val state = remember(value.text) { TextFieldState(value.text) }
+            LaunchedEffect(state.text) {
+                onValueChange(TextFieldValue(state.text.toString()))
+            }
             CouiInputDialog(
                 modifier = modifier,
-                value = value,
-                onValueChange = onValueChange,
+                state = state,
                 onDismissRequest = onDismissRequest,
                 clearContentDescription = "Clear",
                 title = title,
@@ -1314,6 +1324,90 @@ fun DsSearchBar(
                 cancelText = cancelText,
                 clearDescription = cancelText,
                 backdrop = backdrop
+            )
+        }
+    }
+}
+
+enum class DsButtonStyle { Primary, Secondary, Text }
+
+@Composable
+fun DsButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    style: DsButtonStyle = DsButtonStyle.Primary,
+    icon: ImageVector? = null,
+    accentColor: Color? = null
+) {
+    when (LocalDesignSystem.current) {
+        DesignSystem.MATERIAL_YOU -> {
+            val content: @Composable RowScope.() -> Unit = {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(text = text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            when (style) {
+                DsButtonStyle.Primary -> Button(
+                    onClick = onClick,
+                    modifier = modifier,
+                    enabled = enabled,
+                    shape = AppTokens.shapes.control,
+                    content = content
+                )
+                DsButtonStyle.Secondary -> FilledTonalButton(
+                    onClick = onClick,
+                    modifier = modifier,
+                    enabled = enabled,
+                    shape = AppTokens.shapes.control,
+                    content = content
+                )
+                DsButtonStyle.Text -> TextButton(
+                    onClick = onClick,
+                    modifier = modifier,
+                    enabled = enabled,
+                    content = content
+                )
+            }
+        }
+        DesignSystem.COUI -> {
+            val couiStyle = when (style) {
+                DsButtonStyle.Primary -> CouiButtonStyle.Primary
+                DsButtonStyle.Secondary -> CouiButtonStyle.Secondary
+                DsButtonStyle.Text -> CouiButtonStyle.Transparent
+            }
+            val colors = when {
+                accentColor != null && style == DsButtonStyle.Primary ->
+                    CouiButtonDefaults.primaryColors(accentColor)
+                accentColor != null && style == DsButtonStyle.Secondary ->
+                    CouiButtonDefaults.secondaryColors().copy(
+                        content = accentColor,
+                        disabledContent = accentColor.copy(alpha = 0.38f)
+                    )
+                accentColor != null && style == DsButtonStyle.Text ->
+                    CouiButtonDefaults.transparentColors().copy(
+                        content = accentColor,
+                        disabledContent = accentColor.copy(alpha = 0.38f)
+                    )
+                style == DsButtonStyle.Primary -> CouiButtonDefaults.primaryColors()
+                style == DsButtonStyle.Secondary -> CouiButtonDefaults.secondaryColors()
+                else -> CouiButtonDefaults.transparentColors()
+            }
+            val minWidth = if (style == DsButtonStyle.Text) 56.dp else 80.dp
+            CouiButton(
+                modifier = modifier.widthIn(min = minWidth),
+                text = text,
+                onClick = onClick,
+                enabled = enabled,
+                style = couiStyle,
+                colors = colors
             )
         }
     }

@@ -15,7 +15,7 @@
 
 /*
  * Mirrors KonamikuLog's levels: 0 none, 1 error, 2 warning, 3 info,
- * 4 debug, 5 verbose. INFO/WARN below are the only levels bridge.c uses.
+ * 4 debug, 5 verbose. NONE stays completely silent.
  */
 static atomic_int g_log_level = 0;
 #define SHOULD_LOG(level) (atomic_load(&g_log_level) >= (level))
@@ -23,6 +23,8 @@ static atomic_int g_log_level = 0;
     __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__); } while (0)
 #define LOGW(...) do { if (SHOULD_LOG(2)) \
     __android_log_print(ANDROID_LOG_WARN, TAG, __VA_ARGS__); } while (0)
+#define LOGE(...) do { if (SHOULD_LOG(1)) \
+    __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__); } while (0)
 
 /* Target PMm: 00 F1 00 00 00 01 43 00 (KONAMI reader compatible). */
 static const uint8_t TARGET_PMM[8] = {
@@ -253,12 +255,12 @@ static int install_at_locked(struct hook_target *target, void *addr, const char 
     int state = stub != NULL ? HOOK_STATE_INSTALLED : HOOK_STATE_HOOK_FAILED;
     atomic_store(&target->state, state);
     if (stub != NULL) {
-        __android_log_print(ANDROID_LOG_INFO, TAG, "hook %s live in %s @ %p, orig=%p",
-                            target->symbol, object, addr,
-                            __atomic_load_n(&target->orig, __ATOMIC_ACQUIRE));
+        LOGI("hook %s live in %s @ %p, orig=%p",
+             target->symbol, object, addr,
+             __atomic_load_n(&target->orig, __ATOMIC_ACQUIRE));
     } else {
-        __android_log_print(ANDROID_LOG_WARN, TAG, "hook %s failed in %s @ %p: %d - %s",
-                            target->symbol, object, addr, err, shadowhook_to_errmsg(err));
+        LOGW("hook %s failed in %s @ %p: %d - %s",
+             target->symbol, object, addr, err, shadowhook_to_errmsg(err));
     }
     return state;
 }
@@ -464,8 +466,8 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
      * shadowhook_get_init_errno() accessor is declared in newer headers but is
      * NOT exported by the published 2.0.1 .so, so do not call it here. */
     int init_ret = shadowhook_init(SHADOWHOOK_MODE_UNIQUE, false);
-    __android_log_print(ANDROID_LOG_INFO, TAG, "shadowhook_init=%d (%s), mode=%d",
-                        init_ret, shadowhook_to_errmsg(init_ret), shadowhook_get_mode());
+    LOGI("shadowhook_init=%d (%s), mode=%d",
+         init_ret, shadowhook_to_errmsg(init_ret), shadowhook_get_mode());
     /* Hook calls below pass SHADOWHOOK_HOOK_WITH_UNIQUE_MODE explicitly, so a
      * different process-wide default mode cannot change our proxy contract. */
 
@@ -475,25 +477,25 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
                 env, cls, g_native_methods,
                 sizeof(g_native_methods) / sizeof(g_native_methods[0]));
         if (ret != JNI_OK) {
-            __android_log_print(ANDROID_LOG_ERROR, TAG, "RegisterNatives failed: %d", ret);
+            LOGE("RegisterNatives failed: %d", ret);
         } else {
-            __android_log_print(ANDROID_LOG_INFO, TAG, "natives registered");
+            LOGI("natives registered");
         }
         g_on_state = (*env)->GetMethodID(env, cls, "onNativePmmState", "(I)V");
         if (g_on_state == NULL) {
             (*env)->ExceptionClear(env);
-            __android_log_print(ANDROID_LOG_ERROR, TAG, "onNativePmmState(I)V not found");
+            LOGE("onNativePmmState(I)V not found");
         }
         (*env)->DeleteLocalRef(env, cls);
     } else {
-        __android_log_print(ANDROID_LOG_ERROR, TAG, "KonamikuModule class not found from library loader");
+        LOGE("KonamikuModule class not found from library loader");
     }
 
     if (init_ret == 0) {
         /* Register before the first lookup so no NCI library slips between. */
         int cb = shadowhook_register_dl_init_callback(NULL, on_dl_init, NULL);
-        __android_log_print(ANDROID_LOG_INFO, TAG, "dl_init callback=%d (%s)",
-                            cb, shadowhook_to_errmsg(cb));
+        LOGI("dl_init callback=%d (%s)",
+             cb, shadowhook_to_errmsg(cb));
         try_install_hooks();
     }
     return JNI_VERSION_1_6;

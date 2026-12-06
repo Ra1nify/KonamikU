@@ -42,6 +42,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.ui.components.DsAlertDialog
 import org.cf0x.konamiku.ui.components.DsBottomSheet
+import org.cf0x.konamiku.ui.components.DsButton
+import org.cf0x.konamiku.ui.components.DsButtonStyle
 import org.cf0x.konamiku.ui.components.DsDivider
 import org.cf0x.konamiku.ui.components.DsGroup
 import org.cf0x.konamiku.ui.components.DsItem
@@ -285,8 +287,10 @@ fun SettingsUpdateGroup(
                     ) {
                         val changelog = currentChangelog
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            TextButton(
+                            DsButton(
+                                text = stringResource(R.string.oobe_previous),
                                 enabled = changelog?.previous_changelog != null && !loadingPage,
+                                style = DsButtonStyle.Text,
                                 onClick = {
                                     loadingPage = true
                                     scope.launch {
@@ -299,9 +303,11 @@ fun SettingsUpdateGroup(
                                         loadingPage = false
                                     }
                                 }
-                            ) { Text(stringResource(R.string.oobe_previous)) }
-                            TextButton(
+                            )
+                            DsButton(
+                                text = stringResource(R.string.oobe_next),
                                 enabled = changelog?.next_changelog != null && !loadingPage,
+                                style = DsButtonStyle.Text,
                                 onClick = {
                                     loadingPage = true
                                     scope.launch {
@@ -314,36 +320,44 @@ fun SettingsUpdateGroup(
                                         loadingPage = false
                                     }
                                 }
-                            ) { Text(stringResource(R.string.oobe_next)) }
+                            )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (resultUrl.isNotBlank()) {
-                                TextButton(onClick = {
-                                    showResultDialog = false
-                                    scope.launch {
-                                        val endpoints = UpdateManager.resolveEndpoints(dataStore)
-                                        if (!UpdateInstaller.canInstall(context)) {
-                                            UpdateInstaller.requestInstallPermission(context)
-                                            return@launch
+                                DsButton(
+                                    text = stringResource(R.string.setting_update_download),
+                                    style = DsButtonStyle.Primary,
+                                    onClick = {
+                                        showResultDialog = false
+                                        scope.launch {
+                                            val endpoints = UpdateManager.resolveEndpoints(dataStore)
+                                            if (!UpdateInstaller.canInstall(context)) {
+                                                UpdateInstaller.requestInstallPermission(context)
+                                                return@launch
+                                            }
+                                            val mirrored = endpoints.resolveDownloadUrl(resultUrl)
+                                            val direct = endpoints.directDownloadUrl(resultUrl)
+                                            lastDownload = Triple(mirrored, direct, resultMsg)
+                                            UpdateDownloadService.start(
+                                                context = context,
+                                                url = mirrored,
+                                                fallbackUrl = direct,
+                                                version = resultMsg
+                                            )
                                         }
-                                        val mirrored = endpoints.resolveDownloadUrl(resultUrl)
-                                        val direct = endpoints.directDownloadUrl(resultUrl)
-                                        lastDownload = Triple(mirrored, direct, resultMsg)
-                                        UpdateDownloadService.start(
-                                            context = context,
-                                            url = mirrored,
-                                            fallbackUrl = direct,
-                                            version = resultMsg
-                                        )
                                     }
-                                }) { Text(stringResource(R.string.setting_update_download)) }
-                                TextButton(onClick = { showResultDialog = false }) {
-                                    Text(stringResource(R.string.setting_update_later))
-                                }
+                                )
+                                DsButton(
+                                    text = stringResource(R.string.setting_update_later),
+                                    style = DsButtonStyle.Text,
+                                    onClick = { showResultDialog = false }
+                                )
                             } else {
-                                TextButton(onClick = { showResultDialog = false }) {
-                                    Text(stringResource(R.string.card_add_confirm))
-                                }
+                                DsButton(
+                                    text = stringResource(R.string.card_add_confirm),
+                                    style = DsButtonStyle.Primary,
+                                    onClick = { showResultDialog = false }
+                                )
                             }
                         }
                     }
@@ -602,7 +616,9 @@ private fun UpdateUrlEditor(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            TextButton(
+            DsButton(
+                text = stringResource(R.string.setting_update_latency),
+                style = DsButtonStyle.Text,
                 onClick = {
                     testingLatency = true
                     cooldown = 5
@@ -617,13 +633,19 @@ private fun UpdateUrlEditor(
                     }
                 },
                 enabled = !testingLatency && cooldown == 0
-            ) { Text(stringResource(R.string.setting_update_latency)) }
+            )
 
             Row(horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.card_add_cancel)) }
-                Button(onClick = { onSave(selectedMode) }, shape = AppTokens.shapes.control) {
-                    Text(stringResource(R.string.card_add_confirm))
-                }
+                DsButton(
+                    text = stringResource(R.string.card_add_cancel),
+                    onClick = onDismiss,
+                    style = DsButtonStyle.Text
+                )
+                DsButton(
+                    text = stringResource(R.string.card_add_confirm),
+                    onClick = { onSave(selectedMode) },
+                    style = DsButtonStyle.Primary
+                )
             }
         }
     }

@@ -25,6 +25,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import com.itos.coui.button.Button as CouiButton
+import com.itos.coui.button.CouiButtonDefaults
+import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.effect.SpotlightPreset
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -134,53 +137,23 @@ fun NfcCardItem(
                     )
                 },
                 trailing = {
-                    val touchMotion = rememberCouiTouchMotion(expanded = false)
-                    val pressMotion = rememberCouiPressMotion()
-                    val interactionSource = remember { MutableInteractionSource() }
-                    val (spotlightModifier, drawSpotlight) = rememberCouiSpotlight(
-                        interactive = true,
-                        preset = SpotlightPreset.OpaqueSmall1,
-                        dark = CouiTheme.isDark
-                    )
-                    val containerColor by animateColorAsState(
-                        targetValue = if (isActive) {
-                            CouiTheme.colorScheme.accent.copy(alpha = 0.14f)
-                        } else {
-                            CouiTheme.colorScheme.onSurface.copy(alpha = 0.06f)
-                        },
-                        label = "activate_btn_bg"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .graphicsLayer {
-                                translationX = touchMotion.translationX.value
-                                translationY = touchMotion.translationY.value
-                                val sX = touchMotion.scaleX.value + pressMotion.scale.value - 1f
-                                val sY = touchMotion.scaleY.value + pressMotion.scale.value - 1f
-                                scaleX = sX
-                                scaleY = sY
-                            }
-                            .clip(CircleShape)
-                            .background(containerColor)
-                            .then(spotlightModifier)
-                            .drawWithContent {
-                                drawContent()
-                                drawSpotlight?.invoke(this)
-                            }
-                            .couiTouchMotion(touchMotion, expanded = false)
-                            .couiPressMotion(pressMotion)
-                            .clickable(
-                                interactionSource = interactionSource,
-                                indication = null,
-                                onClick = onActivateClick
-                            ),
-                        contentAlignment = Alignment.Center
+                    val btnColors = if (isActive) {
+                        CouiButtonDefaults.primaryColors()
+                    } else {
+                        CouiButtonDefaults.secondaryColors().copy(
+                            content = CouiTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    CouiButton(
+                        modifier = Modifier.size(40.dp),
+                        onClick = onActivateClick,
+                        style = if (isActive) CouiButtonStyle.Primary else CouiButtonStyle.Secondary,
+                        colors = btnColors
                     ) {
                         CardActivateIcon(
                             iconId = card.activateIcon,
                             isActive = isActive,
-                            activeTint = CouiTheme.colorScheme.accent,
+                            activeTint = CouiTheme.colorScheme.onAccent,
                             inactiveTint = CouiTheme.colorScheme.onSurfaceVariant
                         )
                     }
