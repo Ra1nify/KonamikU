@@ -1,0 +1,83 @@
+name: Non-APAC HCE-F Device Survey
+description: Submit read-only NFC diagnostic data from a non-APAC (or unsupported) Android device to help map HCE-F compatibility.
+title: "[HCE-F Survey] <Brand Model> (<Region/ROM>)"
+labels: ["survey", "hcef-compat"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for contributing to the **KonamikU Non-APAC HCE-F Compatibility Survey**!
+        Before submitting, please run the read-only survey script in [`tools/hcef-survey/`](../../tree/main/tools/hcef-survey) (`collect-hcef-survey.bat` on Windows or `collect-hcef-survey.sh` on macOS/Linux) and attach the generated ZIP archive below.
+
+        - The script is **strictly read-only** on your phone (no files written or modified).
+        - Sensitive fields (`IDm`, `NFCID2`, `CPLC`, serial numbers, unrelated app logs) are redacted automatically, and you can inspect the ZIP contents before uploading.
+
+  - type: input
+    id: device_model
+    attributes:
+      label: Device Brand & Model
+      description: Example: Xiaomi 14 (CN), OnePlus 12 (EU), Google Pixel 8 (US), Samsung Galaxy S24 (Global)
+      placeholder: "e.g. Xiaomi 14 (23116PN5BC)"
+    validations:
+      required: true
+
+  - type: input
+    id: region_rom
+    attributes:
+      label: Purchase Region / ROM Version
+      description: Mention the hardware region (CN / Global / EEA / US / etc.) and OS/ROM version (e.g. HyperOS 2 / ColorOS 15 / OneUI 7 / LineageOS 22).
+      placeholder: "e.g. CN SKU, HyperOS 2.0 (Android 15)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: root_mode
+    attributes:
+      label: Survey Mode Used
+      description: Which mode did you choose when running the survey script?
+      options:
+        - Rootless (no su)
+        - Root (Magisk)
+        - Root (KernelSU)
+        - Root (APatch)
+        - Root (Other)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: native_hcef
+    attributes:
+      label: Does the device report android.hardware.nfc.hcef natively?
+      description: You can check `summary.json` (`has_hcef`) or `device_info.txt` inside the generated ZIP.
+      options:
+        - "No (missing android.hardware.nfc.hcef)"
+        - "Yes (already supports 02FE natively)"
+        - "Not sure"
+    validations:
+      required: true
+
+  - type: textarea
+    id: zip_attachment
+    attributes:
+      label: Survey ZIP Archive & Summary
+      description: Drag and drop your `konamiku-hcef-survey-YYYYMMDD-HHMMSS.zip` file here. Optionally paste `summary.json` below.
+      placeholder: "Drop your konamiku-hcef-survey-*.zip here..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional Notes (Optional)
+      description: Mention any prior tests (e.g., whether 02FE / KonamikU / eAMEMu / another HCE-F app was tried, or any NFC quirks on this ROM).
+      placeholder: "Optional notes..."
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirm_review
+    attributes:
+      label: Privacy Check
+      options:
+        - label: I understand this survey data will be publicly visible on this GitHub issue and I have reviewed or accept the automated redaction in the attached ZIP.
+          required: true

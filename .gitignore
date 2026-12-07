@@ -15,3 +15,4 @@ _mcp_probe/
 
 # ADB NFC diagnostic collector outputs
 konamiku-adb-diag-*
+konamiku-hcef-survey-*
