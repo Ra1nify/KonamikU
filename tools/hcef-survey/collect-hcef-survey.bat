@@ -74,6 +74,7 @@ function Redact-Text {
     }
     $t = [regex]::Replace($t, '(?i)(nfcid2|idm)(\s*[:=(]\s*)([0-9a-f]{4})[0-9a-f]{8}([0-9a-f]{4})\b', '$1$2$3********$4')
     $t = [regex]::Replace($t, '(?i)\b([0-9a-f]{4}/)([0-9a-f]{4})[0-9a-f]{8}([0-9a-f]{4})\b', '$1$2********$3')
+    $t = [regex]::Replace($t, '(?i)\b([0-9a-f]{4})[0-9a-f]{8}([0-9a-f]{4})(/ComponentInfo)', '$1********$2$3')
     $t = [regex]::Replace($t, '(?i)(spad0\s*[:=(]\s*)[0-9a-f]{32}\b', '$1<REDACTED_SPAD0>')
     $t = [regex]::Replace($t, '(?i)(cplc[^:=\r\n]*[:=]\s*)[0-9a-f ]{16,}', '$1<REDACTED_CPLC>')
     $t = [regex]::Replace($t, '(?i)(chip_?uid|die_?id|serialno|iccid|imei|meid|imsi)(\s*[:=]\s*)[A-Za-z0-9:_-]{6,}', '$1$2<REDACTED_ID>')

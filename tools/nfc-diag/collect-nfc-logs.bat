@@ -257,7 +257,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$work = $env:KM_WORKDIR; $zip = $env:KM_ZIP;" ^
   "$pids = @(); ($env:KM_NFC_PIDS + ' ' + $env:KM_APP_PIDS) -split '\s+' | ForEach-Object { if ($_ -match '^\d+$') { $pids += $_ } };" ^
   "$kw = '(?i)km_event|konamiku|nfcf|hcef|hce-f|felica|t3t|nfcservice|nfcc|nci|routingmanager|cardemulation|hostnfcf|enablednfcf|registeredt3t|nfcfcardemulation|libnfc|nxpnfc|stnfc|brcmnfc|oplusnfc|minfc|secnfc|lsposed|xposed|shadowhook|dexkit|sensf|pmm';" ^
-  "$redact = { param([string]$s) $s = [regex]::Replace($s, '(?i)(nfcid2|idm)(\s*[:=(]\s*)([0-9a-f]{4})[0-9a-f]{8}([0-9a-f]{4})\b', '$1$2$3********$4'); [regex]::Replace($s, '(?i)\b([0-9a-f]{4}/)([0-9a-f]{4})[0-9a-f]{8}([0-9a-f]{4})\b', '$1$2********$3') };" ^
+  "$redact = { param([string]$s) $s = [regex]::Replace($s, '(?i)(nfcid2|idm)(\s*[:=(]\s*)([0-9a-f]{4})[0-9a-f]{8}([0-9a-f]{4})\b', '$1$2$3********$4'); $s = [regex]::Replace($s, '(?i)\b([0-9a-f]{4}/)([0-9a-f]{4})[0-9a-f]{8}([0-9a-f]{4})\b', '$1$2********$3'); [regex]::Replace($s, '(?i)\b([0-9a-f]{4})[0-9a-f]{8}([0-9a-f]{4})(/ComponentInfo)', '$1********$2$3') };" ^
   "$raw = Join-Path $work '_raw_logcat.txt';" ^
   "$out = Join-Path $work 'nfc_logcat.txt';" ^
   "$lines = [System.Collections.Generic.List[string]]::new();" ^

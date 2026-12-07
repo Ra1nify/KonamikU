@@ -506,6 +506,7 @@ redact_stream() {
         -e "s|${SERIAL}|<REDACTED_SERIAL>|g" \
         -e 's/([Nn][Ff][Cc][Ii][Dd]2|[Ii][Dd][Mm])([[:space:]]*[:=(][[:space:]]*)([0-9A-Fa-f]{4})[0-9A-Fa-f]{8}([0-9A-Fa-f]{4})/\1\2\3********\4/g' \
         -e 's/([0-9A-Fa-f]{4}\/)([0-9A-Fa-f]{4})[0-9A-Fa-f]{8}([0-9A-Fa-f]{4})/\1\2********\3/g' \
+        -e 's/([0-9A-Fa-f]{4})[0-9A-Fa-f]{8}([0-9A-Fa-f]{4})(\/ComponentInfo)/\1********\2\3/g' \
         -e 's/([Ss][Pp][Aa][Dd]0[[:space:]]*[:=(][[:space:]]*)[0-9A-Fa-f]{32}/\1<REDACTED_SPAD0>/g' \
         -e 's/([Cc][Pp][Ll][Cc][^:=]*[:=][[:space:]]*)[0-9A-Fa-f ]{16,}/\1<REDACTED_CPLC>/g' \
         -e 's/([Cc]hip_?[Uu][Ii][Dd]|[Dd]ie_?[Ii][Dd]|[Ss]erial[Nn]o|[Ii][Cc][Cc][Ii][Dd]|[Ii][Mm][Ee][Ii]|[Mm][Ee][Ii][Dd]|[Ii][Mm][Ss][Ii])([[:space:]]*[:=][[:space:]]*)[A-Za-z0-9:_-]{6,}/\1\2<REDACTED_ID>/g' \

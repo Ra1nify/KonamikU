@@ -245,7 +245,8 @@ PID_LIST="$(printf '%s %s' "${NFC_PIDS}" "${APP_PIDS}" | tr -s ' ' | sed 's/^ //
 redact_stream() {
     sed -E \
         -e 's/([Nn][Ff][Cc][Ii][Dd]2|[Ii][Dd][Mm])([[:space:]]*[:=(][[:space:]]*)([0-9A-Fa-f]{4})[0-9A-Fa-f]{8}([0-9A-Fa-f]{4})/\1\2\3********\4/g' \
-        -e 's/([0-9A-Fa-f]{4}\/)([0-9A-Fa-f]{4})[0-9A-Fa-f]{8}([0-9A-Fa-f]{4})/\1\2********\3/g'
+        -e 's/([0-9A-Fa-f]{4}\/)([0-9A-Fa-f]{4})[0-9A-Fa-f]{8}([0-9A-Fa-f]{4})/\1\2********\3/g' \
+        -e 's/([0-9A-Fa-f]{4})[0-9A-Fa-f]{8}([0-9A-Fa-f]{4})(\/ComponentInfo)/\1********\2\3/g'
 }
 
 {
