@@ -10,7 +10,10 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -110,6 +113,11 @@ fun KonamikuTheme(
     }
     val typography = remember(effectiveExpressive) { getTypography(effectiveExpressive) }
 
+    // Switching design system or color mode swaps the theme wrapper below; moving the app
+    // content instead of recreating it keeps navigation, scroll and dialog state intact.
+    val currentContent by rememberUpdatedState(content)
+    val movableContent = remember { movableContentOf { currentContent() } }
+
     CompositionLocalProvider(
         LocalDesignSystem provides designSystem,
         LocalCouiMaterialStyle provides couiMaterialStyle,
@@ -127,10 +135,9 @@ fun KonamikuTheme(
                     typography = typography,
                     shapes = tokens.shapes.materialShapes
                 ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surface,
-                        content = content
-                    )
+                    Surface(color = MaterialTheme.colorScheme.surface) {
+                        movableContent()
+                    }
                 }
             }
             DesignSystem.COUI -> {
@@ -161,10 +168,9 @@ fun KonamikuTheme(
                                     LocalCouiContourGlowEnabled provides (couiMaterialStyle == CouiMaterialStyle.GLASS)
                                 ) {
                                     CouiMaterialPageRoot(usesBackdrop = couiMaterialStyle != CouiMaterialStyle.SOLID) {
-                                        Surface(
-                                            color = couiColors.background,
-                                            content = content
-                                        )
+                                        Surface(color = couiColors.background) {
+                                            movableContent()
+                                        }
                                     }
                                 }
                             }
@@ -192,10 +198,9 @@ fun KonamikuTheme(
                                     LocalCouiContourGlowEnabled provides (couiMaterialStyle == CouiMaterialStyle.GLASS)
                                 ) {
                                     CouiMaterialPageRoot(usesBackdrop = couiMaterialStyle != CouiMaterialStyle.SOLID) {
-                                        Surface(
-                                            color = couiDefaults.colorScheme.background,
-                                            content = content
-                                        )
+                                        Surface(color = couiDefaults.colorScheme.background) {
+                                            movableContent()
+                                        }
                                     }
                                 }
                             }
