@@ -32,6 +32,7 @@ import org.cf0x.konamiku.data.AppLocale
 import org.cf0x.konamiku.data.ColorSource
 import org.cf0x.konamiku.data.CouiColorMode
 import org.cf0x.konamiku.data.CouiMaterialStyle
+import org.cf0x.konamiku.data.MiuixColorMode
 import org.cf0x.konamiku.data.ThemeMode
 import org.cf0x.konamiku.nfc.FelicaListenOnly
 import org.cf0x.konamiku.notification.LiveUpdateManager
@@ -82,6 +83,7 @@ class MainActivity : ComponentActivity() {
             val storedDesignSystem by dataStore.designSystem.collectAsState(initial = null)
             val couiColorMode   by dataStore.couiColorMode.collectAsState(initial = CouiColorMode.NATIVE)
             val couiMaterialStyle by dataStore.couiMaterialStyle.collectAsState(initial = CouiMaterialStyle.BLUR)
+            val miuixColorMode  by dataStore.miuixColorMode.collectAsState(initial = MiuixColorMode.NATIVE)
             val designSystem = storedDesignSystem ?: return@setContent
             SideEffect { themeReady = true }
 
@@ -94,6 +96,7 @@ class MainActivity : ComponentActivity() {
                 designSystem  = designSystem,
                 couiColorMode = couiColorMode,
                 couiMaterialStyle = couiMaterialStyle,
+                miuixColorMode = miuixColorMode,
             ) {
                 MainLayout(dataStore = dataStore)
             }

@@ -269,7 +269,7 @@ fun SettingsLogLevelItem(
     )
     val currentLabel = options.firstOrNull { it.first == level }?.second ?: R.string.setting_log_none
 
-    if (LocalDesignSystem.current == DesignSystem.COUI) {
+    if (LocalDesignSystem.current != DesignSystem.MATERIAL_YOU) {
         val selectedIndex = options.indexOfFirst { it.first == level }.coerceAtLeast(0)
         SettingsDropdownRow(
             icon = DsIcons.log(),
@@ -343,7 +343,7 @@ fun SettingsOobeRerunItem(
         onConfirm = {
             showOobeDialog = false
             scope.launch {
-                dataStore.saveSetupVersion(-1L)
+                dataStore.requestSetupRerun()
                 (context as? Activity)?.let { act ->
                     act.finishAffinity()
                     act.startActivity(

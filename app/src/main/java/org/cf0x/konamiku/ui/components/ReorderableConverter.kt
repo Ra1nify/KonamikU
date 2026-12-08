@@ -20,6 +20,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +37,9 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -55,6 +60,9 @@ import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.textfield.TextField as CouiTextField
 import com.itos.coui.theme.CouiTheme
+import top.yukonga.miuix.kmp.basic.SmallTitle as MiuixSmallTitle
+import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.cf0x.konamiku.R
@@ -149,6 +157,132 @@ fun ReorderableConverter(
             runCatching { focusRequester.requestFocus() }
             focusPending = false
         }
+    }
+
+    if (LocalDesignSystem.current == DesignSystem.MIUIX) {
+        val clipboard = LocalClipboard.current
+        val scope = rememberCoroutineScope()
+
+        Column(modifier = modifier.fillMaxWidth()) {
+            MiuixSmallTitle(
+                text = stringResource(R.string.tools_id_converter_title),
+                insideMargin = androidx.compose.foundation.layout.PaddingValues(horizontal = 28.dp, vertical = 8.dp)
+            )
+
+            DsSegmentedControl(
+                items = fields.map { it.label },
+                selectedIndex = sourceIdx,
+                onSelectionChanged = { activateField(it) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            val currentFields by rememberUpdatedState(fields)
+            val sourceState = remember(sourceIdx) { TextFieldState(values[sourceIdx]) }
+            val sourceFilter = remember(sourceIdx) {
+                InputTransformation {
+                    val proposed = asCharSequence().toString()
+                    val filtered = currentFields[sourceIdx].filter(proposed)
+                    if (filtered != proposed) {
+                        val cursor = selection.end
+                        replace(0, length, filtered)
+                        placeCursorBeforeCharAt(cursor.coerceAtMost(length))
+                    }
+                }
+            }
+            LaunchedEffect(sourceState) {
+                snapshotFlow { sourceState.text.toString() }.collect { text ->
+                    if (text != values[sourceIdx]) {
+                        values[sourceIdx] = text
+                        clearResults()
+                    }
+                }
+            }
+            MiuixTextField(
+                state = sourceState,
+                label = fields[sourceIdx].placeholder,
+                useLabelAsPlaceholder = true,
+                inputTransformation = sourceFilter,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                textStyle = MiuixTheme.textStyles.body1.merge(MonospaceNumericStyle),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = fields[sourceIdx].keyboardType,
+                    capitalization = fields[sourceIdx].capitalization,
+                    imeAction = ImeAction.Done
+                ),
+                onKeyboardAction = { if (canConvert) doConvert() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            DsButton(
+                text = stringResource(R.string.tools_convert),
+                onClick = ::doConvert,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                enabled = canConvert,
+                style = DsButtonStyle.Primary
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            AnimatedContent(
+                targetState = displayOrder,
+                transitionSpec = { fadeIn(motion.fast()) togetherWith fadeOut(motion.fast()) },
+                label = "miuix_converter_reorder"
+            ) { order ->
+                val targets = order.drop(1)
+                DsGroup {
+                    targets.forEachIndexed { listIdx, idx ->
+                        var copied by remember(idx, values[idx]) { mutableStateOf(false) }
+                        val hasResult = isResult[idx] && values[idx].isNotEmpty()
+                        val summaryText = when {
+                            errors[idx] != null -> errors[idx]
+                            values[idx].isNotEmpty() && resultNotes[idx] != null ->
+                                "${values[idx]} (${resultNotes[idx]})"
+                            values[idx].isNotEmpty() -> values[idx]
+                            else -> "—"
+                        }
+                        DsItem(
+                            title = fields[idx].label,
+                            summary = summaryText,
+                            trailing = if (hasResult) {
+                                {
+                                    Icon(
+                                        imageVector = if (copied) DsIcons.check() else DsIcons.copy(),
+                                        contentDescription = stringResource(R.string.action_copy),
+                                        tint = MiuixTheme.colorScheme.primary
+                                    )
+                                }
+                            } else null,
+                            onClick = {
+                                if (hasResult) {
+                                    scope.launch {
+                                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("", values[idx])))
+                                        copied = true
+                                        delay(1600)
+                                        copied = false
+                                    }
+                                } else {
+                                    activateField(idx)
+                                }
+                            }
+                        )
+                        if (listIdx < targets.lastIndex) {
+                            DsDivider()
+                        }
+                    }
+                }
+            }
+        }
+        return
     }
 
     if (LocalDesignSystem.current == DesignSystem.COUI) {

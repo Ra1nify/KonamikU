@@ -105,9 +105,10 @@ fun ColorPickerWheel(
     }
 
     val isCoui = LocalDesignSystem.current == DesignSystem.COUI
+    val isSheetCompact = LocalDesignSystem.current != DesignSystem.MATERIAL_YOU
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
-    // CouiBottomSheet does not scroll vertically, so bound wheel size statically to fit with Hex row.
-    val wheelMaxSize = if (isCoui) {
+    // CouiBottomSheet and WindowBottomSheet benefit from a bounded wheel size so it fits with the Hex row.
+    val wheelMaxSize = if (isSheetCompact) {
         (screenHeightDp * 0.30f).dp.coerceIn(180.dp, 250.dp)
     } else {
         (screenHeightDp * 0.36f).dp.coerceIn(200.dp, 300.dp)
@@ -116,9 +117,9 @@ fun ColorPickerWheel(
     Column(
         modifier            = modifier
             .fillMaxWidth()
-            .then(if (isCoui) Modifier.padding(top = 4.dp) else Modifier),
+            .then(if (isSheetCompact) Modifier.padding(top = 4.dp) else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (isCoui) 12.dp else 16.dp)
+        verticalArrangement = Arrangement.spacedBy(if (isSheetCompact) 12.dp else 16.dp)
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -237,7 +238,7 @@ fun ColorPickerWheel(
             }
         }
 
-        if (LocalDesignSystem.current == DesignSystem.COUI) {
+        if (LocalDesignSystem.current != DesignSystem.MATERIAL_YOU) {
             var editHexOpen by remember { mutableStateOf(false) }
             // Seeded on open so the field keeps its text while the dialog animates out.
             var hexField by remember { mutableStateOf(TextFieldValue(hexInput)) }

@@ -10,15 +10,51 @@ import com.materialkolor.PaletteStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.cf0x.konamiku.R
+import org.cf0x.konamiku.util.SystemPropertyHelper
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 enum class NavigationMode { AUTO, BOTTOM, RAIL }
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class ColorSource { MONET, PRESET, CUSTOM }
-enum class DesignSystem { MATERIAL_YOU, COUI }
+enum class DesignSystem {
+    MATERIAL_YOU, COUI, MIUIX;
+
+    companion object {
+        private val MIUI_PROPS = listOf(
+            "ro.mi.os.version.name",
+            "ro.mi.os.version.code",
+            "ro.miui.ui.version.name",
+            "ro.miui.ui.version.code"
+        )
+
+        private val OPLUS_PROPS = listOf(
+            "ro.build.version.oplusrom",
+            "ro.build.version.opporom",
+            "ro.build.version.realmeui",
+            "ro.oxygen.version"
+        )
+
+        private val cachedDefault: DesignSystem by lazy {
+            detectFromProperties { key -> SystemPropertyHelper.get(key) }
+        }
+
+        /**
+         * Detects the initial default [DesignSystem] from ROM-level system properties
+         * (so Xiaomi/Oplus hardware running AOSP/custom ROMs still defaults to Material You).
+         */
+        internal fun detectFromProperties(getProp: (String) -> String): DesignSystem = when {
+            MIUI_PROPS.any { getProp(it).isNotBlank() } -> MIUIX
+            OPLUS_PROPS.any { getProp(it).isNotBlank() } -> COUI
+            else -> MATERIAL_YOU
+        }
+
+        fun defaultForDevice(): DesignSystem = cachedDefault
+    }
+}
 enum class CouiColorMode { NATIVE, ACCENT }
 enum class CouiMaterialStyle { SOLID, BLUR, GLASS }
+enum class MiuixColorMode { NATIVE, MONET }
 @Deprecated("Use per-card CardEmuConfig atomic flags instead")
 enum class EmuMode { NORMAL, COMPAT, NATIVE }
 enum class UpdateInterval(val millis: Long) {
@@ -90,6 +126,7 @@ class AppDataStore(private val context: Context) {
         val DESIGN_SYSTEM      = stringPreferencesKey("design_system")
         val COUI_COLOR_MODE    = stringPreferencesKey("coui_color_mode")
         val COUI_MATERIAL_STYLE = stringPreferencesKey("coui_material_style")
+        val MIUIX_COLOR_MODE   = stringPreferencesKey("miuix_color_mode")
         val SETUP_VERSION      = longPreferencesKey("setup_version")
         val UPDATE_GITHUB_BASE = stringPreferencesKey("update_github_base")
         val UPDATE_MIRROR_BASE = stringPreferencesKey("update_mirror_base")
@@ -153,9 +190,28 @@ class AppDataStore(private val context: Context) {
     val devModeOverride012eAvailable: Flow<Boolean> = context.dataStore.data.map { it[Keys.DEV_OVERRIDE_012E_AVAILABLE] ?: false }
     val themeExpressive: Flow<Boolean> = context.dataStore.data.map { it[Keys.THEME_EXPRESSIVE] ?: true }
 
-    val designSystem: Flow<DesignSystem> = context.dataStore.data.map { p ->
-        runCatching { DesignSystem.valueOf(p[Keys.DESIGN_SYSTEM] ?: "") }
-            .getOrDefault(DesignSystem.MATERIAL_YOU)
+    val designSystem: Flow<DesignSystem> = context.dataStore.data.map(::resolveDesignSystem)
+
+    private fun resolveDesignSystem(p: Preferences): DesignSystem {
+        val saved = p[Keys.DESIGN_SYSTEM]
+        return when {
+            saved != null -> runCatching { DesignSystem.valueOf(saved) }
+                .getOrDefault(DesignSystem.MATERIAL_YOU)
+            // First-run users (before OOBE completes) get a ROM-matched default;
+            // existing users who already finished OOBE without touching this setting keep Material You.
+            (p[Keys.SETUP_VERSION] ?: -1L) == -1L -> DesignSystem.defaultForDevice()
+            else -> DesignSystem.MATERIAL_YOU
+        }
+    }
+
+    /**
+     * Re-opens the setup wizard on next launch. The design system the user currently sees is
+     * pinned first: with no stored choice it is only implied by the setup version, and
+     * resetting that would otherwise switch the app to the ROM default.
+     */
+    suspend fun requestSetupRerun() = context.dataStore.edit {
+        if (it[Keys.DESIGN_SYSTEM] == null) it[Keys.DESIGN_SYSTEM] = resolveDesignSystem(it).name
+        it[Keys.SETUP_VERSION] = -1L
     }
 
     val couiColorMode: Flow<CouiColorMode> = context.dataStore.data.map { p ->
@@ -166,6 +222,11 @@ class AppDataStore(private val context: Context) {
     val couiMaterialStyle: Flow<CouiMaterialStyle> = context.dataStore.data.map { p ->
         runCatching { CouiMaterialStyle.valueOf(p[Keys.COUI_MATERIAL_STYLE] ?: "") }
             .getOrDefault(CouiMaterialStyle.BLUR)
+    }
+
+    val miuixColorMode: Flow<MiuixColorMode> = context.dataStore.data.map { p ->
+        runCatching { MiuixColorMode.valueOf(p[Keys.MIUIX_COLOR_MODE] ?: "") }
+            .getOrDefault(MiuixColorMode.NATIVE)
     }
 
     val paletteStyle: Flow<PaletteStyle> = context.dataStore.data.map { p ->
@@ -260,8 +321,12 @@ class AppDataStore(private val context: Context) {
 
     suspend fun saveThemeExpressive(v: Boolean) = context.dataStore.edit { it[Keys.THEME_EXPRESSIVE] = v }
     suspend fun saveDesignSystem(d: DesignSystem) = context.dataStore.edit { it[Keys.DESIGN_SYSTEM] = d.name }
+    suspend fun saveDesignSystemIfUnset(d: DesignSystem) = context.dataStore.edit {
+        if (it[Keys.DESIGN_SYSTEM] == null) it[Keys.DESIGN_SYSTEM] = d.name
+    }
     suspend fun saveCouiColorMode(m: CouiColorMode) = context.dataStore.edit { it[Keys.COUI_COLOR_MODE] = m.name }
     suspend fun saveCouiMaterialStyle(m: CouiMaterialStyle) = context.dataStore.edit { it[Keys.COUI_MATERIAL_STYLE] = m.name }
+    suspend fun saveMiuixColorMode(m: MiuixColorMode) = context.dataStore.edit { it[Keys.MIUIX_COLOR_MODE] = m.name }
 
     suspend fun savePaletteStyle(s: PaletteStyle) = context.dataStore.edit { it[Keys.PALETTE_STYLE] = paletteStyleKey(s) }
 

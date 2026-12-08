@@ -65,7 +65,9 @@
     <string name="setting_design_system">デザイン言語</string>
     <string name="setting_design_material_you">Material You</string>
     <string name="setting_design_coui">COUI-Kit</string>
+    <string name="setting_design_miuix">MIUIX</string>
     <string name="setting_coui_color_mode">COUI-Kit モード</string>
+    <string name="setting_miuix_color_mode">MIUIX モード</string>
     <string name="setting_coui_color_native">標準</string>
     <string name="setting_coui_color_accent">モネ</string>
     <string name="setting_theme_mode">テーマモード</string>

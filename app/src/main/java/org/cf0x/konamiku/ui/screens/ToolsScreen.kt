@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import org.cf0x.konamiku.ui.components.DsItemPosition
 import org.cf0x.konamiku.ui.components.LocalDsItemPosition
 import org.cf0x.konamiku.ui.components.dsVerticalScroll
+import org.cf0x.konamiku.ui.components.rememberDsTopAppBarScrollBehavior
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -50,6 +51,7 @@ import org.cf0x.konamiku.ui.components.LocalOuterBottomPadding
 import org.cf0x.konamiku.ui.components.ReorderableConverter
 import org.cf0x.konamiku.ui.theme.AppTokens
 import org.cf0x.konamiku.ui.theme.DsIcons
+import org.cf0x.konamiku.ui.theme.DsSemanticColors
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import org.cf0x.konamiku.util.AimeAccessCodeConverter
@@ -61,14 +63,18 @@ private val KONAMI_ALPHA = "0123456789ABCDEFGHJKLMNPRSTUWXYZ".toSet()
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToolsScreen() {
-    val isCoui = LocalDesignSystem.current == DesignSystem.COUI
+    val designSystem = LocalDesignSystem.current
+    val isCoui = designSystem == DesignSystem.COUI
+    val isMiuix = designSystem == DesignSystem.MIUIX
     val outerBottomPadding = LocalOuterBottomPadding.current
+    val topBarScrollBehavior = rememberDsTopAppBarScrollBehavior()
     DsScaffold(
         modifier = Modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets(0),
         topBar = {
             DsTopAppBar(
-                title = stringResource(R.string.nav_tools)
+                title = stringResource(R.string.nav_tools),
+                scrollBehavior = topBarScrollBehavior
             )
         }
     ) { innerPadding ->
@@ -76,34 +82,49 @@ fun ToolsScreen() {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .dsVerticalScroll(rememberScrollState())
+                .dsVerticalScroll(rememberScrollState(), topBarScrollBehavior = topBarScrollBehavior)
                 .padding(
-                    start = if (isCoui) 0.dp else KonamikuSpacing.lg,
-                    end = if (isCoui) 0.dp else KonamikuSpacing.lg,
-                    top = innerPadding.calculateTopPadding() + if (isCoui) 4.dp else KonamikuSpacing.md,
+                    start = if (isCoui || isMiuix) 0.dp else KonamikuSpacing.lg,
+                    end = if (isCoui || isMiuix) 0.dp else KonamikuSpacing.lg,
+                    top = innerPadding.calculateTopPadding() + if (isCoui || isMiuix) 4.dp else KonamikuSpacing.md,
                     bottom = bottomInset + KonamikuSpacing.md
                 )
         ) {
-            if (isCoui) {
+            if (isCoui || isMiuix) {
                 IdConverterPanel()
                 Spacer(Modifier.height(10.dp))
-                Column(
-                    modifier = Modifier
-                        .padding(horizontal = CouiPageDefaults.horizontalMargin)
-                        .fillMaxWidth()
-                        .clip(CouiPageDefaults.shape)
-                        .background(CouiTheme.colorScheme.card)
-                ) {
-                    DsItem(
-                        title = stringResource(R.string.tools_converter_tip),
-                        icon = {
-                            Icon(
-                                imageVector = DsIcons.info(),
-                                contentDescription = null,
-                                tint = CouiTheme.colorScheme.accent
-                            )
-                        }
-                    )
+                if (isCoui) {
+                    Column(
+                        modifier = Modifier
+                            .padding(horizontal = CouiPageDefaults.horizontalMargin)
+                            .fillMaxWidth()
+                            .clip(CouiPageDefaults.shape)
+                            .background(CouiTheme.colorScheme.card)
+                    ) {
+                        DsItem(
+                            title = stringResource(R.string.tools_converter_tip),
+                            icon = {
+                                Icon(
+                                    imageVector = DsIcons.info(),
+                                    contentDescription = null,
+                                    tint = CouiTheme.colorScheme.accent
+                                )
+                            }
+                        )
+                    }
+                } else {
+                    DsGroup {
+                        DsItem(
+                            title = stringResource(R.string.tools_converter_tip),
+                            icon = {
+                                Icon(
+                                    imageVector = DsIcons.info(),
+                                    contentDescription = null,
+                                    tint = DsSemanticColors.itemIcon()
+                                )
+                            }
+                        )
+                    }
                 }
                 Spacer(Modifier.height(14.dp))
             } else {
@@ -176,13 +197,13 @@ fun ToolsScreen() {
                 Spacer(Modifier.height(KonamikuSpacing.xl))
             }
 
-            ToolsDiagnosticsPanel(isCoui = isCoui)
+            ToolsDiagnosticsPanel(isGroupedDs = isCoui || isMiuix)
         }
     }
 }
 
 @Composable
-private fun ToolsDiagnosticsPanel(isCoui: Boolean) {
+private fun ToolsDiagnosticsPanel(isGroupedDs: Boolean) {
     val tlvSnapshot by NfcDiagStore.tlvSnapshot.collectAsState()
     val frames by NfcDiagStore.frames.collectAsState()
 
@@ -195,7 +216,7 @@ private fun ToolsDiagnosticsPanel(isCoui: Boolean) {
         "${frame.timestamp} · ${frame.command} [$blocksText]"
     }
 
-    if (isCoui) {
+    if (isGroupedDs) {
         val hasContentToClear = tlvSnapshot != null || frames.isNotEmpty()
         DsGroup(title = stringResource(R.string.tools_diag_title)) {
             CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.First) {
@@ -238,7 +259,7 @@ private fun ToolsDiagnosticsPanel(isCoui: Boolean) {
                             Icon(
                                 imageVector = DsIcons.delete(),
                                 contentDescription = null,
-                                tint = CouiTheme.colorScheme.accent
+                                tint = DsSemanticColors.itemIcon()
                             )
                         },
                         onClick = { NfcDiagStore.clear() }

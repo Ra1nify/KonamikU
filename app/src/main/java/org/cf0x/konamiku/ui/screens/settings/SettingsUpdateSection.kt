@@ -81,8 +81,16 @@ import org.cf0x.konamiku.ui.components.dsClickable
 import org.cf0x.konamiku.ui.components.rememberCouiDialogMaterialAndBackdrop
 import org.cf0x.konamiku.ui.theme.AppTokens
 import org.cf0x.konamiku.ui.theme.DsIcons
+import org.cf0x.konamiku.ui.theme.DsSemanticColors
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator as MiuixInfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator as MiuixLinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
 private fun updateErrorMessages(): Map<UpdateFailure?, String> = mapOf(
@@ -150,13 +158,16 @@ fun SettingsUpdateGroup(
             kind = DsTextKind.Body
         )
         Spacer(Modifier.height(KonamikuSpacing.md))
-        if (LocalDesignSystem.current == DesignSystem.COUI) {
-            DsProgressIndicator(
+        when (LocalDesignSystem.current) {
+            DesignSystem.COUI -> DsProgressIndicator(
                 progress = downloadState.percent / 100f,
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             )
-        } else {
-            LinearProgressIndicator(
+            DesignSystem.MIUIX -> MiuixLinearProgressIndicator(
+                progress = { downloadState.percent / 100f },
+                modifier = Modifier.fillMaxWidth()
+            )
+            DesignSystem.MATERIAL_YOU -> LinearProgressIndicator(
                 progress = { downloadState.percent / 100f },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -208,7 +219,7 @@ fun SettingsUpdateGroup(
     var loadingPage by remember { mutableStateOf(false) }
     var latestMirrorPrefix by remember { mutableStateOf("") }
 
-    // Shared by the COUI and Material You result dialogs.
+    // Shared by the COUI, MIUIX and Material You result dialogs.
     fun loadChangelogPage(url: String) {
         loadingPage = true
         scope.launch {
@@ -363,6 +374,140 @@ fun SettingsUpdateGroup(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    } else if (LocalDesignSystem.current == DesignSystem.MIUIX) {
+        val dialogTitle = when {
+            checking -> stringResource(R.string.oobe_checking)
+            resultIsError -> stringResource(R.string.oobe_check_failed)
+            resultUrl.isNotBlank() -> stringResource(R.string.setting_update_new_title)
+            else -> stringResource(R.string.setting_update_no_update)
+        }
+        val dialogSummary = when {
+            checking -> null
+            resultIsError -> resultMsg.ifBlank { unknownError }
+            resultUrl.isNotBlank() -> stringResource(R.string.setting_update_new_msg, resultMsg)
+            currentChangelog == null -> stringResource(R.string.setting_update_no_update)
+            else -> null
+        }
+        WindowDialog(
+            show = showResultDialog,
+            title = dialogTitle,
+            summary = dialogSummary,
+            onDismissRequest = { if (!checking && !loadingPage) showResultDialog = false }
+        ) {
+            if (checking) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = KonamikuSpacing.lg),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    MiuixInfiniteProgressIndicator()
+                }
+            } else {
+                val changelog = currentChangelog
+                val maxH = LocalConfiguration.current.screenHeightDp * 0.45f
+                Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)) {
+                    if (!resultIsError && changelog != null) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = maxH.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)
+                        ) {
+                            MiuixText(
+                                text = "${changelog.version_name} · ${changelog.date}",
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            )
+                            changelog.commits.forEach { commit ->
+                                val rawTitle = commit.title.trim('\n', ' ', '|')
+                                val rawBody = commit.body.trim('\n', ' ', '|')
+                                val commitTitle = rawTitle.ifBlank {
+                                    rawBody.lineSequence().firstOrNull()?.trim().orEmpty()
+                                }
+                                val commitBody = if (rawTitle.isNotBlank()) rawBody
+                                else rawBody.lineSequence().drop(1).joinToString("\n").trim()
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MiuixTheme.colorScheme.surfaceVariant)
+                                        .padding(KonamikuSpacing.md),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    if (commitTitle.isNotBlank()) {
+                                        MiuixText(
+                                            text = commitTitle,
+                                            style = MiuixTheme.textStyles.body2,
+                                            color = MiuixTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    if (commitBody.isNotBlank()) {
+                                        MiuixText(
+                                            text = commitBody,
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (!resultIsError && (changelog?.previous_changelog != null || changelog?.next_changelog != null)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            changelog.previous_changelog?.let { prevUrl ->
+                                MiuixTextButton(
+                                    text = stringResource(R.string.oobe_previous),
+                                    enabled = !loadingPage,
+                                    onClick = { loadChangelogPage(prevUrl) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            changelog.next_changelog?.let { nextUrl ->
+                                MiuixTextButton(
+                                    text = stringResource(R.string.oobe_next),
+                                    enabled = !loadingPage,
+                                    onClick = { loadChangelogPage(nextUrl) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (resultUrl.isNotBlank()) {
+                            MiuixTextButton(
+                                text = stringResource(R.string.setting_update_later),
+                                enabled = !loadingPage,
+                                onClick = { showResultDialog = false },
+                                modifier = Modifier.weight(1f)
+                            )
+                            MiuixTextButton(
+                                text = stringResource(R.string.setting_update_download),
+                                enabled = !loadingPage,
+                                colors = MiuixButtonDefaults.textButtonColorsPrimary(),
+                                onClick = { startUpdateDownload() },
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            MiuixTextButton(
+                                text = stringResource(R.string.card_add_confirm),
+                                enabled = !loadingPage,
+                                colors = MiuixButtonDefaults.textButtonColorsPrimary(),
+                                onClick = { showResultDialog = false },
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }
@@ -544,7 +689,7 @@ fun SettingsUpdateGroup(
                 )
             },
             {
-                if (LocalDesignSystem.current == DesignSystem.COUI) {
+                if (LocalDesignSystem.current != DesignSystem.MATERIAL_YOU) {
                     val selectedIndex = intervalOptions.indexOfFirst { it.first == interval }.coerceAtLeast(0)
                     SettingsDropdownRow(
                         icon = DsIcons.schedule(),
@@ -608,7 +753,7 @@ fun SettingsUpdateGroup(
                 }
             },
             {
-                if (LocalDesignSystem.current == DesignSystem.COUI) {
+                if (LocalDesignSystem.current != DesignSystem.MATERIAL_YOU) {
                     SettingsActionRow(
                         icon = DsIcons.link(),
                         title = stringResource(R.string.setting_update_urls),
@@ -860,7 +1005,7 @@ private fun CouiUpdateUrlSheet(
                         Icon(
                             imageVector = DsIcons.refresh(),
                             contentDescription = null,
-                            tint = CouiTheme.colorScheme.accent
+                            tint = DsSemanticColors.itemIcon()
                         )
                     },
                     enabled = !testingLatency && cooldown == 0,

@@ -51,6 +51,7 @@ import com.itos.coui.segmentbutton.SegmentedControl as CouiSegmentedControl
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.system.StatusDetector
@@ -118,23 +119,25 @@ fun StatusIndicatorBar(
         }
     }
 
-    val isCoui = LocalDesignSystem.current == DesignSystem.COUI
+    val designSystem = LocalDesignSystem.current
+    val isCoui = designSystem == DesignSystem.COUI
+    val isMiuix = designSystem == DesignSystem.MIUIX
     val hcefLabel = stringResource(R.string.status_nfc)
 
-    if (isCoui) {
+    if (isCoui || isMiuix) {
         Column(
             modifier = modifier
                 .fillMaxWidth()
                 .padding(vertical = KonamikuSpacing.sm),
             verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)
         ) {
-            CouiSegmentedControl(
+            DsSegmentedControl(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = CouiPageDefaults.horizontalMargin),
-                labels = listOf(hcefLabel, rootSlotLabel, xposedSlotLabel),
+                    .padding(horizontal = if (isCoui) CouiPageDefaults.horizontalMargin else 12.dp),
+                items = listOf(hcefLabel, rootSlotLabel, xposedSlotLabel),
                 selectedIndex = expanded.ordinal,
-                onSelected = { idx ->
+                onSelectionChanged = { idx ->
                     StatusPanel.entries.getOrNull(idx)?.let(onPanelToggle)
                 }
             )
@@ -536,12 +539,27 @@ private fun DetailRow(active: Boolean, label: String, detail: String) {
 }
 
 @Composable
-private fun CouiStatusValue(text: String, color: Color = CouiTheme.colorScheme.onSurfaceVariant) {
-    CouiText(
-        text = text,
-        kind = CouiTextKind.ItemValue,
-        color = color
-    )
+private fun CouiStatusValue(text: String, color: Color = Color.Unspecified) {
+    val resolvedColor = if (color != Color.Unspecified) {
+        color
+    } else if (LocalDesignSystem.current == DesignSystem.COUI) {
+        CouiTheme.colorScheme.onSurfaceVariant
+    } else {
+        MiuixTheme.colorScheme.onSurfaceVariantSummary
+    }
+    if (LocalDesignSystem.current == DesignSystem.COUI) {
+        CouiText(
+            text = text,
+            kind = CouiTextKind.ItemValue,
+            color = resolvedColor
+        )
+    } else {
+        DsText(
+            text = text,
+            kind = DsTextKind.Summary,
+            color = resolvedColor
+        )
+    }
 }
 
 @Composable
@@ -554,11 +572,15 @@ private fun CouiStatusDetailItems(
     val panel = expanded ?: return
     val unavailable = stringResource(R.string.status_unavailable)
     val none = stringResource(R.string.status_none)
-    val accent = CouiTheme.colorScheme.accent
+    val itemIconTint = DsSemanticColors.itemIcon()
     val okColor = DsSemanticColors.success()
     val warnColor = DsSemanticColors.warning()
     val errColor = DsSemanticColors.destructive()
-    val neutralColor = CouiTheme.colorScheme.onSurfaceVariant
+    val neutralColor = if (LocalDesignSystem.current == DesignSystem.COUI) {
+        CouiTheme.colorScheme.onSurfaceVariant
+    } else {
+        MiuixTheme.colorScheme.onSurfaceVariantSummary
+    }
 
     Column {
         when (panel) {
@@ -612,7 +634,7 @@ private fun CouiStatusDetailItems(
                 CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Last) {
                     DsItem(
                         title = stringResource(R.string.dialog_nfc_enable_title),
-                        icon = { Icon(DsIcons.refresh(), contentDescription = null, tint = accent) },
+                        icon = { Icon(DsIcons.refresh(), contentDescription = null, tint = itemIconTint) },
                         showArrow = true,
                         onClick = { viewModel.onNfcLongPress() }
                     )
@@ -650,7 +672,7 @@ private fun CouiStatusDetailItems(
                 CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Last) {
                     DsItem(
                         title = stringResource(R.string.dialog_nfc_restart_title),
-                        icon = { Icon(DsIcons.refresh(), contentDescription = null, tint = accent) },
+                        icon = { Icon(DsIcons.refresh(), contentDescription = null, tint = itemIconTint) },
                         showArrow = true,
                         onClick = { viewModel.onRootLongPress() }
                     )
@@ -728,7 +750,7 @@ private fun CouiStatusDetailItems(
                 CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Last) {
                     DsItem(
                         title = stringResource(R.string.dialog_xposed_refresh_title),
-                        icon = { Icon(DsIcons.refresh(), contentDescription = null, tint = accent) },
+                        icon = { Icon(DsIcons.refresh(), contentDescription = null, tint = itemIconTint) },
                         showArrow = true,
                         onClick = { viewModel.onXposedLongPress() }
                     )

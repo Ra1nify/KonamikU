@@ -73,7 +73,7 @@ object DsIcons {
 
     @Composable
     private fun pickLucide(m3: ImageVector, lucideResId: Int): ImageVector =
-        if (LocalDesignSystem.current == DesignSystem.COUI) {
+        if (LocalDesignSystem.current != DesignSystem.MATERIAL_YOU) {
             ImageVector.vectorResource(lucideResId)
         } else {
             m3

@@ -65,7 +65,9 @@
     <string name="setting_design_system">Langage visuel</string>
     <string name="setting_design_material_you">Material You</string>
     <string name="setting_design_coui">COUI-Kit</string>
+    <string name="setting_design_miuix">MIUIX</string>
     <string name="setting_coui_color_mode">Mode COUI-Kit</string>
+    <string name="setting_miuix_color_mode">Mode MIUIX</string>
     <string name="setting_coui_color_native">Natifs</string>
     <string name="setting_coui_color_accent">Monet</string>
     <string name="setting_theme_mode">Mode thème</string>
