@@ -325,6 +325,7 @@ fun ReorderableConverter(
                 modifier = Modifier
                     .padding(horizontal = CouiPageDefaults.horizontalMargin)
                     .fillMaxWidth()
+                    .couiCardLayer()
                     .clip(CouiPageDefaults.shape)
                     .background(CouiTheme.colorScheme.card)
             ) {
@@ -375,6 +376,7 @@ fun ReorderableConverter(
                     modifier = Modifier
                         .padding(horizontal = CouiPageDefaults.horizontalMargin)
                         .fillMaxWidth()
+                        .couiCardLayer()
                         .clip(CouiPageDefaults.shape)
                         .background(CouiTheme.colorScheme.card)
                 ) {

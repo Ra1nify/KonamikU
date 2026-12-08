@@ -66,10 +66,16 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -84,10 +90,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
@@ -186,6 +196,7 @@ import org.cf0x.konamiku.ui.theme.LocalCouiMaterialStyle
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import org.cf0x.konamiku.ui.theme.LocalExpressiveMode
 import org.cf0x.konamiku.ui.theme.LocalMiuixDarkTheme
+import kotlin.math.roundToInt
 
 val LocalOuterBottomPadding = compositionLocalOf { 0.dp }
 
@@ -245,30 +256,15 @@ fun DsScaffold(
                 content = content
             )
         }
-        DesignSystem.COUI -> {
-            CouiScaffold(
-                modifier = modifier,
-                topBar = topBar,
-                bottomBar = bottomBar,
-                containerColor = CouiTheme.colorScheme.background,
-                windowInsets = contentWindowInsets,
-                floatingActionButton = if (floatingActionButton != null) {
-                    { floatingActionButton() }
-                } else null,
-                content = { innerPadding ->
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        content(innerPadding)
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = innerPadding.calculateBottomPadding())
-                        ) {
-                            snackbarHost()
-                        }
-                    }
-                }
-            )
-        }
+        DesignSystem.COUI -> CouiDsScaffold(
+            modifier = modifier,
+            topBar = topBar,
+            bottomBar = bottomBar,
+            snackbarHost = snackbarHost,
+            floatingActionButton = floatingActionButton,
+            contentWindowInsets = contentWindowInsets,
+            content = content
+        )
         DesignSystem.MIUIX -> {
             MiuixScaffold(
                 modifier = modifier,
@@ -280,6 +276,150 @@ fun DsScaffold(
                 contentWindowInsets = contentWindowInsets,
                 content = content
             )
+        }
+    }
+}
+
+/** Bars a nested COUI [DsScaffold] hands to the enclosing one; see [CouiDsScaffold]. */
+@Stable
+private class CouiNestedBars {
+    var topBar: @Composable () -> Unit by mutableStateOf({})
+    var floatingActionButton: (@Composable () -> Unit)? by mutableStateOf(null)
+
+    /** Horizontal span of the nested scaffold in root coordinates; width 0 until placed. */
+    var left by mutableFloatStateOf(0f)
+    var width by mutableIntStateOf(0)
+}
+
+@Stable
+private class CouiScaffoldHost {
+    val nested = mutableStateListOf<CouiNestedBars>()
+
+    /** Root x of the host body, which shares its origin with the bar slots. */
+    var bodyLeft by mutableFloatStateOf(0f)
+}
+
+private class CouiHostScope(val host: CouiScaffoldHost, val contentPadding: PaddingValues)
+
+private val LocalCouiHostScope = staticCompositionLocalOf<CouiHostScope?> { null }
+
+/**
+ * COUI's Scaffold records its whole body into an offscreen backdrop layer for its bars, so a
+ * screen scaffold nested in the navigation scaffold re-rendered a second full-window layer on
+ * every frame. Only the outermost COUI scaffold is a real Scaffold: a nested one registers its
+ * top bar and FAB there (the most recently entered screen owns the slots) and lays out its
+ * content with the outer scaffold's padding, so the bars sample a single backdrop source. The
+ * hosted bars keep the nested scaffold's horizontal span, e.g. beside a navigation rail.
+ */
+@Composable
+private fun CouiDsScaffold(
+    modifier: Modifier,
+    topBar: @Composable () -> Unit,
+    bottomBar: @Composable () -> Unit,
+    snackbarHost: @Composable () -> Unit,
+    floatingActionButton: (@Composable () -> Unit)?,
+    contentWindowInsets: WindowInsets,
+    content: @Composable (PaddingValues) -> Unit
+) {
+    val scope = LocalCouiHostScope.current
+    if (scope != null) {
+        val bars = remember { CouiNestedBars() }
+        SideEffect {
+            bars.topBar = topBar
+            bars.floatingActionButton = floatingActionButton
+        }
+        DisposableEffect(scope.host) {
+            scope.host.nested += bars
+            onDispose { scope.host.nested -= bars }
+        }
+        CouiScaffoldBody(
+            modifier = modifier.onGloballyPositioned {
+                bars.left = it.positionInRoot().x
+                bars.width = it.size.width
+            },
+            padding = scope.contentPadding,
+            snackbarHost = snackbarHost,
+            content = content
+        )
+        return
+    }
+
+    val host = remember { CouiScaffoldHost() }
+    val hosted = host.nested.lastOrNull()
+    val hostedFab = hosted?.floatingActionButton
+    CouiScaffold(
+        modifier = modifier,
+        topBar = if (hosted != null) {
+            { CouiHostedSpan(hosted, host) { hosted.topBar() } }
+        } else {
+            topBar
+        },
+        bottomBar = bottomBar,
+        containerColor = CouiTheme.colorScheme.background,
+        windowInsets = contentWindowInsets,
+        floatingActionButton = when {
+            hostedFab != null -> {
+                { CouiHostedSpan(hosted, host) { hostedFab() } }
+            }
+            hosted == null && floatingActionButton != null -> {
+                { floatingActionButton() }
+            }
+            else -> null
+        },
+        content = { innerPadding ->
+            val hostScope = remember(host, innerPadding) { CouiHostScope(host, innerPadding) }
+            CompositionLocalProvider(LocalCouiHostScope provides hostScope) {
+                CouiScaffoldBody(
+                    modifier = Modifier.onGloballyPositioned { host.bodyLeft = it.positionInRoot().x },
+                    padding = innerPadding,
+                    snackbarHost = snackbarHost,
+                    content = content
+                )
+            }
+        }
+    )
+}
+
+/** Lays a hosted bar over the nested scaffold's horizontal span; full width until it is placed. */
+@Composable
+private fun CouiHostedSpan(
+    bars: CouiNestedBars,
+    host: CouiScaffoldHost,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = Modifier.layout { measurable, constraints ->
+            val width = bars.width.coerceAtMost(constraints.maxWidth)
+            if (width <= 0) {
+                val placeable = measurable.measure(constraints)
+                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            } else {
+                val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                layout(constraints.maxWidth, placeable.height) {
+                    placeable.place((bars.left - host.bodyLeft).roundToInt(), 0)
+                }
+            }
+        }
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun CouiScaffoldBody(
+    modifier: Modifier,
+    padding: PaddingValues,
+    snackbarHost: @Composable () -> Unit,
+    content: @Composable (PaddingValues) -> Unit
+) {
+    Box(modifier = modifier.fillMaxSize()) {
+        content(padding)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = padding.calculateBottomPadding())
+        ) {
+            snackbarHost()
         }
     }
 }
@@ -709,7 +849,7 @@ fun DsGroup(
         }
         DesignSystem.COUI -> {
             CouiGroup(
-                modifier = modifier,
+                modifier = modifier.couiCardLayer(),
                 title = title,
                 footer = footer,
                 colors = CouiPageDefaults.themeColors(),
@@ -1783,6 +1923,17 @@ fun Modifier.dsVerticalScroll(
         .verticalScroll(state = state, overscrollEffect = null, enabled = enabled)
     DesignSystem.MATERIAL_YOU -> this.verticalScroll(state = state, enabled = enabled)
 }
+
+private val CouiCardLayer = Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+
+/**
+ * Puts a scrolling COUI card that clips to a smooth-corner [CouiShape] into its own layer; apply
+ * it outside the clip. Skia rasterizes an anti-aliased path clip on the CPU and uploads it again
+ * whenever the card moves on screen, up to ~1 ms of RenderThread time per visible card on every
+ * scrolled frame. Inside the layer the clip stays in layer space, so scrolling only recomposites
+ * the cached card.
+ */
+fun Modifier.couiCardLayer(): Modifier = this then CouiCardLayer
 
 @Composable
 fun Modifier.dsClickable(
