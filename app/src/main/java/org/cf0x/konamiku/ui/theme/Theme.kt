@@ -212,14 +212,18 @@ fun KonamikuTheme(
     }
 }
 
-/** Provides menu backdrop sampling when COUI material style uses blur or glass. */
+/**
+ * Provides menu backdrop sampling when COUI material style uses blur or glass. The page root is
+ * an opaque Surface, so the window source only goes offscreen while a menu, dialog or sheet
+ * samples it instead of re-rendering a full-window layer on every frame.
+ */
 @Composable
 private fun CouiMaterialPageRoot(
     usesBackdrop: Boolean,
     content: @Composable () -> Unit
 ) {
     if (usesBackdrop) {
-        ProvideCouiMenuBackdrop { backdropModifier ->
+        ProvideCouiMenuBackdrop(isolateContent = false) { backdropModifier ->
             Box(modifier = Modifier.fillMaxSize().then(backdropModifier)) {
                 content()
             }

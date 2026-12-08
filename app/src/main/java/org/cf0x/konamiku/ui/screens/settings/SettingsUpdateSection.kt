@@ -341,8 +341,10 @@ fun SettingsUpdateGroup(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(CouiShape(14.dp))
-                                    .background(CouiTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                                    .background(
+                                        CouiTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+                                        CouiShape(14.dp)
+                                    )
                                     .padding(KonamikuSpacing.md),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
