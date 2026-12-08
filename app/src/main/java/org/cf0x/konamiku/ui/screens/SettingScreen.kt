@@ -137,7 +137,6 @@ fun SettingScreen(dataStore: AppDataStore) {
     val outerBottomPadding = LocalOuterBottomPadding.current
     DsScaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = if (isCoui) CouiTheme.colorScheme.background else MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0),
         topBar = {
             DsTopAppBar(

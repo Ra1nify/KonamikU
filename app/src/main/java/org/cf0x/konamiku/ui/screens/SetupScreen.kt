@@ -262,8 +262,7 @@ fun SetupScreen(dataStore: AppDataStore) {
                     }
                 }
             }
-        },
-        containerColor = if (isCoui) CouiTheme.colorScheme.background else MaterialTheme.colorScheme.surface
+        }
     ) { innerPadding ->
         HorizontalPager(
             state      = pagerState,
