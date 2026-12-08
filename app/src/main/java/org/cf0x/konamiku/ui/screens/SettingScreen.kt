@@ -330,79 +330,77 @@ fun SettingScreen(dataStore: AppDataStore) {
         }
     }
 
-    if (showPmmRestartDialog) {
-        DsAlertDialog(
-            onDismissRequest = { showPmmRestartDialog = false },
-            title = stringResource(R.string.setting_pmm_title),
-            message = stringResource(R.string.setting_pmm_restart_msg),
-            confirmText = stringResource(R.string.card_add_confirm),
-            onConfirm = {
-                showPmmRestartDialog = false
-                pmmEnabled = pendingPmmValue
-                scope.launch {
-                    dataStore.savePmmEnabled(pendingPmmValue)
-                    val result = NfcRestart.restart(context) { step, oldPid, newPid ->
-                        withContext(Dispatchers.Main) {
-                            when (step) {
-                                NfcRestart.Step.KILL_PROCESS -> if (oldPid != null) {
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.toast_nfc_pid_killed, oldPid.toString()),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                                NfcRestart.Step.ENABLE_NFC -> Toast.makeText(
+    DsAlertDialog(
+        visible = showPmmRestartDialog,
+        onDismissRequest = { showPmmRestartDialog = false },
+        title = stringResource(R.string.setting_pmm_title),
+        message = stringResource(R.string.setting_pmm_restart_msg),
+        confirmText = stringResource(R.string.card_add_confirm),
+        onConfirm = {
+            showPmmRestartDialog = false
+            pmmEnabled = pendingPmmValue
+            scope.launch {
+                dataStore.savePmmEnabled(pendingPmmValue)
+                val result = NfcRestart.restart(context) { step, oldPid, newPid ->
+                    withContext(Dispatchers.Main) {
+                        when (step) {
+                            NfcRestart.Step.KILL_PROCESS -> if (oldPid != null) {
+                                Toast.makeText(
                                     context,
-                                    context.getString(R.string.toast_nfc_service_refreshed),
+                                    context.getString(R.string.toast_nfc_pid_killed, oldPid.toString()),
                                     Toast.LENGTH_SHORT
                                 ).show()
-                                NfcRestart.Step.CLEAR_CACHE -> Toast.makeText(
-                                    context,
-                                    context.getString(R.string.toast_nfc_restarting),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                NfcRestart.Step.DONE -> if (newPid != null && newPid != oldPid && oldPid != null) {
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.toast_nfc_pid_restarted, newPid.toString()),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                                else -> {}
                             }
-                        }
-                    }
-
-                    if (result is NfcRestart.Result.KillFailed) {
-                        dataStore.savePmmEnabled(!pendingPmmValue)
-                        pmmEnabled = !pendingPmmValue
-                        withContext(Dispatchers.Main) {
-                            Toast.makeText(
+                            NfcRestart.Step.ENABLE_NFC -> Toast.makeText(
                                 context,
-                                context.getString(R.string.toast_nfc_restart_failed, result.pid.toString()),
+                                context.getString(R.string.toast_nfc_service_refreshed),
                                 Toast.LENGTH_SHORT
                             ).show()
+                            NfcRestart.Step.CLEAR_CACHE -> Toast.makeText(
+                                context,
+                                context.getString(R.string.toast_nfc_restarting),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            NfcRestart.Step.DONE -> if (newPid != null && newPid != oldPid && oldPid != null) {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.toast_nfc_pid_restarted, newPid.toString()),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                            else -> {}
                         }
-                        return@launch
-                    }
-
-                    if (!result.proxyReachable) {
-                        showNfcRestartCompleteDialog = true
                     }
                 }
-            },
-            dismissText = stringResource(R.string.card_add_cancel)
-        )
-    }
 
-    if (showNfcRestartCompleteDialog) {
-        RestartAppDialog(
-            onConfirm = {
-                showNfcRestartCompleteDialog = false
-                context.restartApp()
+                if (result is NfcRestart.Result.KillFailed) {
+                    dataStore.savePmmEnabled(!pendingPmmValue)
+                    pmmEnabled = !pendingPmmValue
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.toast_nfc_restart_failed, result.pid.toString()),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    return@launch
+                }
+
+                if (!result.proxyReachable) {
+                    showNfcRestartCompleteDialog = true
+                }
             }
-        )
-    }
+        },
+        dismissText = stringResource(R.string.card_add_cancel)
+    )
+
+    RestartAppDialog(
+        visible = showNfcRestartCompleteDialog,
+        onConfirm = {
+            showNfcRestartCompleteDialog = false
+            context.restartApp()
+        }
+    )
 }
 
 @Composable
