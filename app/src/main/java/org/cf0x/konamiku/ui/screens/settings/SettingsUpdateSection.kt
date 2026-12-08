@@ -207,6 +207,38 @@ fun SettingsUpdateGroup(
     var loadingPage by remember { mutableStateOf(false) }
     var latestMirrorPrefix by remember { mutableStateOf("") }
 
+    // Shared by the COUI and Material You result dialogs.
+    fun loadChangelogPage(url: String) {
+        loadingPage = true
+        scope.launch {
+            val finalUrl = if (latestMirrorPrefix.isNotBlank()) {
+                "${latestMirrorPrefix.trimEnd('/')}/${url.trimStart('/')}"
+            } else url
+            UpdateChecker.fetchChangelog(finalUrl)?.let { currentChangelog = it }
+            loadingPage = false
+        }
+    }
+
+    fun startUpdateDownload() {
+        showResultDialog = false
+        scope.launch {
+            val endpoints = UpdateManager.resolveEndpoints(dataStore)
+            if (!UpdateInstaller.canInstall(context)) {
+                UpdateInstaller.requestInstallPermission(context)
+                return@launch
+            }
+            val mirrored = endpoints.resolveDownloadUrl(resultUrl)
+            val direct = endpoints.directDownloadUrl(resultUrl)
+            lastDownload = Triple(mirrored, direct, resultMsg)
+            UpdateDownloadService.start(
+                context = context,
+                url = mirrored,
+                fallbackUrl = direct,
+                version = resultMsg
+            )
+        }
+    }
+
     if (LocalDesignSystem.current == DesignSystem.COUI) {
         val (dialogMaterial, windowBackdrop) = rememberCouiDialogMaterialAndBackdrop()
         CouiLoadingDialog(
@@ -235,34 +267,14 @@ fun SettingsUpdateGroup(
                     CouiDialogAction(
                         text = stringResource(R.string.oobe_previous),
                         enabled = !loadingPage,
-                        onClick = {
-                            loadingPage = true
-                            scope.launch {
-                                val finalUrl = if (latestMirrorPrefix.isNotBlank()) {
-                                    "${latestMirrorPrefix.trimEnd('/')}/${prevUrl.trimStart('/')}"
-                                } else prevUrl
-                                val prev = UpdateChecker.fetchChangelog(finalUrl)
-                                if (prev != null) currentChangelog = prev
-                                loadingPage = false
-                            }
-                        }
+                        onClick = { loadChangelogPage(prevUrl) }
                     )
                 },
                 changelog?.next_changelog?.let { nextUrl ->
                     CouiDialogAction(
                         text = stringResource(R.string.oobe_next),
                         enabled = !loadingPage,
-                        onClick = {
-                            loadingPage = true
-                            scope.launch {
-                                val finalUrl = if (latestMirrorPrefix.isNotBlank()) {
-                                    "${latestMirrorPrefix.trimEnd('/')}/${nextUrl.trimStart('/')}"
-                                } else nextUrl
-                                val next = UpdateChecker.fetchChangelog(finalUrl)
-                                if (next != null) currentChangelog = next
-                                loadingPage = false
-                            }
-                        }
+                        onClick = { loadChangelogPage(nextUrl) }
                     )
                 }
             )
@@ -277,25 +289,7 @@ fun SettingsUpdateGroup(
                         text = stringResource(R.string.setting_update_download),
                         enabled = !loadingPage,
                         style = CouiDialogActionStyle.Primary,
-                        onClick = {
-                            showResultDialog = false
-                            scope.launch {
-                                val endpoints = UpdateManager.resolveEndpoints(dataStore)
-                                if (!UpdateInstaller.canInstall(context)) {
-                                    UpdateInstaller.requestInstallPermission(context)
-                                    return@launch
-                                }
-                                val mirrored = endpoints.resolveDownloadUrl(resultUrl)
-                                val direct = endpoints.directDownloadUrl(resultUrl)
-                                lastDownload = Triple(mirrored, direct, resultMsg)
-                                UpdateDownloadService.start(
-                                    context = context,
-                                    url = mirrored,
-                                    fallbackUrl = direct,
-                                    version = resultMsg
-                                )
-                            }
-                        }
+                        onClick = { startUpdateDownload() }
                     )
                 )
             } else {
@@ -470,35 +464,13 @@ fun SettingsUpdateGroup(
                                 text = stringResource(R.string.oobe_previous),
                                 enabled = changelog?.previous_changelog != null && !loadingPage,
                                 style = DsButtonStyle.Text,
-                                onClick = {
-                                    loadingPage = true
-                                    scope.launch {
-                                        val url = changelog!!.previous_changelog!!
-                                        val finalUrl = if (latestMirrorPrefix.isNotBlank()) {
-                                            "${latestMirrorPrefix.trimEnd('/')}/${url.trimStart('/')}"
-                                        } else url
-                                        val prev = UpdateChecker.fetchChangelog(finalUrl)
-                                        if (prev != null) currentChangelog = prev
-                                        loadingPage = false
-                                    }
-                                }
+                                onClick = { changelog?.previous_changelog?.let { loadChangelogPage(it) } }
                             )
                             DsButton(
                                 text = stringResource(R.string.oobe_next),
                                 enabled = changelog?.next_changelog != null && !loadingPage,
                                 style = DsButtonStyle.Text,
-                                onClick = {
-                                    loadingPage = true
-                                    scope.launch {
-                                        val url = changelog!!.next_changelog!!
-                                        val finalUrl = if (latestMirrorPrefix.isNotBlank()) {
-                                            "${latestMirrorPrefix.trimEnd('/')}/${url.trimStart('/')}"
-                                        } else url
-                                        val next = UpdateChecker.fetchChangelog(finalUrl)
-                                        if (next != null) currentChangelog = next
-                                        loadingPage = false
-                                    }
-                                }
+                                onClick = { changelog?.next_changelog?.let { loadChangelogPage(it) } }
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -506,25 +478,7 @@ fun SettingsUpdateGroup(
                                 DsButton(
                                     text = stringResource(R.string.setting_update_download),
                                     style = DsButtonStyle.Primary,
-                                    onClick = {
-                                        showResultDialog = false
-                                        scope.launch {
-                                            val endpoints = UpdateManager.resolveEndpoints(dataStore)
-                                            if (!UpdateInstaller.canInstall(context)) {
-                                                UpdateInstaller.requestInstallPermission(context)
-                                                return@launch
-                                            }
-                                            val mirrored = endpoints.resolveDownloadUrl(resultUrl)
-                                            val direct = endpoints.directDownloadUrl(resultUrl)
-                                            lastDownload = Triple(mirrored, direct, resultMsg)
-                                            UpdateDownloadService.start(
-                                                context = context,
-                                                url = mirrored,
-                                                fallbackUrl = direct,
-                                                version = resultMsg
-                                            )
-                                        }
-                                    }
+                                    onClick = { startUpdateDownload() }
                                 )
                                 DsButton(
                                     text = stringResource(R.string.setting_update_later),
