@@ -323,4 +323,8 @@
     <string name="setting_language_zh_hk" translatable="false">繁體中文（香港）</string>
     <string name="setting_language_zh_tw" translatable="false">繁體中文（台灣）</string>
     <string name="tile_label" translatable="false">KonamikU</string>
+    <string name="tools_convert">변환</string>
+    <string name="action_copy">복사</string>
+    <string name="card_idm_format">16자리 Hex</string>
+    <string name="update_unknown_error">알 수 없는 오류</string>
 </resources>

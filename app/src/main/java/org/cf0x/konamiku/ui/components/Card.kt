@@ -163,7 +163,7 @@ fun NfcCardItem(
                 CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Middle) {
                     DsItem(
                         title = stringResource(R.string.tools_label_idm),
-                        summary = "16 Hex",
+                        summary = stringResource(R.string.card_idm_format),
                         trailing = {
                             SelectionContainer {
                                 BasicText(
@@ -365,7 +365,7 @@ fun NfcCardItem(
                                 color = primaryTextColor
                             )
                             Text(
-                                text = "16 Hex",
+                                text = stringResource(R.string.card_idm_format),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = secondaryTextColor
                             )
