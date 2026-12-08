@@ -71,9 +71,11 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,6 +84,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -827,6 +830,7 @@ internal fun rememberCouiSheetMaterialAndBackdrop(): Pair<CouiDialogMaterial?, C
 
 @Composable
 fun DsAlertDialog(
+    visible: Boolean,
     onDismissRequest: () -> Unit,
     confirmText: String,
     onConfirm: () -> Unit,
@@ -839,6 +843,7 @@ fun DsAlertDialog(
     onDismiss: (() -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null
 ) {
+    if (!visible) return
     when (LocalDesignSystem.current) {
         DesignSystem.MATERIAL_YOU -> {
             AlertDialog(
@@ -927,8 +932,13 @@ fun DsAlertDialog(
     }
 }
 
+/**
+ * Single-line text input dialog. [inputFilter] maps every proposed text to the accepted
+ * text, or null to reject the edit; it runs before [onValueChange] in every design system.
+ */
 @Composable
 fun DsInputDialog(
+    visible: Boolean,
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
     onDismissRequest: () -> Unit,
@@ -940,8 +950,10 @@ fun DsInputDialog(
     onDismiss: () -> Unit = onDismissRequest,
     message: String? = null,
     placeholder: String? = null,
-    confirmEnabled: Boolean = true
+    confirmEnabled: Boolean = true,
+    inputFilter: ((String) -> String?)? = null
 ) {
+    if (!visible) return
     when (LocalDesignSystem.current) {
         DesignSystem.MATERIAL_YOU -> {
             AlertDialog(
@@ -956,7 +968,14 @@ fun DsInputDialog(
                         }
                         OutlinedTextField(
                             value = value,
-                            onValueChange = onValueChange,
+                            onValueChange = { next ->
+                                val filter = inputFilter
+                                if (filter == null) {
+                                    onValueChange(next)
+                                } else {
+                                    filter(next.text)?.let { onValueChange(next.copy(text = it)) }
+                                }
+                            },
                             placeholder = placeholder?.let { { Text(it) } },
                             singleLine = true,
                             shape = AppTokens.shapes.control,
@@ -978,19 +997,7 @@ fun DsInputDialog(
         }
         DesignSystem.COUI -> {
             val (dialogMaterial, windowBackdrop) = rememberCouiDialogMaterialAndBackdrop()
-            val state = remember { TextFieldState(value.text) }
-            LaunchedEffect(value.text) {
-                if (state.text.toString() != value.text) {
-                    state.edit { replace(0, length, value.text) }
-                }
-            }
-            LaunchedEffect(state) {
-                snapshotFlow { state.text.toString() }.collect { text ->
-                    if (text != value.text) {
-                        onValueChange(value.copy(text = text))
-                    }
-                }
-            }
+            val state = rememberDsInputState(visible, value, onValueChange)
             CouiInputDialog(
                 modifier = modifier,
                 state = state,
@@ -1000,6 +1007,7 @@ fun DsInputDialog(
                 placeholder = placeholder,
                 material = dialogMaterial,
                 backdrop = windowBackdrop,
+                inputTransformation = rememberDsInputTransformation(inputFilter),
                 confirmAction = CouiDialogAction(
                     text = confirmText,
                     onClick = onConfirm,
@@ -1012,6 +1020,52 @@ fun DsInputDialog(
                     style = CouiDialogActionStyle.Secondary
                 )
             )
+        }
+    }
+}
+
+/**
+ * Text buffer of a [DsInputDialog]: a fresh [TextFieldState] per opening (callers seed [value]
+ * when they open the dialog) whose edits are reported through [onValueChange].
+ */
+@Composable
+private fun rememberDsInputState(
+    visible: Boolean,
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit
+): TextFieldState {
+    val currentValue by rememberUpdatedState(value)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val state = remember(visible) { TextFieldState(value.text, TextRange(value.text.length)) }
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { text ->
+            if (text != currentValue.text) {
+                currentOnValueChange(TextFieldValue(text, TextRange(text.length)))
+            }
+        }
+    }
+    return state
+}
+
+/**
+ * Applies a [DsInputDialog] input filter inside the text field's own edit, so rejected or
+ * rewritten input never reaches the buffer, however fast it arrives.
+ */
+@Composable
+private fun rememberDsInputTransformation(inputFilter: ((String) -> String?)?): InputTransformation {
+    val currentFilter by rememberUpdatedState(inputFilter)
+    return remember {
+        InputTransformation {
+            val filter = currentFilter ?: return@InputTransformation
+            val proposed = asCharSequence().toString()
+            val accepted = filter(proposed)
+            if (accepted == null) {
+                revertAllChanges()
+            } else if (accepted != proposed) {
+                val cursor = selection.end
+                replace(0, length, accepted)
+                placeCursorBeforeCharAt(cursor.coerceAtMost(length))
+            }
         }
     }
 }

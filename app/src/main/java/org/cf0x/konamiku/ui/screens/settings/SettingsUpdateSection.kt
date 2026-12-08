@@ -137,71 +137,69 @@ fun SettingsUpdateGroup(
         UpdateInterval.DAY_7 to stringResource(R.string.setting_update_interval_7d)
     )
 
-    if (downloadState.phase == UpdateDownloadService.Phase.DOWNLOADING) {
-        DsAlertDialog(
-            onDismissRequest = {},
-            title = stringResource(R.string.update_title),
-            confirmText = stringResource(R.string.update_cancel),
-            onConfirm = { UpdateDownloadService.cancel(context) }
-        ) {
-            DsText(
-                text = stringResource(R.string.update_downloading, downloadState.percent),
-                kind = DsTextKind.Body
-            )
-            Spacer(Modifier.height(KonamikuSpacing.md))
-            if (LocalDesignSystem.current == DesignSystem.COUI) {
-                DsProgressIndicator(
-                    progress = downloadState.percent / 100f,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                )
-            } else {
-                LinearProgressIndicator(
-                    progress = { downloadState.percent / 100f },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-    } else if (downloadState.phase == UpdateDownloadService.Phase.INSTALLING) {
-        DsAlertDialog(
-            onDismissRequest = {},
-            title = stringResource(R.string.update_title),
-            message = stringResource(R.string.update_installing),
-            confirmText = stringResource(R.string.update_cancel),
-            onConfirm = { UpdateDownloadService.cancel(context) }
+    DsAlertDialog(
+        visible = downloadState.phase == UpdateDownloadService.Phase.DOWNLOADING,
+        onDismissRequest = {},
+        title = stringResource(R.string.update_title),
+        confirmText = stringResource(R.string.update_cancel),
+        onConfirm = { UpdateDownloadService.cancel(context) }
+    ) {
+        DsText(
+            text = stringResource(R.string.update_downloading, downloadState.percent),
+            kind = DsTextKind.Body
         )
+        Spacer(Modifier.height(KonamikuSpacing.md))
+        if (LocalDesignSystem.current == DesignSystem.COUI) {
+            DsProgressIndicator(
+                progress = downloadState.percent / 100f,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
+        } else {
+            LinearProgressIndicator(
+                progress = { downloadState.percent / 100f },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
+    DsAlertDialog(
+        visible = downloadState.phase == UpdateDownloadService.Phase.INSTALLING,
+        onDismissRequest = {},
+        title = stringResource(R.string.update_title),
+        message = stringResource(R.string.update_installing),
+        confirmText = stringResource(R.string.update_cancel),
+        onConfirm = { UpdateDownloadService.cancel(context) }
+    )
 
-    if (downloadState.phase == UpdateDownloadService.Phase.FAILED) {
-        DsAlertDialog(
-            onDismissRequest = { UpdateDownloadService.consumeFailure() },
-            title = stringResource(R.string.update_install_failed),
-            message = downloadState.message ?: stringResource(R.string.update_install_failed_desc),
-            confirmText = stringResource(R.string.update_retry),
-            confirmEnabled = lastDownload != null,
-            onConfirm = {
-                val req = lastDownload ?: return@DsAlertDialog
-                UpdateDownloadService.consumeFailure()
-                UpdateDownloadService.start(context, req.first, req.second, req.third)
-            },
-            dismissText = stringResource(R.string.update_dismiss),
-            onDismiss = { UpdateDownloadService.consumeFailure() }
-        ) {
-            val url = downloadState.sourceUrl
-            if (!url.isNullOrBlank()) {
-                DsButton(
-                    text = stringResource(R.string.update_open_browser),
-                    style = DsButtonStyle.Text,
-                    onClick = {
-                        UpdateDownloadService.consumeFailure()
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        }
+    DsAlertDialog(
+        visible = downloadState.phase == UpdateDownloadService.Phase.FAILED,
+        onDismissRequest = { UpdateDownloadService.consumeFailure() },
+        title = stringResource(R.string.update_install_failed),
+        message = downloadState.message ?: stringResource(R.string.update_install_failed_desc),
+        confirmText = stringResource(R.string.update_retry),
+        confirmEnabled = lastDownload != null,
+        onConfirm = {
+            val req = lastDownload ?: return@DsAlertDialog
+            UpdateDownloadService.consumeFailure()
+            UpdateDownloadService.start(context, req.first, req.second, req.third)
+        },
+        dismissText = stringResource(R.string.update_dismiss),
+        onDismiss = { UpdateDownloadService.consumeFailure() }
+    ) {
+        val url = downloadState.sourceUrl
+        if (!url.isNullOrBlank()) {
+            DsButton(
+                text = stringResource(R.string.update_open_browser),
+                style = DsButtonStyle.Text,
+                onClick = {
+                    UpdateDownloadService.consumeFailure()
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
                     }
-                )
-            }
+                }
+            )
         }
     }
 
