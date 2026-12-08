@@ -14,6 +14,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
@@ -31,7 +32,6 @@ import org.cf0x.konamiku.data.AppLocale
 import org.cf0x.konamiku.data.ColorSource
 import org.cf0x.konamiku.data.CouiColorMode
 import org.cf0x.konamiku.data.CouiMaterialStyle
-import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.data.ThemeMode
 import org.cf0x.konamiku.nfc.FelicaListenOnly
 import org.cf0x.konamiku.notification.LiveUpdateManager
@@ -55,10 +55,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // Keep the splash until the window has laid out, so a cold start never
-        // flashes a blank frame between the splash icon and the Compose UI.
+        // Keep the splash until the window has laid out and the stored design system has
+        // been read, so a cold start never flashes a blank frame or a different theme
+        // between the splash icon and the Compose UI.
         var firstFrameDrawn = false
-        splash.setKeepOnScreenCondition { !firstFrameDrawn }
+        var themeReady = false
+        splash.setKeepOnScreenCondition { !firstFrameDrawn || !themeReady }
         window.decorView.post { firstFrameDrawn = true }
 
         dataStore    = AppDataStore(applicationContext)
@@ -77,9 +79,11 @@ class MainActivity : ComponentActivity() {
             val presetColor     by dataStore.presetColor.collectAsState(initial = Color(0xFF6750A4))
             val themeExpressive by dataStore.themeExpressive.collectAsState(initial = true)
             val paletteStyle    by dataStore.paletteStyle.collectAsState(initial = PaletteStyle.TonalSpot)
-            val designSystem    by dataStore.designSystem.collectAsState(initial = DesignSystem.MATERIAL_YOU)
+            val storedDesignSystem by dataStore.designSystem.collectAsState(initial = null)
             val couiColorMode   by dataStore.couiColorMode.collectAsState(initial = CouiColorMode.NATIVE)
             val couiMaterialStyle by dataStore.couiMaterialStyle.collectAsState(initial = CouiMaterialStyle.BLUR)
+            val designSystem = storedDesignSystem ?: return@setContent
+            SideEffect { themeReady = true }
 
             KonamikuTheme(
                 themeMode     = themeMode,
