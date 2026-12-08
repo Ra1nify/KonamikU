@@ -64,6 +64,9 @@ import com.itos.coui.shape.CouiShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
+import top.yukonga.miuix.kmp.basic.NavigationRail as MiuixNavigationRail
+import top.yukonga.miuix.kmp.basic.NavigationRailItem as MiuixNavigationRailItem
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.coroutines.flow.first
 import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.AppDataStore
@@ -164,10 +167,11 @@ fun MainLayout(
     var addCardRequest by remember { mutableIntStateOf(0) }
     var searchToggleRequest by remember { mutableIntStateOf(0) }
     val isOnMain = currentDestination?.hierarchy?.any { it.route == Screen.Main.route } == true
-    val isCoui = LocalDesignSystem.current == DesignSystem.COUI
+    val designSystem = LocalDesignSystem.current
+    val isCoui = designSystem == DesignSystem.COUI
+    val isMiuix = designSystem == DesignSystem.MIUIX
 
     DsScaffold(
-        containerColor = if (isCoui) CouiTheme.colorScheme.background else MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
             if (showBottomBar) {
@@ -205,6 +209,20 @@ fun MainLayout(
                             navDestinations.getOrNull(idx)?.let(::navigate)
                         }
                     )
+                } else if (isMiuix) {
+                    MiuixNavigationRail(
+                        color = MiuixTheme.colorScheme.surface,
+                        showDivider = true
+                    ) {
+                        navItems.forEach { item ->
+                            MiuixNavigationRailItem(
+                                selected = item.selected,
+                                onClick = item.onClick,
+                                icon = if (item.selected) item.selectedIcon else item.unselectedIcon,
+                                label = item.label
+                            )
+                        }
+                    }
                 } else {
                     NavigationRail(
                         containerColor = MaterialTheme.colorScheme.surfaceContainer,

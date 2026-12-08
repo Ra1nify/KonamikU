@@ -45,6 +45,8 @@ import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 import com.materialkolor.PaletteStyle
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -56,6 +58,7 @@ import org.cf0x.konamiku.data.ColorSource
 import org.cf0x.konamiku.data.CouiColorMode
 import org.cf0x.konamiku.data.CouiMaterialStyle
 import org.cf0x.konamiku.data.DesignSystem
+import org.cf0x.konamiku.data.MiuixColorMode
 import org.cf0x.konamiku.data.NavigationMode
 import org.cf0x.konamiku.data.ThemeMode
 import org.cf0x.konamiku.system.StatusDetector
@@ -64,9 +67,11 @@ import org.cf0x.konamiku.ui.components.DsGroup
 import org.cf0x.konamiku.ui.components.DsScaffold
 import org.cf0x.konamiku.ui.components.DsTopAppBar
 import org.cf0x.konamiku.ui.components.LocalOuterBottomPadding
+import org.cf0x.konamiku.ui.components.MiuixArrowIcon
 import org.cf0x.konamiku.ui.components.RestartAppDialog
 import org.cf0x.konamiku.ui.components.dsClickable
 import org.cf0x.konamiku.ui.components.dsVerticalScroll
+import org.cf0x.konamiku.ui.components.rememberDsTopAppBarScrollBehavior
 import org.cf0x.konamiku.ui.screens.settings.SettingsActionRow
 import org.cf0x.konamiku.ui.screens.settings.SettingsAppearanceSection
 import org.cf0x.konamiku.ui.screens.settings.SettingsExportImportGroup
@@ -115,6 +120,7 @@ fun SettingScreen(dataStore: AppDataStore) {
     var designSystem by remember { mutableStateOf(DesignSystem.MATERIAL_YOU) }
     var couiColorMode by remember { mutableStateOf(CouiColorMode.NATIVE) }
     var couiMaterialStyle by remember { mutableStateOf(CouiMaterialStyle.BLUR) }
+    var miuixColorMode by remember { mutableStateOf(MiuixColorMode.NATIVE) }
 
     LaunchedEffect(Unit) {
         navMode = dataStore.navigationMode.first()
@@ -128,20 +134,24 @@ fun SettingScreen(dataStore: AppDataStore) {
         designSystem = dataStore.designSystem.first()
         couiColorMode = dataStore.couiColorMode.first()
         couiMaterialStyle = dataStore.couiMaterialStyle.first()
+        miuixColorMode = dataStore.miuixColorMode.first()
         loaded = true
     }
 
     if (!loaded) return
 
-    val isCoui = LocalDesignSystem.current == DesignSystem.COUI
+    val currentDs = LocalDesignSystem.current
+    val isCoui = currentDs == DesignSystem.COUI
+    val isMiuix = currentDs == DesignSystem.MIUIX
     val outerBottomPadding = LocalOuterBottomPadding.current
+    val topBarScrollBehavior = rememberDsTopAppBarScrollBehavior()
     DsScaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = if (isCoui) CouiTheme.colorScheme.background else MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0),
         topBar = {
             DsTopAppBar(
-                title = stringResource(R.string.nav_settings)
+                title = stringResource(R.string.nav_settings),
+                scrollBehavior = topBarScrollBehavior
             )
         }
     ) { innerPadding ->
@@ -149,14 +159,20 @@ fun SettingScreen(dataStore: AppDataStore) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .dsVerticalScroll(rememberScrollState())
+                .dsVerticalScroll(rememberScrollState(), topBarScrollBehavior = topBarScrollBehavior)
                 .padding(
-                    start = if (isCoui) 0.dp else KonamikuSpacing.lg,
-                    end = if (isCoui) 0.dp else KonamikuSpacing.lg,
-                    top = innerPadding.calculateTopPadding() + if (isCoui) 4.dp else KonamikuSpacing.md,
+                    start = if (isCoui || isMiuix) 0.dp else KonamikuSpacing.lg,
+                    end = if (isCoui || isMiuix) 0.dp else KonamikuSpacing.lg,
+                    top = innerPadding.calculateTopPadding() + if (isCoui || isMiuix) 4.dp else KonamikuSpacing.md,
                     bottom = bottomInset + KonamikuSpacing.md
                 ),
-            verticalArrangement = Arrangement.spacedBy(if (isCoui) 0.dp else KonamikuSpacing.sectionGap)
+            verticalArrangement = Arrangement.spacedBy(
+                when (currentDs) {
+                    DesignSystem.COUI -> 0.dp
+                    DesignSystem.MIUIX -> 12.dp
+                    DesignSystem.MATERIAL_YOU -> KonamikuSpacing.sectionGap
+                }
+            )
         ) {
             AboutCard(
                 context = context,
@@ -179,6 +195,11 @@ fun SettingScreen(dataStore: AppDataStore) {
                 onCouiMaterialStyleChange = {
                     couiMaterialStyle = it
                     scope.launch { dataStore.saveCouiMaterialStyle(it) }
+                },
+                miuixColorMode = miuixColorMode,
+                onMiuixColorModeChange = {
+                    miuixColorMode = it
+                    scope.launch { dataStore.saveMiuixColorMode(it) }
                 },
                 navMode = navMode,
                 onNavModeChange = {
@@ -330,79 +351,77 @@ fun SettingScreen(dataStore: AppDataStore) {
         }
     }
 
-    if (showPmmRestartDialog) {
-        DsAlertDialog(
-            onDismissRequest = { showPmmRestartDialog = false },
-            title = stringResource(R.string.setting_pmm_title),
-            message = stringResource(R.string.setting_pmm_restart_msg),
-            confirmText = stringResource(R.string.card_add_confirm),
-            onConfirm = {
-                showPmmRestartDialog = false
-                pmmEnabled = pendingPmmValue
-                scope.launch {
-                    dataStore.savePmmEnabled(pendingPmmValue)
-                    val result = NfcRestart.restart(context) { step, oldPid, newPid ->
-                        withContext(Dispatchers.Main) {
-                            when (step) {
-                                NfcRestart.Step.KILL_PROCESS -> if (oldPid != null) {
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.toast_nfc_pid_killed, oldPid.toString()),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                                NfcRestart.Step.ENABLE_NFC -> Toast.makeText(
+    DsAlertDialog(
+        visible = showPmmRestartDialog,
+        onDismissRequest = { showPmmRestartDialog = false },
+        title = stringResource(R.string.setting_pmm_title),
+        message = stringResource(R.string.setting_pmm_restart_msg),
+        confirmText = stringResource(R.string.card_add_confirm),
+        onConfirm = {
+            showPmmRestartDialog = false
+            pmmEnabled = pendingPmmValue
+            scope.launch {
+                dataStore.savePmmEnabled(pendingPmmValue)
+                val result = NfcRestart.restart(context) { step, oldPid, newPid ->
+                    withContext(Dispatchers.Main) {
+                        when (step) {
+                            NfcRestart.Step.KILL_PROCESS -> if (oldPid != null) {
+                                Toast.makeText(
                                     context,
-                                    context.getString(R.string.toast_nfc_service_refreshed),
+                                    context.getString(R.string.toast_nfc_pid_killed, oldPid.toString()),
                                     Toast.LENGTH_SHORT
                                 ).show()
-                                NfcRestart.Step.CLEAR_CACHE -> Toast.makeText(
-                                    context,
-                                    context.getString(R.string.toast_nfc_restarting),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                NfcRestart.Step.DONE -> if (newPid != null && newPid != oldPid && oldPid != null) {
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.toast_nfc_pid_restarted, newPid.toString()),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                                else -> {}
                             }
-                        }
-                    }
-
-                    if (result is NfcRestart.Result.KillFailed) {
-                        dataStore.savePmmEnabled(!pendingPmmValue)
-                        pmmEnabled = !pendingPmmValue
-                        withContext(Dispatchers.Main) {
-                            Toast.makeText(
+                            NfcRestart.Step.ENABLE_NFC -> Toast.makeText(
                                 context,
-                                context.getString(R.string.toast_nfc_restart_failed, result.pid.toString()),
+                                context.getString(R.string.toast_nfc_service_refreshed),
                                 Toast.LENGTH_SHORT
                             ).show()
+                            NfcRestart.Step.CLEAR_CACHE -> Toast.makeText(
+                                context,
+                                context.getString(R.string.toast_nfc_restarting),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            NfcRestart.Step.DONE -> if (newPid != null && newPid != oldPid && oldPid != null) {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.toast_nfc_pid_restarted, newPid.toString()),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                            else -> {}
                         }
-                        return@launch
-                    }
-
-                    if (!result.proxyReachable) {
-                        showNfcRestartCompleteDialog = true
                     }
                 }
-            },
-            dismissText = stringResource(R.string.card_add_cancel)
-        )
-    }
 
-    if (showNfcRestartCompleteDialog) {
-        RestartAppDialog(
-            onConfirm = {
-                showNfcRestartCompleteDialog = false
-                context.restartApp()
+                if (result is NfcRestart.Result.KillFailed) {
+                    dataStore.savePmmEnabled(!pendingPmmValue)
+                    pmmEnabled = !pendingPmmValue
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.toast_nfc_restart_failed, result.pid.toString()),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    return@launch
+                }
+
+                if (!result.proxyReachable) {
+                    showNfcRestartCompleteDialog = true
+                }
             }
-        )
-    }
+        },
+        dismissText = stringResource(R.string.card_add_cancel)
+    )
+
+    RestartAppDialog(
+        visible = showNfcRestartCompleteDialog,
+        onConfirm = {
+            showNfcRestartCompleteDialog = false
+            context.restartApp()
+        }
+    )
 }
 
 @Composable
@@ -421,6 +440,53 @@ private fun AboutCard(context: Context, title: String) {
             )
         }
         Unit
+    }
+
+    if (LocalDesignSystem.current == DesignSystem.MIUIX) {
+        DsGroup(title = title) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = openRepo)
+                    .padding(horizontal = 16.dp, vertical = KonamikuSpacing.lg),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.lg)
+            ) {
+                Surface(
+                    modifier = Modifier.size(60.dp),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                    color = MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_launcher_foreground),
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.primary
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    MiuixText(
+                        text = stringResource(R.string.app_name),
+                        style = MiuixTheme.textStyles.title3,
+                        color = MiuixTheme.colorScheme.onSurface
+                    )
+                    MiuixText(
+                        text = versionName,
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    )
+                    MiuixText(
+                        text = "Ra1nify@Github",
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.primary
+                    )
+                }
+                MiuixArrowIcon()
+            }
+        }
+        return
     }
 
     if (LocalDesignSystem.current == DesignSystem.COUI) {

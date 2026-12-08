@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -65,23 +66,39 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -133,6 +150,43 @@ import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 import com.itos.coui.topappbar.CouiTopAppBarDefaults
 import com.itos.coui.topappbar.TopAppBar as CouiTopAppBar
+import top.yukonga.miuix.kmp.basic.BasicComponent as MiuixBasicComponent
+import top.yukonga.miuix.kmp.basic.Button as MiuixButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator as MiuixCircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
+import top.yukonga.miuix.kmp.basic.DropdownImpl
+import top.yukonga.miuix.kmp.basic.FloatingActionButton as MiuixFloatingActionButton
+import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import top.yukonga.miuix.kmp.basic.InputField as MiuixInputField
+import top.yukonga.miuix.kmp.basic.ListPopupColumn
+import top.yukonga.miuix.kmp.basic.NavigationBar as MiuixNavigationBar
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.NavigationBarItem as MiuixNavigationBarItem
+import top.yukonga.miuix.kmp.basic.PopupPositionProvider
+import top.yukonga.miuix.kmp.basic.RadioButton as MiuixRadioButton
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.basic.SmallTitle as MiuixSmallTitle
+import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixTopAppBarScrollBehavior
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar as MiuixSmallTopAppBar
+import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
+import top.yukonga.miuix.kmp.basic.TabRowWithContour as MiuixTabRowWithContour
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
+import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
+import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Next
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import top.yukonga.miuix.kmp.window.WindowBottomSheet
+import top.yukonga.miuix.kmp.window.WindowDialog
+import top.yukonga.miuix.kmp.window.WindowListPopup
 import org.cf0x.konamiku.data.CouiMaterialStyle
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.ui.theme.AppTokens
@@ -141,6 +195,8 @@ import org.cf0x.konamiku.ui.theme.KonamikuSpacing
 import org.cf0x.konamiku.ui.theme.LocalCouiMaterialStyle
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import org.cf0x.konamiku.ui.theme.LocalExpressiveMode
+import org.cf0x.konamiku.ui.theme.LocalMiuixDarkTheme
+import kotlin.math.roundToInt
 
 val LocalOuterBottomPadding = compositionLocalOf { 0.dp }
 
@@ -148,6 +204,9 @@ val LocalOuterBottomPadding = compositionLocalOf { 0.dp }
 enum class DsItemPosition { Single, First, Middle, Last }
 
 val LocalDsItemPosition = compositionLocalOf { DsItemPosition.Single }
+
+/** True inside [DsBottomSheet] content, whose window already insets content horizontally. */
+private val LocalDsInSheet = staticCompositionLocalOf { false }
 
 @Immutable
 data class DsNavItem(
@@ -197,29 +256,170 @@ fun DsScaffold(
                 content = content
             )
         }
-        DesignSystem.COUI -> {
-            CouiScaffold(
+        DesignSystem.COUI -> CouiDsScaffold(
+            modifier = modifier,
+            topBar = topBar,
+            bottomBar = bottomBar,
+            snackbarHost = snackbarHost,
+            floatingActionButton = floatingActionButton,
+            contentWindowInsets = contentWindowInsets,
+            content = content
+        )
+        DesignSystem.MIUIX -> {
+            MiuixScaffold(
                 modifier = modifier,
                 topBar = topBar,
                 bottomBar = bottomBar,
-                containerColor = CouiTheme.colorScheme.background,
-                windowInsets = contentWindowInsets,
-                floatingActionButton = if (floatingActionButton != null) {
-                    { floatingActionButton() }
-                } else null,
-                content = { innerPadding ->
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        content(innerPadding)
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = innerPadding.calculateBottomPadding())
-                        ) {
-                            snackbarHost()
-                        }
-                    }
-                }
+                floatingActionButton = floatingActionButton ?: {},
+                snackbarHost = snackbarHost,
+                containerColor = MiuixTheme.colorScheme.surface,
+                contentWindowInsets = contentWindowInsets,
+                content = content
             )
+        }
+    }
+}
+
+/** Bars a nested COUI [DsScaffold] hands to the enclosing one; see [CouiDsScaffold]. */
+@Stable
+private class CouiNestedBars {
+    var topBar: @Composable () -> Unit by mutableStateOf({})
+    var floatingActionButton: (@Composable () -> Unit)? by mutableStateOf(null)
+
+    /** Horizontal span of the nested scaffold in root coordinates; width 0 until placed. */
+    var left by mutableFloatStateOf(0f)
+    var width by mutableIntStateOf(0)
+}
+
+@Stable
+private class CouiScaffoldHost {
+    val nested = mutableStateListOf<CouiNestedBars>()
+
+    /** Root x of the host body, which shares its origin with the bar slots. */
+    var bodyLeft by mutableFloatStateOf(0f)
+}
+
+private class CouiHostScope(val host: CouiScaffoldHost, val contentPadding: PaddingValues)
+
+private val LocalCouiHostScope = staticCompositionLocalOf<CouiHostScope?> { null }
+
+/**
+ * COUI's Scaffold records its whole body into an offscreen backdrop layer for its bars, so a
+ * screen scaffold nested in the navigation scaffold re-rendered a second full-window layer on
+ * every frame. Only the outermost COUI scaffold is a real Scaffold: a nested one registers its
+ * top bar and FAB there (the most recently entered screen owns the slots) and lays out its
+ * content with the outer scaffold's padding, so the bars sample a single backdrop source. The
+ * hosted bars keep the nested scaffold's horizontal span, e.g. beside a navigation rail.
+ */
+@Composable
+private fun CouiDsScaffold(
+    modifier: Modifier,
+    topBar: @Composable () -> Unit,
+    bottomBar: @Composable () -> Unit,
+    snackbarHost: @Composable () -> Unit,
+    floatingActionButton: (@Composable () -> Unit)?,
+    contentWindowInsets: WindowInsets,
+    content: @Composable (PaddingValues) -> Unit
+) {
+    val scope = LocalCouiHostScope.current
+    if (scope != null) {
+        val bars = remember { CouiNestedBars() }
+        SideEffect {
+            bars.topBar = topBar
+            bars.floatingActionButton = floatingActionButton
+        }
+        DisposableEffect(scope.host) {
+            scope.host.nested += bars
+            onDispose { scope.host.nested -= bars }
+        }
+        CouiScaffoldBody(
+            modifier = modifier.onGloballyPositioned {
+                bars.left = it.positionInRoot().x
+                bars.width = it.size.width
+            },
+            padding = scope.contentPadding,
+            snackbarHost = snackbarHost,
+            content = content
+        )
+        return
+    }
+
+    val host = remember { CouiScaffoldHost() }
+    val hosted = host.nested.lastOrNull()
+    val hostedFab = hosted?.floatingActionButton
+    CouiScaffold(
+        modifier = modifier,
+        topBar = if (hosted != null) {
+            { CouiHostedSpan(hosted, host) { hosted.topBar() } }
+        } else {
+            topBar
+        },
+        bottomBar = bottomBar,
+        containerColor = CouiTheme.colorScheme.background,
+        windowInsets = contentWindowInsets,
+        floatingActionButton = when {
+            hostedFab != null -> {
+                { CouiHostedSpan(hosted, host) { hostedFab() } }
+            }
+            hosted == null && floatingActionButton != null -> {
+                { floatingActionButton() }
+            }
+            else -> null
+        },
+        content = { innerPadding ->
+            val hostScope = remember(host, innerPadding) { CouiHostScope(host, innerPadding) }
+            CompositionLocalProvider(LocalCouiHostScope provides hostScope) {
+                CouiScaffoldBody(
+                    modifier = Modifier.onGloballyPositioned { host.bodyLeft = it.positionInRoot().x },
+                    padding = innerPadding,
+                    snackbarHost = snackbarHost,
+                    content = content
+                )
+            }
+        }
+    )
+}
+
+/** Lays a hosted bar over the nested scaffold's horizontal span; full width until it is placed. */
+@Composable
+private fun CouiHostedSpan(
+    bars: CouiNestedBars,
+    host: CouiScaffoldHost,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = Modifier.layout { measurable, constraints ->
+            val width = bars.width.coerceAtMost(constraints.maxWidth)
+            if (width <= 0) {
+                val placeable = measurable.measure(constraints)
+                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            } else {
+                val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                layout(constraints.maxWidth, placeable.height) {
+                    placeable.place((bars.left - host.bodyLeft).roundToInt(), 0)
+                }
+            }
+        }
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun CouiScaffoldBody(
+    modifier: Modifier,
+    padding: PaddingValues,
+    snackbarHost: @Composable () -> Unit,
+    content: @Composable (PaddingValues) -> Unit
+) {
+    Box(modifier = modifier.fillMaxSize()) {
+        content(padding)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = padding.calculateBottomPadding())
+        ) {
+            snackbarHost()
         }
     }
 }
@@ -231,7 +431,8 @@ fun DsTopAppBar(
     modifier: Modifier = Modifier,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
-    windowInsets: WindowInsets? = null
+    windowInsets: WindowInsets? = null,
+    scrollBehavior: MiuixTopAppBarScrollBehavior? = null
 ) {
     when (LocalDesignSystem.current) {
         DesignSystem.MATERIAL_YOU -> {
@@ -265,7 +466,62 @@ fun DsTopAppBar(
                 windowInsets = windowInsets ?: CouiTopAppBarDefaults.windowInsets
             )
         }
+        DesignSystem.MIUIX -> {
+            if (scrollBehavior != null) {
+                MiuixTopAppBar(
+                    title = title,
+                    modifier = modifier,
+                    color = MiuixTheme.colorScheme.surface,
+                    navigationIcon = navigationIcon,
+                    actions = actions,
+                    scrollBehavior = scrollBehavior,
+                    defaultWindowInsetsPadding = windowInsets == null
+                )
+            } else {
+                MiuixSmallTopAppBar(
+                    title = title,
+                    modifier = modifier,
+                    color = MiuixTheme.colorScheme.surface,
+                    navigationIcon = navigationIcon,
+                    actions = actions,
+                    defaultWindowInsetsPadding = windowInsets == null
+                )
+            }
+        }
     }
+}
+
+/**
+ * Scroll behavior for a collapsing [DsTopAppBar]. Only MIUIX collapses its large title;
+ * other design systems keep their fixed bars and get null.
+ */
+@Composable
+fun rememberDsTopAppBarScrollBehavior(): MiuixTopAppBarScrollBehavior? =
+    if (LocalDesignSystem.current == DesignSystem.MIUIX) MiuixScrollBehavior() else null
+
+/**
+ * Page-level scroll wiring for MIUIX, following the miuix sample pages: scroll-end haptics,
+ * the HyperOS overscroll (fed into the top bar so its large title stretches with the page)
+ * and nested scrolling that collapses the large title. The scrollable this modifies must
+ * disable its own overscroll effect. No-op for other design systems.
+ */
+@Composable
+fun Modifier.dsPageScroll(topBarScrollBehavior: MiuixTopAppBarScrollBehavior? = null): Modifier {
+    if (LocalDesignSystem.current != DesignSystem.MIUIX) return this
+    val barState = topBarScrollBehavior?.state
+    val onOffsetChanged: ((Float) -> Unit)? = remember(barState) {
+        barState?.let { state -> { offset: Float -> state.overscrollOffset = offset } }
+    }
+    return this
+        .scrollEndHaptic()
+        .overScrollVertical(onOffsetChanged = onOffsetChanged)
+        .then(
+            if (topBarScrollBehavior != null) {
+                Modifier.nestedScroll(topBarScrollBehavior.nestedScrollConnection)
+            } else {
+                Modifier
+            }
+        )
 }
 
 @Composable
@@ -355,6 +611,22 @@ fun DsNavigationBar(
                 onSelection = { idx -> items.getOrNull(idx)?.onClick?.invoke() }
             )
         }
+        DesignSystem.MIUIX -> {
+            if (items.isEmpty()) return
+            MiuixNavigationBar(
+                modifier = modifier,
+                showDivider = true
+            ) {
+                items.forEach { item ->
+                    MiuixNavigationBarItem(
+                        selected = item.selected,
+                        onClick = item.onClick,
+                        icon = if (item.selected) item.selectedIcon else item.unselectedIcon,
+                        label = item.label
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -380,6 +652,14 @@ fun DsSwitch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 onDragCheckedChange = onDragCheckedChange,
+                modifier = modifier,
+                enabled = enabled
+            )
+        }
+        DesignSystem.MIUIX -> {
+            MiuixSwitch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
                 modifier = modifier,
                 enabled = enabled
             )
@@ -426,6 +706,17 @@ fun DsFloatingActionButton(
                 material = solidMaterial,
                 content = content
             )
+        }
+        DesignSystem.MIUIX -> {
+            MiuixFloatingActionButton(
+                onClick = onClick,
+                modifier = modifier,
+                containerColor = MiuixTheme.colorScheme.primary
+            ) {
+                CompositionLocalProvider(LocalContentColor provides MiuixTheme.colorScheme.onPrimary) {
+                    content()
+                }
+            }
         }
     }
 }
@@ -487,6 +778,29 @@ fun DsText(
                 maxLines = maxLines
             )
         }
+        DesignSystem.MIUIX -> {
+            val style = when (kind) {
+                DsTextKind.Title -> MiuixTheme.textStyles.headline2
+                DsTextKind.Body -> MiuixTheme.textStyles.body1
+                DsTextKind.Summary -> MiuixTheme.textStyles.body2
+                DsTextKind.Label -> MiuixTheme.textStyles.footnote1
+            }
+            val resolvedColor = if (color == Color.Unspecified) {
+                when (kind) {
+                    DsTextKind.Title, DsTextKind.Body -> MiuixTheme.colorScheme.onSurface
+                    DsTextKind.Summary, DsTextKind.Label -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+                }
+            } else color
+            MiuixText(
+                text = text,
+                modifier = modifier,
+                style = style,
+                color = resolvedColor,
+                textAlign = textAlign,
+                maxLines = maxLines,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -535,12 +849,46 @@ fun DsGroup(
         }
         DesignSystem.COUI -> {
             CouiGroup(
-                modifier = modifier,
+                modifier = modifier.couiCardLayer(),
                 title = title,
                 footer = footer,
                 colors = CouiPageDefaults.themeColors(),
                 content = content
             )
+        }
+        DesignSystem.MIUIX -> {
+            // Sheets already inset their content, so groups there drop the page gutter and
+            // use the card color of the miuix bottom-sheet sample.
+            val inSheet = LocalDsInSheet.current
+            val cardMargin = if (inSheet) 0.dp else 12.dp
+            val textMargin = cardMargin + 16.dp
+            Column(modifier = modifier.fillMaxWidth()) {
+                if (!title.isNullOrEmpty()) {
+                    MiuixSmallTitle(
+                        text = title,
+                        insideMargin = PaddingValues(horizontal = textMargin, vertical = 8.dp)
+                    )
+                }
+                MiuixCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = cardMargin),
+                    colors = if (inSheet && LocalMiuixDarkTheme.current && !MiuixTheme.isDynamicColor) {
+                        MiuixCardDefaults.defaultColors(color = MiuixTheme.colorScheme.secondaryContainer)
+                    } else {
+                        MiuixCardDefaults.defaultColors()
+                    },
+                    content = content
+                )
+                if (!footer.isNullOrEmpty()) {
+                    MiuixText(
+                        text = footer,
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(horizontal = textMargin, vertical = 6.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -681,7 +1029,64 @@ fun DsItem(
                 }
             )
         }
+        DesignSystem.MIUIX -> {
+            MiuixBasicComponent(
+                modifier = modifier,
+                title = title,
+                summary = summary,
+                startAction = icon?.let { iconContent ->
+                    {
+                        // BasicComponent adds its own 8dp gap after the start action.
+                        Box(
+                            modifier = Modifier
+                                .padding(end = 8.dp)
+                                .size(24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CompositionLocalProvider(
+                                LocalContentColor provides if (enabled) {
+                                    MiuixTheme.colorScheme.onBackground
+                                } else {
+                                    MiuixTheme.colorScheme.disabledOnSurface
+                                }
+                            ) {
+                                iconContent()
+                            }
+                        }
+                    }
+                },
+                endActions = {
+                    trailing?.invoke()
+                    if (showArrow) {
+                        if (trailing != null) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                        }
+                        MiuixArrowIcon(enabled = enabled, modifier = Modifier.align(Alignment.CenterVertically))
+                    }
+                },
+                onClick = onClick,
+                enabled = enabled
+            )
+        }
     }
+}
+
+/** Trailing arrow with the glyph, weight and box of miuix ArrowPreference's end action. */
+@Composable
+internal fun MiuixArrowIcon(enabled: Boolean = true, modifier: Modifier = Modifier) {
+    Icon(
+        painter = rememberSymbolPainter(MiuixIcons.Symbol.Next, weight = SymbolWeights.Light),
+        contentDescription = null,
+        tint = if (enabled) {
+            MiuixTheme.colorScheme.onSurfaceVariantActions
+        } else {
+            MiuixTheme.colorScheme.disabledOnSecondaryVariant
+        },
+        modifier = modifier
+            .size(width = 10.dp, height = 16.dp)
+            .wrapContentSize(unbounded = true)
+            .size(width = 12.dp, height = 32.dp)
+    )
 }
 
 @Composable
@@ -718,6 +1123,8 @@ fun DsDivider(
                 startIndent = resolvedIndent
             )
         }
+        // HyperOS grouped cards separate rows by spacing only, without divider lines.
+        DesignSystem.MIUIX -> Unit
     }
 }
 
@@ -740,6 +1147,14 @@ fun DsRadioButton(
             CouiRadioButton(
                 modifier = modifier,
                 selected = selected,
+                enabled = enabled
+            )
+        }
+        DesignSystem.MIUIX -> {
+            MiuixRadioButton(
+                selected = selected,
+                onClick = null,
+                modifier = modifier,
                 enabled = enabled
             )
         }
@@ -776,6 +1191,14 @@ fun DsSegmentedControl(
                 onSelected = onSelectionChanged
             )
         }
+        DesignSystem.MIUIX -> {
+            MiuixTabRowWithContour(
+                tabs = items,
+                selectedTabIndex = selectedIndex,
+                onTabSelected = onSelectionChanged,
+                modifier = modifier
+            )
+        }
     }
 }
 
@@ -796,6 +1219,12 @@ fun DsProgressIndicator(
                 modifier = modifier,
                 progress = progress,
                 playing = true
+            )
+        }
+        DesignSystem.MIUIX -> {
+            MiuixCircularProgressIndicator(
+                progress = { progress },
+                modifier = modifier
             )
         }
     }
@@ -827,6 +1256,7 @@ internal fun rememberCouiSheetMaterialAndBackdrop(): Pair<CouiDialogMaterial?, C
 
 @Composable
 fun DsAlertDialog(
+    visible: Boolean,
     onDismissRequest: () -> Unit,
     confirmText: String,
     onConfirm: () -> Unit,
@@ -839,7 +1269,10 @@ fun DsAlertDialog(
     onDismiss: (() -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null
 ) {
-    when (LocalDesignSystem.current) {
+    val designSystem = LocalDesignSystem.current
+    // MIUIX keeps its window composed while hidden so it can play the exit animation.
+    if (!visible && designSystem != DesignSystem.MIUIX) return
+    when (designSystem) {
         DesignSystem.MATERIAL_YOU -> {
             AlertDialog(
                 onDismissRequest = onDismissRequest,
@@ -924,11 +1357,55 @@ fun DsAlertDialog(
                 }
             )
         }
+        DesignSystem.MIUIX -> {
+            WindowDialog(
+                show = visible,
+                modifier = modifier,
+                title = title,
+                summary = message,
+                onDismissRequest = onDismissRequest
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)) {
+                    content?.invoke(this)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (dismissText != null) {
+                            MiuixTextButton(
+                                text = dismissText,
+                                onClick = onDismiss ?: onDismissRequest,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        MiuixTextButton(
+                            text = confirmText,
+                            onClick = onConfirm,
+                            enabled = confirmEnabled,
+                            colors = if (isDestructive) {
+                                MiuixButtonDefaults.textButtonColors(
+                                    color = MiuixTheme.colorScheme.error,
+                                    textColor = MiuixTheme.colorScheme.onError
+                                )
+                            } else {
+                                MiuixButtonDefaults.textButtonColorsPrimary()
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
+/**
+ * Single-line text input dialog. [inputFilter] maps every proposed text to the accepted
+ * text, or null to reject the edit; it runs before [onValueChange] in every design system.
+ */
 @Composable
 fun DsInputDialog(
+    visible: Boolean,
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
     onDismissRequest: () -> Unit,
@@ -940,9 +1417,13 @@ fun DsInputDialog(
     onDismiss: () -> Unit = onDismissRequest,
     message: String? = null,
     placeholder: String? = null,
-    confirmEnabled: Boolean = true
+    confirmEnabled: Boolean = true,
+    inputFilter: ((String) -> String?)? = null
 ) {
-    when (LocalDesignSystem.current) {
+    val designSystem = LocalDesignSystem.current
+    // MIUIX keeps its window composed while hidden so it can play the exit animation.
+    if (!visible && designSystem != DesignSystem.MIUIX) return
+    when (designSystem) {
         DesignSystem.MATERIAL_YOU -> {
             AlertDialog(
                 onDismissRequest = onDismissRequest,
@@ -956,7 +1437,14 @@ fun DsInputDialog(
                         }
                         OutlinedTextField(
                             value = value,
-                            onValueChange = onValueChange,
+                            onValueChange = { next ->
+                                val filter = inputFilter
+                                if (filter == null) {
+                                    onValueChange(next)
+                                } else {
+                                    filter(next.text)?.let { onValueChange(next.copy(text = it)) }
+                                }
+                            },
                             placeholder = placeholder?.let { { Text(it) } },
                             singleLine = true,
                             shape = AppTokens.shapes.control,
@@ -978,19 +1466,7 @@ fun DsInputDialog(
         }
         DesignSystem.COUI -> {
             val (dialogMaterial, windowBackdrop) = rememberCouiDialogMaterialAndBackdrop()
-            val state = remember { TextFieldState(value.text) }
-            LaunchedEffect(value.text) {
-                if (state.text.toString() != value.text) {
-                    state.edit { replace(0, length, value.text) }
-                }
-            }
-            LaunchedEffect(state) {
-                snapshotFlow { state.text.toString() }.collect { text ->
-                    if (text != value.text) {
-                        onValueChange(value.copy(text = text))
-                    }
-                }
-            }
+            val state = rememberDsInputState(visible, value, onValueChange)
             CouiInputDialog(
                 modifier = modifier,
                 state = state,
@@ -1000,6 +1476,7 @@ fun DsInputDialog(
                 placeholder = placeholder,
                 material = dialogMaterial,
                 backdrop = windowBackdrop,
+                inputTransformation = rememberDsInputTransformation(inputFilter),
                 confirmAction = CouiDialogAction(
                     text = confirmText,
                     onClick = onConfirm,
@@ -1012,6 +1489,90 @@ fun DsInputDialog(
                     style = CouiDialogActionStyle.Secondary
                 )
             )
+        }
+        DesignSystem.MIUIX -> {
+            val state = rememberDsInputState(visible, value, onValueChange)
+            WindowDialog(
+                show = visible,
+                modifier = modifier,
+                title = title,
+                summary = message,
+                onDismissRequest = onDismissRequest
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)) {
+                    MiuixTextField(
+                        state = state,
+                        label = placeholder ?: "",
+                        useLabelAsPlaceholder = true,
+                        inputTransformation = rememberDsInputTransformation(inputFilter),
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        MiuixTextButton(
+                            text = dismissText,
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MiuixTextButton(
+                            text = confirmText,
+                            onClick = onConfirm,
+                            enabled = confirmEnabled,
+                            colors = MiuixButtonDefaults.textButtonColorsPrimary(),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Text buffer of a [DsInputDialog]: a fresh [TextFieldState] per opening (callers seed [value]
+ * when they open the dialog) whose edits are reported through [onValueChange].
+ */
+@Composable
+private fun rememberDsInputState(
+    visible: Boolean,
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit
+): TextFieldState {
+    val currentValue by rememberUpdatedState(value)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val state = remember(visible) { TextFieldState(value.text, TextRange(value.text.length)) }
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { text ->
+            if (text != currentValue.text) {
+                currentOnValueChange(TextFieldValue(text, TextRange(text.length)))
+            }
+        }
+    }
+    return state
+}
+
+/**
+ * Applies a [DsInputDialog] input filter inside the text field's own edit, so rejected or
+ * rewritten input never reaches the buffer, however fast it arrives.
+ */
+@Composable
+private fun rememberDsInputTransformation(inputFilter: ((String) -> String?)?): InputTransformation {
+    val currentFilter by rememberUpdatedState(inputFilter)
+    return remember {
+        InputTransformation {
+            val filter = currentFilter ?: return@InputTransformation
+            val proposed = asCharSequence().toString()
+            val accepted = filter(proposed)
+            if (accepted == null) {
+                revertAllChanges()
+            } else if (accepted != proposed) {
+                val cursor = selection.end
+                replace(0, length, accepted)
+                placeCursorBeforeCharAt(cursor.coerceAtMost(length))
+            }
         }
     }
 }
@@ -1198,6 +1759,58 @@ fun DsBottomSheet(
                 )
             }
         }
+        DesignSystem.MIUIX -> {
+            WindowBottomSheet(
+                show = visible,
+                modifier = modifier,
+                title = title,
+                onDismissRequest = onDismissRequest,
+                startAction = dismissText?.let { text ->
+                    {
+                        MiuixIconButton(onClick = onDismissRequest) {
+                            Icon(
+                                imageVector = DsIcons.close(),
+                                contentDescription = text,
+                                tint = MiuixTheme.colorScheme.onBackground
+                            )
+                        }
+                    }
+                },
+                endAction = if (confirmText != null && onConfirm != null) {
+                    {
+                        MiuixIconButton(
+                            onClick = onConfirm,
+                            enabled = confirmEnabled
+                        ) {
+                            Icon(
+                                imageVector = DsIcons.check(),
+                                contentDescription = confirmText,
+                                tint = if (confirmEnabled) {
+                                    MiuixTheme.colorScheme.primary
+                                } else {
+                                    MiuixTheme.colorScheme.disabledOnSurface
+                                }
+                            )
+                        }
+                    }
+                } else null
+            ) {
+                // WindowBottomSheet caps its height but does not scroll; large fonts or small
+                // windows would otherwise clip the lower rows.
+                CompositionLocalProvider(LocalDsInSheet provides true) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .scrollEndHaptic()
+                            .verticalScroll(rememberScrollState())
+                            .navigationBarsPadding()
+                            .padding(bottom = KonamikuSpacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.md),
+                        content = content
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -1286,18 +1899,41 @@ fun DsChipTabRow(
                 }
             }
         }
+        DesignSystem.MIUIX -> {
+            val selectedIndex = items.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
+            MiuixTabRowWithContour(
+                tabs = items.map { it.label },
+                selectedTabIndex = selectedIndex,
+                onTabSelected = { idx -> items.getOrNull(idx)?.let { onSelected(it.key) } },
+                modifier = modifier.fillMaxWidth()
+            )
+        }
     }
 }
 
 @Composable
 fun Modifier.dsVerticalScroll(
     state: ScrollState = rememberScrollState(),
-    enabled: Boolean = true
-): Modifier = if (LocalDesignSystem.current == DesignSystem.COUI) {
-    this.couiVerticalScroll(state = state, enabled = enabled)
-} else {
-    this.verticalScroll(state = state, enabled = enabled)
+    enabled: Boolean = true,
+    topBarScrollBehavior: MiuixTopAppBarScrollBehavior? = null
+): Modifier = when (LocalDesignSystem.current) {
+    DesignSystem.COUI -> this.couiVerticalScroll(state = state, enabled = enabled)
+    DesignSystem.MIUIX -> this
+        .dsPageScroll(topBarScrollBehavior)
+        .verticalScroll(state = state, overscrollEffect = null, enabled = enabled)
+    DesignSystem.MATERIAL_YOU -> this.verticalScroll(state = state, enabled = enabled)
 }
+
+private val CouiCardLayer = Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+
+/**
+ * Puts a scrolling COUI card that clips to a smooth-corner [CouiShape] into its own layer; apply
+ * it outside the clip. Skia rasterizes an anti-aliased path clip on the CPU and uploads it again
+ * whenever the card moves on screen, up to ~1 ms of RenderThread time per visible card on every
+ * scrolled frame. Inside the layer the clip stays in layer space, so scrolling only recomposites
+ * the cached card.
+ */
+fun Modifier.couiCardLayer(): Modifier = this then CouiCardLayer
 
 @Composable
 fun Modifier.dsClickable(
@@ -1424,6 +2060,49 @@ fun DsDropdownButton(
                 )
             }
         }
+        DesignSystem.MIUIX -> {
+            Box(modifier = modifier) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(enabled = enabled) { expanded = true }
+                        .padding(vertical = 6.dp, horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    MiuixText(
+                        text = currentLabel,
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    DropdownArrowEndAction(
+                        actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions
+                    )
+                }
+                WindowListPopup(
+                    show = expanded,
+                    alignment = PopupPositionProvider.Align.TopEnd,
+                    onDismissRequest = { expanded = false }
+                ) {
+                    ListPopupColumn {
+                        options.forEachIndexed { index, label ->
+                            DropdownImpl(
+                                text = label,
+                                optionSize = options.size,
+                                isSelected = index == selectedIndex,
+                                index = index,
+                                onSelectedIndexChange = {
+                                    expanded = false
+                                    onOptionSelected(it)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1488,6 +2167,62 @@ fun DsSearchBar(
                 clearDescription = cancelText,
                 backdrop = backdrop
             )
+        }
+        DesignSystem.MIUIX -> {
+            Row(
+                modifier = modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                MiuixInputField(
+                    query = query,
+                    onQueryChange = onQueryChange,
+                    onSearch = {},
+                    expanded = true,
+                    onExpandedChange = { exp ->
+                        if (!exp) {
+                            onQueryChange("")
+                            onClose()
+                        }
+                    },
+                    label = placeholder,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = DsIcons.search(),
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.onSurfaceContainerHigh,
+                            modifier = Modifier
+                                .padding(start = 12.dp, end = 8.dp)
+                                .size(18.dp)
+                        )
+                    },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            MiuixIconButton(onClick = { onQueryChange("") }) {
+                                Icon(
+                                    imageVector = DsIcons.close(),
+                                    contentDescription = cancelText,
+                                    tint = MiuixTheme.colorScheme.onSurfaceContainerHigh,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                MiuixText(
+                    text = cancelText,
+                    style = MiuixTheme.textStyles.body1,
+                    color = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            onQueryChange("")
+                            onClose()
+                        }
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                )
+            }
         }
     }
 }
@@ -1573,6 +2308,54 @@ fun DsButton(
                 style = couiStyle,
                 colors = colors
             )
+        }
+        DesignSystem.MIUIX -> {
+            val contentTint = when (style) {
+                DsButtonStyle.Primary -> MiuixTheme.colorScheme.onPrimary
+                DsButtonStyle.Secondary -> accentColor ?: MiuixTheme.colorScheme.onSecondaryContainer
+                DsButtonStyle.Text -> accentColor ?: MiuixTheme.colorScheme.primary
+            }
+            val colors = when (style) {
+                DsButtonStyle.Primary -> if (accentColor != null) {
+                    MiuixButtonDefaults.buttonColorsPrimary(color = accentColor)
+                } else {
+                    MiuixButtonDefaults.buttonColorsPrimary()
+                }
+                DsButtonStyle.Secondary -> if (accentColor != null) {
+                    MiuixButtonDefaults.buttonColors(contentColor = accentColor)
+                } else {
+                    MiuixButtonDefaults.buttonColors()
+                }
+                DsButtonStyle.Text -> MiuixButtonDefaults.buttonColors(
+                    color = Color.Transparent,
+                    disabledColor = Color.Transparent,
+                    contentColor = contentTint,
+                    disabledContentColor = contentTint.copy(alpha = 0.38f)
+                )
+            }
+            MiuixButton(
+                onClick = onClick,
+                modifier = modifier,
+                enabled = enabled,
+                colors = colors
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (enabled) contentTint else contentTint.copy(alpha = 0.38f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                MiuixText(
+                    text = text,
+                    style = MiuixTheme.textStyles.button,
+                    color = if (enabled) contentTint else contentTint.copy(alpha = 0.38f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

@@ -25,6 +25,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -100,10 +101,15 @@ import com.itos.coui.effect.SpotlightPreset
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.theme.CouiTheme
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator as MiuixInfiniteProgressIndicator
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import org.cf0x.konamiku.ui.components.DsBottomSheet
 import org.cf0x.konamiku.ui.components.DsDivider
 import org.cf0x.konamiku.ui.components.dsClickable
 import org.cf0x.konamiku.ui.components.dsVerticalScroll
+import org.cf0x.konamiku.ui.components.dsPageScroll
+import org.cf0x.konamiku.ui.components.rememberDsTopAppBarScrollBehavior
 import org.cf0x.konamiku.ui.components.DsDropdownButton
 import org.cf0x.konamiku.ui.components.LocalOuterBottomPadding
 import org.cf0x.konamiku.ui.components.DsFloatingActionButton
@@ -322,7 +328,9 @@ fun MainScreen(
         }
     }
 
-    val isCoui = LocalDesignSystem.current == DesignSystem.COUI
+    val designSystem = LocalDesignSystem.current
+    val isCoui = designSystem == DesignSystem.COUI
+    val isMiuix = designSystem == DesignSystem.MIUIX
     val outerBottomPadding = LocalOuterBottomPadding.current
     val blockOnLabel = stringResource(R.string.card_spec_block_on)
     val passthroughLabel = stringResource(R.string.card_spec_passthrough)
@@ -352,13 +360,14 @@ fun MainScreen(
         }
     }
 
+    val topBarScrollBehavior = rememberDsTopAppBarScrollBehavior()
     DsScaffold(
-        containerColor = if (isCoui) CouiTheme.colorScheme.background else MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbarState) },
         topBar = {
             DsTopAppBar(
-                title = stringResource(R.string.app_name)
+                title = stringResource(R.string.app_name),
+                scrollBehavior = topBarScrollBehavior
             )
         },
         floatingActionButton = if (showFloatingFab) {
@@ -435,7 +444,11 @@ fun MainScreen(
                         showSearchBar = false
                     },
                     modifier = Modifier.padding(
-                        horizontal = if (isCoui) CouiPageDefaults.horizontalMargin else KonamikuSpacing.lg,
+                        horizontal = when (designSystem) {
+                            DesignSystem.COUI -> CouiPageDefaults.horizontalMargin
+                            DesignSystem.MIUIX -> 12.dp
+                            DesignSystem.MATERIAL_YOU -> KonamikuSpacing.lg
+                        },
                         vertical = KonamikuSpacing.xs
                     )
                 )
@@ -445,10 +458,10 @@ fun MainScreen(
                 when {
                     isLoading -> {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            if (LocalDesignSystem.current == DesignSystem.COUI) {
-                                DsProgressIndicator(progress = 0.7f)
-                            } else {
-                                CircularProgressIndicator()
+                            when (designSystem) {
+                                DesignSystem.COUI -> DsProgressIndicator(progress = 0.7f)
+                                DesignSystem.MIUIX -> MiuixInfiniteProgressIndicator()
+                                DesignSystem.MATERIAL_YOU -> CircularProgressIndicator()
                             }
                         }
                     }
@@ -467,7 +480,11 @@ fun MainScreen(
                                     imageVector = DsIcons.creditCardEmpty(),
                                     contentDescription = null,
                                     modifier = Modifier.size(56.dp),
-                                    tint = if (isCoui) CouiTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant
+                                    tint = when (designSystem) {
+                                        DesignSystem.COUI -> CouiTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                                        DesignSystem.MIUIX -> MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.55f)
+                                        DesignSystem.MATERIAL_YOU -> MaterialTheme.colorScheme.outlineVariant
+                                    }
                                 )
                                 DsText(
                                     text = stringResource(R.string.cards_empty_title),
@@ -495,7 +512,11 @@ fun MainScreen(
                                     imageVector = DsIcons.search(),
                                     contentDescription = null,
                                     modifier = Modifier.size(48.dp),
-                                    tint = if (isCoui) CouiTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant
+                                    tint = when (designSystem) {
+                                        DesignSystem.COUI -> CouiTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                                        DesignSystem.MIUIX -> MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.55f)
+                                        DesignSystem.MATERIAL_YOU -> MaterialTheme.colorScheme.outlineVariant
+                                    }
                                 )
                                 DsText(
                                     text = stringResource(R.string.card_search_empty),
@@ -506,11 +527,14 @@ fun MainScreen(
                     }
                     else -> {
                         LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .dsPageScroll(topBarScrollBehavior),
+                            overscrollEffect = if (isMiuix) null else rememberOverscrollEffect(),
                             contentPadding = PaddingValues(
-                                start = if (isCoui) 0.dp else KonamikuSpacing.lg,
-                                end = if (isCoui) 0.dp else KonamikuSpacing.lg,
-                                top = if (isCoui) KonamikuSpacing.xs else KonamikuSpacing.sm,
+                                start = if (isCoui || isMiuix) 0.dp else KonamikuSpacing.lg,
+                                end = if (isCoui || isMiuix) 0.dp else KonamikuSpacing.lg,
+                                top = if (isCoui || isMiuix) KonamikuSpacing.xs else KonamikuSpacing.sm,
                                 bottom = bottomInset + 88.dp
                             ),
                             verticalArrangement = Arrangement.spacedBy(
@@ -608,7 +632,39 @@ private fun FabSecondaryAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: () -> Unit
 ) {
-    val isCoui = LocalDesignSystem.current == DesignSystem.COUI
+    val designSystem = LocalDesignSystem.current
+    val isCoui = designSystem == DesignSystem.COUI
+    if (designSystem == DesignSystem.MIUIX) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)
+        ) {
+            MiuixCard(
+                cornerRadius = 12.dp,
+                onClick = onClick
+            ) {
+                Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    DsText(
+                        text = label,
+                        kind = DsTextKind.Body,
+                        color = MiuixTheme.colorScheme.onSurface
+                    )
+                }
+            }
+            DsFloatingActionButton(
+                onClick = onClick,
+                modifier = Modifier.size(44.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = MiuixTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+        return
+    }
     if (isCoui) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -764,13 +820,15 @@ private fun AddCardDialog(
         }
     }
 
-    if (LocalDesignSystem.current == DesignSystem.COUI) {
+    if (LocalDesignSystem.current != DesignSystem.MATERIAL_YOU) {
         var editNameOpen by remember { mutableStateOf(false) }
         var editIdmOpen by remember { mutableStateOf(false) }
         var editSpad0Open by remember { mutableStateOf(false) }
-        var nameField by remember(editNameOpen) { mutableStateOf(TextFieldValue(name)) }
-        var idmField by remember(editIdmOpen) { mutableStateOf(TextFieldValue(idm)) }
-        var spad0Field by remember(editSpad0Open) { mutableStateOf(TextFieldValue(cleanSpad0)) }
+        // Seeded when a dialog opens, not when it closes, so closing dialogs keep their text
+        // while they animate out.
+        var nameField by remember { mutableStateOf(TextFieldValue(name)) }
+        var idmField by remember { mutableStateOf(TextFieldValue(idm)) }
+        var spad0Field by remember { mutableStateOf(TextFieldValue(cleanSpad0)) }
 
         DsBottomSheet(
             visible = visible,
@@ -788,7 +846,10 @@ private fun AddCardDialog(
                         summary = name.ifBlank { stringResource(R.string.card_add_name_placeholder) },
                         icon = { Icon(DsIcons.cardName(), contentDescription = null) },
                         showArrow = true,
-                        onClick = { editNameOpen = true }
+                        onClick = {
+                            nameField = TextFieldValue(name)
+                            editNameOpen = true
+                        }
                     )
                 }
                 DsDivider(hasLeadingIcon = true)
@@ -803,7 +864,10 @@ private fun AddCardDialog(
                         icon = { Icon(DsIcons.cardIdm(), contentDescription = null) },
                         showArrow = !isScanning,
                         enabled = !isScanning,
-                        onClick = { editIdmOpen = true }
+                        onClick = {
+                            idmField = TextFieldValue(idm)
+                            editIdmOpen = true
+                        }
                     )
                 }
                 DsDivider(hasLeadingIcon = true)
@@ -901,75 +965,69 @@ private fun AddCardDialog(
                         summary = cleanSpad0.ifEmpty { stringResource(R.string.card_adv_spad0_placeholder) },
                         icon = { Icon(DsIcons.spad0(), contentDescription = null) },
                         showArrow = true,
-                        onClick = { editSpad0Open = true }
+                        onClick = {
+                            spad0Field = TextFieldValue(cleanSpad0)
+                            editSpad0Open = true
+                        }
                     )
                 }
             }
         }
 
-        if (editSpad0Open) {
-            val candidate = spad0Field.text.replace(" ", "").uppercase()
-            val validSpad0 = candidate.isEmpty() ||
-                (candidate.length == 32 && candidate.all { it.isDigit() || it in 'A'..'F' })
-            DsInputDialog(
-                value = spad0Field,
-                onValueChange = { next ->
-                    if (next.text.length <= 32) {
-                        spad0Field = next.copy(text = next.text.uppercase())
-                    }
-                },
-                onDismissRequest = { editSpad0Open = false },
-                title = stringResource(R.string.card_adv_spad0),
-                placeholder = stringResource(R.string.card_adv_spad0_placeholder),
-                confirmText = stringResource(R.string.card_add_confirm),
-                confirmEnabled = validSpad0,
-                onConfirm = {
-                    spad0Hex = candidate
-                    editSpad0Open = false
-                },
-                dismissText = stringResource(R.string.card_add_cancel)
-            )
-        }
+        val spad0Candidate = spad0Field.text.replace(" ", "").uppercase()
+        val validSpad0 = spad0Candidate.isEmpty() ||
+            (spad0Candidate.length == 32 && spad0Candidate.all { it.isDigit() || it in 'A'..'F' })
+        DsInputDialog(
+            visible = editSpad0Open,
+            value = spad0Field,
+            onValueChange = { spad0Field = it },
+            inputFilter = { text -> text.takeIf { it.length <= 32 }?.uppercase() },
+            onDismissRequest = { editSpad0Open = false },
+            title = stringResource(R.string.card_adv_spad0),
+            placeholder = stringResource(R.string.card_adv_spad0_placeholder),
+            confirmText = stringResource(R.string.card_add_confirm),
+            confirmEnabled = validSpad0,
+            onConfirm = {
+                spad0Hex = spad0Candidate
+                editSpad0Open = false
+            },
+            dismissText = stringResource(R.string.card_add_cancel)
+        )
 
-        if (editNameOpen) {
-            DsInputDialog(
-                value = nameField,
-                onValueChange = { nameField = it },
-                onDismissRequest = { editNameOpen = false },
-                title = stringResource(R.string.card_add_name_label),
-                placeholder = stringResource(R.string.card_add_name_placeholder),
-                confirmText = stringResource(R.string.card_add_confirm),
-                onConfirm = {
-                    name = nameField.text
-                    editNameOpen = false
-                },
-                dismissText = stringResource(R.string.card_add_cancel)
-            )
-        }
+        DsInputDialog(
+            visible = editNameOpen,
+            value = nameField,
+            onValueChange = { nameField = it },
+            onDismissRequest = { editNameOpen = false },
+            title = stringResource(R.string.card_add_name_label),
+            placeholder = stringResource(R.string.card_add_name_placeholder),
+            confirmText = stringResource(R.string.card_add_confirm),
+            onConfirm = {
+                name = nameField.text
+                editNameOpen = false
+            },
+            dismissText = stringResource(R.string.card_add_cancel)
+        )
 
-        if (editIdmOpen) {
-            val candidate = idmField.text.trim().uppercase()
-            val validCandidate = candidate.length == 16 &&
-                candidate.all { it.isDigit() || it in 'A'..'F' }
-            DsInputDialog(
-                value = idmField,
-                onValueChange = { next ->
-                    if (next.text.length <= 16) {
-                        idmField = next.copy(text = next.text.uppercase())
-                    }
-                },
-                onDismissRequest = { editIdmOpen = false },
-                title = stringResource(R.string.card_add_idm_label),
-                placeholder = stringResource(R.string.card_add_idm_placeholder),
-                confirmText = stringResource(R.string.card_add_confirm),
-                confirmEnabled = validCandidate,
-                onConfirm = {
-                    idm = candidate
-                    editIdmOpen = false
-                },
-                dismissText = stringResource(R.string.card_add_cancel)
-            )
-        }
+        val idmCandidate = idmField.text.trim().uppercase()
+        val validIdm = idmCandidate.length == 16 &&
+            idmCandidate.all { it.isDigit() || it in 'A'..'F' }
+        DsInputDialog(
+            visible = editIdmOpen,
+            value = idmField,
+            onValueChange = { idmField = it },
+            inputFilter = { text -> text.takeIf { it.length <= 16 }?.uppercase() },
+            onDismissRequest = { editIdmOpen = false },
+            title = stringResource(R.string.card_add_idm_label),
+            placeholder = stringResource(R.string.card_add_idm_placeholder),
+            confirmText = stringResource(R.string.card_add_confirm),
+            confirmEnabled = validIdm,
+            onConfirm = {
+                idm = idmCandidate
+                editIdmOpen = false
+            },
+            dismissText = stringResource(R.string.card_add_cancel)
+        )
         return
     }
 
@@ -1170,26 +1228,26 @@ private fun ActivateIconSelector(
     selectedIcon: String,
     onSelect: (String) -> Unit
 ) {
-    val isCoui = LocalDesignSystem.current == DesignSystem.COUI
-    val activeBg = if (isCoui) {
-        CouiTheme.colorScheme.accent.copy(alpha = 0.16f)
-    } else {
-        MaterialTheme.colorScheme.primaryContainer
+    val designSystem = LocalDesignSystem.current
+    val activeBg = when (designSystem) {
+        DesignSystem.COUI -> CouiTheme.colorScheme.accent.copy(alpha = 0.16f)
+        DesignSystem.MIUIX -> MiuixTheme.colorScheme.primary.copy(alpha = 0.16f)
+        DesignSystem.MATERIAL_YOU -> MaterialTheme.colorScheme.primaryContainer
     }
-    val inactiveBg = if (isCoui) {
-        CouiTheme.colorScheme.onSurface.copy(alpha = 0.06f)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
+    val inactiveBg = when (designSystem) {
+        DesignSystem.COUI -> CouiTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+        DesignSystem.MIUIX -> MiuixTheme.colorScheme.surfaceVariant
+        DesignSystem.MATERIAL_YOU -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
-    val activeTint = if (isCoui) {
-        CouiTheme.colorScheme.accent
-    } else {
-        MaterialTheme.colorScheme.primary
+    val activeTint = when (designSystem) {
+        DesignSystem.COUI -> CouiTheme.colorScheme.accent
+        DesignSystem.MIUIX -> MiuixTheme.colorScheme.primary
+        DesignSystem.MATERIAL_YOU -> MaterialTheme.colorScheme.primary
     }
-    val inactiveTint = if (isCoui) {
-        CouiTheme.colorScheme.onSurfaceVariant
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
+    val inactiveTint = when (designSystem) {
+        DesignSystem.COUI -> CouiTheme.colorScheme.onSurfaceVariant
+        DesignSystem.MIUIX -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+        DesignSystem.MATERIAL_YOU -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     Row(
         horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm),

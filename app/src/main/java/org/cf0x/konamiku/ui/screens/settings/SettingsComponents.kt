@@ -33,6 +33,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.itos.coui.layout.Footer as CouiFooter
 import com.itos.coui.theme.CouiTheme
+import top.yukonga.miuix.kmp.basic.BasicComponent as MiuixBasicComponent
+import top.yukonga.miuix.kmp.basic.SmallTitle as MiuixSmallTitle
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.preference.ArrowPreference as MiuixArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference as MiuixSwitchPreference
+import top.yukonga.miuix.kmp.preference.WindowDropdownPreference as MiuixWindowDropdownPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.ui.components.DsDivider
 import org.cf0x.konamiku.ui.components.DsDropdownButton
@@ -49,10 +56,14 @@ import org.cf0x.konamiku.ui.theme.LocalExpressiveMode
 
 @Composable
 fun SettingsSectionHeader(title: String, modifier: Modifier = Modifier) {
-    if (LocalDesignSystem.current == DesignSystem.COUI) {
-        DsGroup(title = title, modifier = modifier) {}
-    } else {
-        Text(
+    when (LocalDesignSystem.current) {
+        DesignSystem.COUI -> DsGroup(title = title, modifier = modifier) {}
+        DesignSystem.MIUIX -> MiuixSmallTitle(
+            text = title,
+            modifier = modifier,
+            insideMargin = androidx.compose.foundation.layout.PaddingValues(horizontal = 28.dp, vertical = 8.dp)
+        )
+        DesignSystem.MATERIAL_YOU -> Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
@@ -73,6 +84,25 @@ fun SettingsGroup(
     footer: String? = null,
     footerColor: Color = Color.Unspecified
 ) {
+    if (LocalDesignSystem.current == DesignSystem.MIUIX) {
+        Column(modifier = modifier.fillMaxWidth()) {
+            DsGroup(
+                title = title,
+                footer = if (footerColor == Color.Unspecified) footer else null
+            ) {
+                items.forEach { itemContent -> itemContent() }
+            }
+            if (!footer.isNullOrEmpty() && footerColor != Color.Unspecified) {
+                MiuixText(
+                    text = footer,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = footerColor,
+                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 6.dp)
+                )
+            }
+        }
+        return
+    }
     if (LocalDesignSystem.current == DesignSystem.COUI) {
         Column(modifier = modifier.fillMaxWidth()) {
             DsGroup(
@@ -181,6 +211,39 @@ fun SettingsActionRow(
         animationSpec = AppTokens.motion.fast(),
         label = "expand_arrow"
     )
+    if (LocalDesignSystem.current == DesignSystem.MIUIX) {
+        val iconStart: @Composable () -> Unit = { MiuixStartIcon(icon, enabled) }
+        if (expanded != null) {
+            MiuixBasicComponent(
+                modifier = modifier,
+                title = title,
+                summary = subtitle?.takeIf { it.isNotBlank() },
+                startAction = iconStart,
+                endActions = {
+                    Icon(
+                        imageVector = DsIcons.chevronDown(),
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .graphicsLayer { rotationZ = arrowRotation }
+                    )
+                },
+                enabled = enabled,
+                onClick = onClick
+            )
+        } else {
+            MiuixArrowPreference(
+                title = title,
+                modifier = modifier,
+                summary = subtitle?.takeIf { it.isNotBlank() },
+                startAction = iconStart,
+                enabled = enabled,
+                onClick = onClick
+            )
+        }
+        return
+    }
     if (LocalDesignSystem.current == DesignSystem.COUI) {
         DsItem(
             modifier = modifier,
@@ -264,6 +327,17 @@ fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (LocalDesignSystem.current == DesignSystem.MIUIX) {
+        MiuixSwitchPreference(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            title = title,
+            modifier = modifier,
+            summary = subtitle?.takeIf { it.isNotBlank() },
+            startAction = { MiuixStartIcon(icon) }
+        )
+        return
+    }
     if (LocalDesignSystem.current == DesignSystem.COUI) {
         DsItem(
             modifier = modifier,
@@ -331,6 +405,18 @@ fun SettingsDropdownRow(
     modifier: Modifier = Modifier,
     subtitle: String? = null
 ) {
+    if (LocalDesignSystem.current == DesignSystem.MIUIX) {
+        MiuixWindowDropdownPreference(
+            items = options,
+            selectedIndex = selectedIndex,
+            title = title,
+            modifier = modifier,
+            summary = subtitle?.takeIf { it.isNotBlank() },
+            startAction = { MiuixStartIcon(icon) },
+            onSelectedIndexChange = onSelect
+        )
+        return
+    }
     if (LocalDesignSystem.current == DesignSystem.COUI) {
         DsItem(
             modifier = modifier,
@@ -383,4 +469,17 @@ fun SettingsDropdownRow(
             onOptionSelected = onSelect
         )
     }
+}
+
+/** Leading icon of a MIUIX preference row: content-colored, 8dp plus the row's built-in 8dp gap. */
+@Composable
+private fun MiuixStartIcon(icon: ImageVector, enabled: Boolean = true) {
+    Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = if (enabled) MiuixTheme.colorScheme.onBackground else MiuixTheme.colorScheme.disabledOnSurface,
+        modifier = Modifier
+            .padding(end = 8.dp)
+            .size(24.dp)
+    )
 }

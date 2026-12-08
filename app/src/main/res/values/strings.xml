@@ -98,7 +98,9 @@
     <string name="setting_design_system">Design Language</string>
     <string name="setting_design_material_you">Material You</string>
     <string name="setting_design_coui">COUI-Kit</string>
+    <string name="setting_design_miuix">MIUIX</string>
     <string name="setting_coui_color_mode">COUI-Kit Mode</string>
+    <string name="setting_miuix_color_mode">MIUIX Mode</string>
     <string name="setting_coui_color_native">Native</string>
         <string name="setting_coui_color_accent">Monet</string>
     <string name="setting_coui_material_style">Material Style</string>
@@ -329,4 +331,8 @@
     <string name="card_adv_format_native">Native (0x06/0x08)</string>
     <string name="card_adv_format_felica">FeliCa (0x82/0x83)</string>
     <string name="card_adv_locked_hint">Requires Xposed to disable fallback</string>
+    <string name="tools_convert">Convert</string>
+    <string name="action_copy">Copy</string>
+    <string name="card_idm_format">16 Hex chars</string>
+    <string name="update_unknown_error">Unknown error</string>
 </resources>

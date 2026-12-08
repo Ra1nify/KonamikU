@@ -54,6 +54,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.graphicsLayer
 import com.itos.coui.theme.CouiTheme
+import top.yukonga.miuix.kmp.basic.Button as MiuixButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
+import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.data.IssuerDfc
@@ -116,7 +120,109 @@ fun NfcCardItem(
         }
     ).joinToString(" • ")
 
-    val isCoui = LocalDesignSystem.current == DesignSystem.COUI
+    val designSystem = LocalDesignSystem.current
+    val isCoui = designSystem == DesignSystem.COUI
+    val isMiuix = designSystem == DesignSystem.MIUIX
+    if (isMiuix) {
+        val destructiveColor = DsSemanticColors.destructive()
+        DsGroup(modifier = modifier.animateContentSize(animationSpec = motion.contentSize())) {
+            DsItem(
+                title = card.name,
+                summary = if (isActive) stringResource(R.string.card_badge_on) else null,
+                icon = {
+                    Icon(
+                        imageVector = DsIcons.nfc(isActive),
+                        contentDescription = null,
+                        tint = DsSemanticColors.itemIcon()
+                    )
+                },
+                trailing = {
+                    MiuixButton(
+                        onClick = onActivateClick,
+                        modifier = Modifier.size(40.dp),
+                        minWidth = 40.dp,
+                        minHeight = 40.dp,
+                        insideMargin = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                        colors = if (isActive) {
+                            MiuixButtonDefaults.buttonColorsPrimary()
+                        } else {
+                            MiuixButtonDefaults.buttonColors()
+                        }
+                    ) {
+                        CardActivateIcon(
+                            iconId = card.activateIcon,
+                            isActive = isActive,
+                            activeTint = MiuixTheme.colorScheme.onPrimary,
+                            inactiveTint = MiuixTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                },
+                onClick = onExpandClick
+            )
+            if (isExpanded) {
+                DsDivider(hasLeadingIcon = true)
+                DsItem(
+                    title = stringResource(R.string.tools_label_idm),
+                    summary = stringResource(R.string.card_idm_format),
+                    trailing = {
+                        SelectionContainer {
+                            BasicText(
+                                text = card.idm,
+                                style = MiuixTheme.textStyles.body2.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontFeatureSettings = "tnum",
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                )
+                            )
+                        }
+                    }
+                )
+                DsDivider(hasLeadingIcon = false)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
+                ) {
+                    DsText(
+                        text = specSummary,
+                        kind = DsTextKind.Summary,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 2
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.xs)
+                    ) {
+                        MiuixIconButton(onClick = onEditClick) {
+                            Icon(
+                                imageVector = DsIcons.edit(),
+                                contentDescription = stringResource(R.string.card_action_edit),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        MiuixIconButton(onClick = { showDeleteDialog = true }) {
+                            Icon(
+                                imageVector = DsIcons.delete(),
+                                contentDescription = stringResource(R.string.card_action_delete),
+                                tint = destructiveColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        CardDeleteDialog(
+            visible = showDeleteDialog,
+            cardName = card.name,
+            onDismiss = { showDeleteDialog = false },
+            onDeleteConfirmed = onDeleteConfirmed
+        )
+        return
+    }
     if (isCoui) {
         val destructiveColor = DsSemanticColors.destructive()
         DsGroup(modifier = modifier.animateContentSize(animationSpec = motion.contentSize())) {
@@ -163,7 +269,7 @@ fun NfcCardItem(
                 CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Middle) {
                     DsItem(
                         title = stringResource(R.string.tools_label_idm),
-                        summary = "16 Hex",
+                        summary = stringResource(R.string.card_idm_format),
                         trailing = {
                             SelectionContainer {
                                 BasicText(
@@ -239,20 +345,12 @@ fun NfcCardItem(
                 }
             }
         }
-        if (showDeleteDialog) {
-            DsAlertDialog(
-                onDismissRequest = { showDeleteDialog = false },
-                title = stringResource(R.string.card_delete_title),
-                message = stringResource(R.string.card_delete_desc, card.name),
-                confirmText = stringResource(R.string.card_action_delete),
-                isDestructive = true,
-                onConfirm = {
-                    showDeleteDialog = false
-                    onDeleteConfirmed()
-                },
-                dismissText = stringResource(R.string.card_add_cancel)
-            )
-        }
+        CardDeleteDialog(
+            visible = showDeleteDialog,
+            cardName = card.name,
+            onDismiss = { showDeleteDialog = false },
+            onDeleteConfirmed = onDeleteConfirmed
+        )
         return
     }
 
@@ -373,7 +471,7 @@ fun NfcCardItem(
                                 color = primaryTextColor
                             )
                             Text(
-                                text = "16 Hex",
+                                text = stringResource(R.string.card_idm_format),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = secondaryTextColor
                             )
@@ -426,20 +524,34 @@ fun NfcCardItem(
         }
     }
 
-    if (showDeleteDialog) {
-        DsAlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = stringResource(R.string.card_delete_title),
-            message = stringResource(R.string.card_delete_desc, card.name),
-            confirmText = stringResource(R.string.card_action_delete),
-            isDestructive = true,
-            onConfirm = {
-                showDeleteDialog = false
-                onDeleteConfirmed()
-            },
-            dismissText = stringResource(R.string.card_add_cancel)
-        )
-    }
+    CardDeleteDialog(
+        visible = showDeleteDialog,
+        cardName = card.name,
+        onDismiss = { showDeleteDialog = false },
+        onDeleteConfirmed = onDeleteConfirmed
+    )
+}
+
+@Composable
+private fun CardDeleteDialog(
+    visible: Boolean,
+    cardName: String,
+    onDismiss: () -> Unit,
+    onDeleteConfirmed: () -> Unit
+) {
+    DsAlertDialog(
+        visible = visible,
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.card_delete_title),
+        message = stringResource(R.string.card_delete_desc, cardName),
+        confirmText = stringResource(R.string.card_action_delete),
+        isDestructive = true,
+        onConfirm = {
+            onDismiss()
+            onDeleteConfirmed()
+        },
+        dismissText = stringResource(R.string.card_add_cancel)
+    )
 }
 
 @Composable

@@ -19,6 +19,7 @@ libxposedApi            = "102.0.0"
 libxposedService        = "102.0.0"
 material3               = "1.6.0-alpha02"
 coui                    = "main-SNAPSHOT"
+miuix                   = "0.9.5-rc05"
 lucide                  = "2.2.1"
 hiddenapibypass         = "6.2"
 shadowhook               = "2.0.1"
@@ -49,6 +50,9 @@ androidx-material3             = { group = "androidx.compose.material3",    name
 coui                           = { group = "com.github.itoseo.coui-kit",    name = "coui",                            version.ref = "coui" }
 coui-material3                 = { group = "com.github.itoseo.coui-kit",    name = "coui-material3",                  version.ref = "coui" }
 coui-icons                     = { group = "com.github.itoseo.coui-kit",    name = "coui-icons",                      version.ref = "coui" }
+miuix-ui                       = { group = "top.yukonga.miuix.kmp",         name = "miuix-ui",                        version.ref = "miuix" }
+miuix-preference               = { group = "top.yukonga.miuix.kmp",         name = "miuix-preference",                version.ref = "miuix" }
+miuix-icons-symbol             = { group = "top.yukonga.miuix.kmp",         name = "miuix-icons-symbol",              version.ref = "miuix" }
 lucide-icons                   = { group = "com.composables",                name = "icons-lucide-android",            version.ref = "lucide" }
 hiddenapibypass                = { group = "org.lsposed.hiddenapibypass",    name = "hiddenapibypass",                 version.ref = "hiddenapibypass" }
 shadowhook                     = { group = "com.bytedance.android",          name = "shadowhook",                      version.ref = "shadowhook" }

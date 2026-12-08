@@ -65,7 +65,9 @@
     <string name="setting_design_system">デザイン言語</string>
     <string name="setting_design_material_you">Material You</string>
     <string name="setting_design_coui">COUI-Kit</string>
+    <string name="setting_design_miuix">MIUIX</string>
     <string name="setting_coui_color_mode">COUI-Kit モード</string>
+    <string name="setting_miuix_color_mode">MIUIX モード</string>
     <string name="setting_coui_color_native">標準</string>
     <string name="setting_coui_color_accent">モネ</string>
     <string name="setting_theme_mode">テーマモード</string>
@@ -323,4 +325,8 @@
     <string name="setting_language_zh_hk" translatable="false">繁體中文（香港）</string>
     <string name="setting_language_zh_tw" translatable="false">繁體中文（台灣）</string>
     <string name="tile_label" translatable="false">KonamikU</string>
+    <string name="tools_convert">変換</string>
+    <string name="action_copy">コピー</string>
+    <string name="card_idm_format">16桁 Hex</string>
+    <string name="update_unknown_error">不明なエラー</string>
 </resources>

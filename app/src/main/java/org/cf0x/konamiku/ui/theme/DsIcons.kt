@@ -62,58 +62,122 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.R as LucideR
 import com.itos.coui.icons.CouiIcons
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.BankCard
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.DisplayBrightness
+import top.yukonga.miuix.kmp.icon.symbol.Document
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.ExpandLess
+import top.yukonga.miuix.kmp.icon.symbol.ExpandMore1
+import top.yukonga.miuix.kmp.icon.symbol.HtmlViewer
+import top.yukonga.miuix.kmp.icon.symbol.IdCard
+import top.yukonga.miuix.kmp.icon.symbol.Import
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Layers
+import top.yukonga.miuix.kmp.icon.symbol.Link
+import top.yukonga.miuix.kmp.icon.symbol.Log1
+import top.yukonga.miuix.kmp.icon.symbol.Maintenance
+import top.yukonga.miuix.kmp.icon.symbol.MoveFile
+import top.yukonga.miuix.kmp.icon.symbol.Next
+import top.yukonga.miuix.kmp.icon.symbol.NoCardSelected
+import top.yukonga.miuix.kmp.icon.symbol.NumeralSystemConversion
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Processor
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Reset
+import top.yukonga.miuix.kmp.icon.symbol.Schedule
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.Security1
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.icon.symbol.Share
+import top.yukonga.miuix.kmp.icon.symbol.Sidebar
+import top.yukonga.miuix.kmp.icon.symbol.Store
+import top.yukonga.miuix.kmp.icon.symbol.SystemPersonalization
+import top.yukonga.miuix.kmp.icon.symbol.SystemUpdate
+import top.yukonga.miuix.kmp.icon.symbol.Tags
+import top.yukonga.miuix.kmp.icon.symbol.Theme
+import top.yukonga.miuix.kmp.icon.symbol.ThemeCategories
+import top.yukonga.miuix.kmp.icon.symbol.Translate
+import top.yukonga.miuix.kmp.icon.symbol.Tune
+import top.yukonga.miuix.kmp.icon.symbol.Wallet
+import top.yukonga.miuix.kmp.icon.symbol.Wallpaper
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import org.cf0x.konamiku.data.DesignSystem
 
-/** Design-system-aware icon resolver using Material Icons, COUI component/nav icons, and Lucide. */
+/**
+ * Design-system-aware icon resolver: Material Icons, COUI component/nav icons, Lucide and,
+ * for MIUIX, HyperOS symbols (Lucide where HyperOS has no matching symbol).
+ */
 object DsIcons {
 
-    @Composable
-    private fun pick(m3: ImageVector, coui: ImageVector): ImageVector =
-        if (LocalDesignSystem.current == DesignSystem.COUI) coui else m3
+    private val symbolVectors = HashMap<VariableSymbol, ImageVector>()
+
+    /** Symbol outlines are decoded once per process; composition runs on the main thread. */
+    private fun symbol(symbol: VariableSymbol): ImageVector =
+        symbolVectors.getOrPut(symbol) { symbol.toImageVector(SymbolWeights.Regular) }
 
     @Composable
-    private fun pickLucide(m3: ImageVector, lucideResId: Int): ImageVector =
-        if (LocalDesignSystem.current == DesignSystem.COUI) {
-            ImageVector.vectorResource(lucideResId)
-        } else {
-            m3
+    private fun pick(m3: ImageVector, coui: ImageVector, miuix: VariableSymbol): ImageVector =
+        when (LocalDesignSystem.current) {
+            DesignSystem.COUI -> coui
+            DesignSystem.MIUIX -> symbol(miuix)
+            DesignSystem.MATERIAL_YOU -> m3
         }
 
     @Composable
+    private fun pickLucide(m3: ImageVector, lucideResId: Int, miuix: VariableSymbol? = null): ImageVector {
+        val designSystem = LocalDesignSystem.current
+        return when {
+            designSystem == DesignSystem.MATERIAL_YOU -> m3
+            designSystem == DesignSystem.MIUIX && miuix != null -> symbol(miuix)
+            else -> ImageVector.vectorResource(lucideResId)
+        }
+    }
+
+    @Composable
     fun navCards(selected: Boolean): ImageVector = if (selected) {
-        pick(Icons.Filled.CreditCard, CouiIcons.Filled.Album)
+        pick(Icons.Filled.CreditCard, CouiIcons.Filled.Album, MiuixIcons.Symbol.BankCard)
     } else {
-        pick(Icons.Outlined.CreditCard, CouiIcons.Outlined.Album)
+        pick(Icons.Outlined.CreditCard, CouiIcons.Outlined.Album, MiuixIcons.Symbol.BankCard)
     }
 
     @Composable
     fun navTools(selected: Boolean): ImageVector = if (selected) {
-        pick(Icons.Filled.Build, CouiIcons.Filled.WandSpark)
+        pick(Icons.Filled.Build, CouiIcons.Filled.WandSpark, MiuixIcons.Symbol.Maintenance)
     } else {
-        pick(Icons.Outlined.Build, CouiIcons.Outlined.WandSpark)
+        pick(Icons.Outlined.Build, CouiIcons.Outlined.WandSpark, MiuixIcons.Symbol.Maintenance)
     }
 
     @Composable
     fun navSettings(selected: Boolean): ImageVector = if (selected) {
-        pick(Icons.Filled.Settings, CouiIcons.Filled.Setting)
+        pick(Icons.Filled.Settings, CouiIcons.Filled.Setting, MiuixIcons.Symbol.Settings)
     } else {
-        pick(Icons.Outlined.Settings, CouiIcons.Outlined.Setting)
+        pick(Icons.Outlined.Settings, CouiIcons.Outlined.Setting, MiuixIcons.Symbol.Settings)
     }
 
     @Composable
-    fun add(): ImageVector = pick(Icons.Default.Add, CouiIcons.Filled.Add)
+    fun add(): ImageVector = pick(Icons.Default.Add, CouiIcons.Filled.Add, MiuixIcons.Symbol.Add)
 
     @Composable
-    fun search(): ImageVector = pickLucide(Icons.Default.Search, LucideR.drawable.lucide_ic_search)
+    fun search(): ImageVector =
+        pickLucide(Icons.Default.Search, LucideR.drawable.lucide_ic_search, MiuixIcons.Symbol.Search)
 
     @Composable
-    fun delete(): ImageVector = pick(Icons.Outlined.Delete, CouiIcons.Outlined.Delete)
+    fun delete(): ImageVector = pick(Icons.Outlined.Delete, CouiIcons.Outlined.Delete, MiuixIcons.Symbol.Delete)
 
     @Composable
-    fun edit(): ImageVector = pickLucide(Icons.Outlined.Edit, LucideR.drawable.lucide_ic_pencil)
+    fun edit(): ImageVector =
+        pickLucide(Icons.Outlined.Edit, LucideR.drawable.lucide_ic_pencil, MiuixIcons.Symbol.Edit)
 
     @Composable
-    fun chevronDown(): ImageVector = pickLucide(Icons.Default.ExpandMore, LucideR.drawable.lucide_ic_chevron_down)
+    fun chevronDown(): ImageVector =
+        pickLucide(Icons.Default.ExpandMore, LucideR.drawable.lucide_ic_chevron_down, MiuixIcons.Symbol.ExpandMore1)
 
     @Composable
     fun nfc(active: Boolean): ImageVector = pickLucide(
@@ -124,13 +188,15 @@ object DsIcons {
     @Composable
     fun hcef(selected: Boolean): ImageVector = pickLucide(
         if (selected) Icons.Filled.Memory else Icons.Outlined.Memory,
-        LucideR.drawable.lucide_ic_cpu
+        LucideR.drawable.lucide_ic_cpu,
+        MiuixIcons.Symbol.Processor
     )
 
     @Composable
     fun root(selected: Boolean): ImageVector = pickLucide(
         if (selected) Icons.Filled.Security else Icons.Outlined.Security,
-        LucideR.drawable.lucide_ic_shield
+        LucideR.drawable.lucide_ic_shield,
+        MiuixIcons.Symbol.Security1
     )
 
     @Composable
@@ -146,16 +212,18 @@ object DsIcons {
     fun stop(): ImageVector = pickLucide(Icons.Filled.Stop, LucideR.drawable.lucide_ic_square)
 
     @Composable
-    fun refresh(): ImageVector = pickLucide(Icons.Default.Refresh, LucideR.drawable.lucide_ic_refresh_cw)
+    fun refresh(): ImageVector =
+        pickLucide(Icons.Default.Refresh, LucideR.drawable.lucide_ic_refresh_cw, MiuixIcons.Symbol.Refresh)
 
     @Composable
-    fun check(): ImageVector = pickLucide(Icons.Default.Check, LucideR.drawable.lucide_ic_check)
+    fun check(): ImageVector = pickLucide(Icons.Default.Check, LucideR.drawable.lucide_ic_check, MiuixIcons.Symbol.Ok)
 
     @Composable
-    fun close(): ImageVector = pick(Icons.Default.Close, CouiIcons.Outlined.Close)
+    fun close(): ImageVector = pick(Icons.Default.Close, CouiIcons.Outlined.Close, MiuixIcons.Symbol.Close1)
 
     @Composable
-    fun copy(): ImageVector = pickLucide(Icons.Outlined.ContentCopy, LucideR.drawable.lucide_ic_copy)
+    fun copy(): ImageVector =
+        pickLucide(Icons.Outlined.ContentCopy, LucideR.drawable.lucide_ic_copy, MiuixIcons.Symbol.Copy)
 
     @Composable
     fun swap(): ImageVector = pickLucide(Icons.Filled.SwapVert, LucideR.drawable.lucide_ic_arrow_up_down)
@@ -169,95 +237,128 @@ object DsIcons {
     @Composable
     fun creditCardEmpty(): ImageVector = pickLucide(
         Icons.Outlined.CreditCard,
-        LucideR.drawable.lucide_ic_credit_card
+        LucideR.drawable.lucide_ic_credit_card,
+        MiuixIcons.Symbol.NoCardSelected
     )
 
     @Composable
     fun chevronRight(): ImageVector = pick(
         Icons.AutoMirrored.Filled.KeyboardArrowRight,
-        CouiIcons.Outlined.Next
+        CouiIcons.Outlined.Next,
+        MiuixIcons.Symbol.Next
     )
 
     @Composable
-    fun expandLess(): ImageVector = pick(Icons.Default.ExpandLess, CouiIcons.Outlined.Back)
+    fun expandLess(): ImageVector = pick(Icons.Default.ExpandLess, CouiIcons.Outlined.Back, MiuixIcons.Symbol.ExpandLess)
 
     @Composable
-    fun designSystem(): ImageVector = pickLucide(Icons.Outlined.Style, LucideR.drawable.lucide_ic_sparkles)
+    fun designSystem(): ImageVector = pickLucide(
+        Icons.Outlined.Style,
+        LucideR.drawable.lucide_ic_sparkles,
+        MiuixIcons.Symbol.SystemPersonalization
+    )
 
     @Composable
-    fun navLayout(): ImageVector = pickLucide(Icons.Outlined.Dashboard, LucideR.drawable.lucide_ic_layout_dashboard)
+    fun navLayout(): ImageVector = pickLucide(
+        Icons.Outlined.Dashboard,
+        LucideR.drawable.lucide_ic_layout_dashboard,
+        MiuixIcons.Symbol.Sidebar
+    )
 
     @Composable
-    fun darkMode(): ImageVector = pickLucide(Icons.Outlined.DarkMode, LucideR.drawable.lucide_ic_moon)
+    fun darkMode(): ImageVector =
+        pickLucide(Icons.Outlined.DarkMode, LucideR.drawable.lucide_ic_moon, MiuixIcons.Symbol.DisplayBrightness)
 
     @Composable
-    fun palette(): ImageVector = pickLucide(Icons.Outlined.Palette, LucideR.drawable.lucide_ic_palette)
+    fun palette(): ImageVector =
+        pickLucide(Icons.Outlined.Palette, LucideR.drawable.lucide_ic_palette, MiuixIcons.Symbol.Theme)
 
     @Composable
-    fun painter(): ImageVector = pickLucide(Icons.Outlined.Brush, LucideR.drawable.lucide_ic_paintbrush)
+    fun painter(): ImageVector =
+        pickLucide(Icons.Outlined.Brush, LucideR.drawable.lucide_ic_paintbrush, MiuixIcons.Symbol.Wallpaper)
 
     @Composable
-    fun colorize(): ImageVector = pickLucide(Icons.Outlined.Colorize, LucideR.drawable.lucide_ic_pipette)
+    fun colorize(): ImageVector =
+        pickLucide(Icons.Outlined.Colorize, LucideR.drawable.lucide_ic_pipette, MiuixIcons.Symbol.ThemeCategories)
 
     @Composable
     fun expressive(): ImageVector = pickLucide(Icons.Outlined.RoundedCorner, LucideR.drawable.lucide_ic_square_round_corner)
 
     @Composable
-    fun language(): ImageVector = pickLucide(Icons.Outlined.Language, LucideR.drawable.lucide_ic_languages)
+    fun language(): ImageVector =
+        pickLucide(Icons.Outlined.Language, LucideR.drawable.lucide_ic_languages, MiuixIcons.Symbol.Translate)
 
     @Composable
-    fun payment(): ImageVector = pickLucide(Icons.Outlined.AccountBalanceWallet, LucideR.drawable.lucide_ic_wallet)
+    fun payment(): ImageVector =
+        pickLucide(Icons.Outlined.AccountBalanceWallet, LucideR.drawable.lucide_ic_wallet, MiuixIcons.Symbol.Wallet)
 
     @Composable
-    fun tune(): ImageVector = pickLucide(Icons.Outlined.Tune, LucideR.drawable.lucide_ic_sliders_horizontal)
+    fun tune(): ImageVector =
+        pickLucide(Icons.Outlined.Tune, LucideR.drawable.lucide_ic_sliders_horizontal, MiuixIcons.Symbol.Tune)
 
     @Composable
-    fun exportImport(): ImageVector = pickLucide(Icons.Outlined.ImportExport, LucideR.drawable.lucide_ic_folder_sync)
+    fun exportImport(): ImageVector =
+        pickLucide(Icons.Outlined.ImportExport, LucideR.drawable.lucide_ic_folder_sync, MiuixIcons.Symbol.MoveFile)
 
     @Composable
-    fun exportFile(): ImageVector = pickLucide(Icons.Outlined.UploadFile, LucideR.drawable.lucide_ic_upload)
+    fun exportFile(): ImageVector =
+        pickLucide(Icons.Outlined.UploadFile, LucideR.drawable.lucide_ic_upload, MiuixIcons.Symbol.Share)
 
     @Composable
-    fun importFile(): ImageVector = pickLucide(Icons.Outlined.Download, LucideR.drawable.lucide_ic_download)
+    fun importFile(): ImageVector =
+        pickLucide(Icons.Outlined.Download, LucideR.drawable.lucide_ic_download, MiuixIcons.Symbol.Import)
 
     @Composable
-    fun update(): ImageVector = pickLucide(Icons.Outlined.SystemUpdate, LucideR.drawable.lucide_ic_cloud_download)
+    fun update(): ImageVector =
+        pickLucide(Icons.Outlined.SystemUpdate, LucideR.drawable.lucide_ic_cloud_download, MiuixIcons.Symbol.SystemUpdate)
 
     @Composable
-    fun schedule(): ImageVector = pickLucide(Icons.Outlined.Schedule, LucideR.drawable.lucide_ic_clock)
+    fun schedule(): ImageVector =
+        pickLucide(Icons.Outlined.Schedule, LucideR.drawable.lucide_ic_clock, MiuixIcons.Symbol.Schedule)
 
     @Composable
-    fun link(): ImageVector = pickLucide(Icons.Outlined.Link, LucideR.drawable.lucide_ic_link)
+    fun link(): ImageVector = pickLucide(Icons.Outlined.Link, LucideR.drawable.lucide_ic_link, MiuixIcons.Symbol.Link)
 
     @Composable
-    fun log(): ImageVector = pickLucide(Icons.AutoMirrored.Outlined.Article, LucideR.drawable.lucide_ic_file_text)
+    fun log(): ImageVector =
+        pickLucide(Icons.AutoMirrored.Outlined.Article, LucideR.drawable.lucide_ic_file_text, MiuixIcons.Symbol.Log1)
 
     @Composable
-    fun restart(): ImageVector = pickLucide(Icons.Outlined.RestartAlt, LucideR.drawable.lucide_ic_rotate_ccw)
+    fun restart(): ImageVector =
+        pickLucide(Icons.Outlined.RestartAlt, LucideR.drawable.lucide_ic_rotate_ccw, MiuixIcons.Symbol.Reset)
 
     @Composable
-    fun devMode(): ImageVector = pickLucide(Icons.Outlined.Code, LucideR.drawable.lucide_ic_code)
+    fun devMode(): ImageVector =
+        pickLucide(Icons.Outlined.Code, LucideR.drawable.lucide_ic_code, MiuixIcons.Symbol.HtmlViewer)
 
     @Composable
-    fun cardName(): ImageVector = pickLucide(Icons.Outlined.Edit, LucideR.drawable.lucide_ic_tag)
+    fun cardName(): ImageVector = pickLucide(Icons.Outlined.Edit, LucideR.drawable.lucide_ic_tag, MiuixIcons.Symbol.Tags)
 
     @Composable
-    fun cardIdm(): ImageVector = pickLucide(Icons.Outlined.CreditCard, LucideR.drawable.lucide_ic_hash)
+    fun cardIdm(): ImageVector =
+        pickLucide(Icons.Outlined.CreditCard, LucideR.drawable.lucide_ic_hash, MiuixIcons.Symbol.IdCard)
 
     @Composable
-    fun headOverride(): ImageVector = pickLucide(Icons.Outlined.Tune, LucideR.drawable.lucide_ic_binary)
+    fun headOverride(): ImageVector = pickLucide(
+        Icons.Outlined.Tune,
+        LucideR.drawable.lucide_ic_binary,
+        MiuixIcons.Symbol.NumeralSystemConversion
+    )
 
     @Composable
-    fun issuerDfc(): ImageVector = pickLucide(Icons.Outlined.Style, LucideR.drawable.lucide_ic_building_2)
+    fun issuerDfc(): ImageVector =
+        pickLucide(Icons.Outlined.Style, LucideR.drawable.lucide_ic_building_2, MiuixIcons.Symbol.Store)
 
     @Composable
-    fun spad0(): ImageVector = pickLucide(Icons.Outlined.Code, LucideR.drawable.lucide_ic_braces)
+    fun spad0(): ImageVector =
+        pickLucide(Icons.Outlined.Code, LucideR.drawable.lucide_ic_braces, MiuixIcons.Symbol.Document)
 
     @Composable
-    fun materialStyle(): ImageVector = pickLucide(Icons.Outlined.Style, LucideR.drawable.lucide_ic_layers)
+    fun materialStyle(): ImageVector =
+        pickLucide(Icons.Outlined.Style, LucideR.drawable.lucide_ic_layers, MiuixIcons.Symbol.Layers)
 
     @Composable
-    fun info(): ImageVector = pick(Icons.Outlined.Info, CouiIcons.Outlined.Info)
+    fun info(): ImageVector = pick(Icons.Outlined.Info, CouiIcons.Outlined.Info, MiuixIcons.Symbol.Info)
 
     private val sharkFinOutlined: ImageVector by lazy { buildSharkFinIcon(filled = false) }
     private val sharkFinFilled: ImageVector by lazy { buildSharkFinIcon(filled = true) }

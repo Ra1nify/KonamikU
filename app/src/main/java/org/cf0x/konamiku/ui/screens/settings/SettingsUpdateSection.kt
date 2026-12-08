@@ -81,8 +81,16 @@ import org.cf0x.konamiku.ui.components.dsClickable
 import org.cf0x.konamiku.ui.components.rememberCouiDialogMaterialAndBackdrop
 import org.cf0x.konamiku.ui.theme.AppTokens
 import org.cf0x.konamiku.ui.theme.DsIcons
+import org.cf0x.konamiku.ui.theme.DsSemanticColors
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator as MiuixInfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator as MiuixLinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
 private fun updateErrorMessages(): Map<UpdateFailure?, String> = mapOf(
@@ -111,6 +119,7 @@ fun SettingsUpdateGroup(
     var checking by remember { mutableStateOf(false) }
 
     val errorMessages = updateErrorMessages()
+    val unknownError = stringResource(R.string.update_unknown_error)
     val downloadState by UpdateDownloadService.state.collectAsState()
     var lastDownload by remember { mutableStateOf<Triple<String, String, String>?>(null) }
 
@@ -137,77 +146,110 @@ fun SettingsUpdateGroup(
         UpdateInterval.DAY_7 to stringResource(R.string.setting_update_interval_7d)
     )
 
-    if (downloadState.phase == UpdateDownloadService.Phase.DOWNLOADING) {
-        DsAlertDialog(
-            onDismissRequest = {},
-            title = stringResource(R.string.update_title),
-            confirmText = stringResource(R.string.update_cancel),
-            onConfirm = { UpdateDownloadService.cancel(context) }
-        ) {
-            DsText(
-                text = stringResource(R.string.update_downloading, downloadState.percent),
-                kind = DsTextKind.Body
-            )
-            Spacer(Modifier.height(KonamikuSpacing.md))
-            if (LocalDesignSystem.current == DesignSystem.COUI) {
-                DsProgressIndicator(
-                    progress = downloadState.percent / 100f,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                )
-            } else {
-                LinearProgressIndicator(
-                    progress = { downloadState.percent / 100f },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-    } else if (downloadState.phase == UpdateDownloadService.Phase.INSTALLING) {
-        DsAlertDialog(
-            onDismissRequest = {},
-            title = stringResource(R.string.update_title),
-            message = stringResource(R.string.update_installing),
-            confirmText = stringResource(R.string.update_cancel),
-            onConfirm = { UpdateDownloadService.cancel(context) }
+    DsAlertDialog(
+        visible = downloadState.phase == UpdateDownloadService.Phase.DOWNLOADING,
+        onDismissRequest = {},
+        title = stringResource(R.string.update_title),
+        confirmText = stringResource(R.string.update_cancel),
+        onConfirm = { UpdateDownloadService.cancel(context) }
+    ) {
+        DsText(
+            text = stringResource(R.string.update_downloading, downloadState.percent),
+            kind = DsTextKind.Body
         )
+        Spacer(Modifier.height(KonamikuSpacing.md))
+        when (LocalDesignSystem.current) {
+            DesignSystem.COUI -> DsProgressIndicator(
+                progress = downloadState.percent / 100f,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
+            DesignSystem.MIUIX -> MiuixLinearProgressIndicator(
+                progress = { downloadState.percent / 100f },
+                modifier = Modifier.fillMaxWidth()
+            )
+            DesignSystem.MATERIAL_YOU -> LinearProgressIndicator(
+                progress = { downloadState.percent / 100f },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
+    DsAlertDialog(
+        visible = downloadState.phase == UpdateDownloadService.Phase.INSTALLING,
+        onDismissRequest = {},
+        title = stringResource(R.string.update_title),
+        message = stringResource(R.string.update_installing),
+        confirmText = stringResource(R.string.update_cancel),
+        onConfirm = { UpdateDownloadService.cancel(context) }
+    )
 
-    if (downloadState.phase == UpdateDownloadService.Phase.FAILED) {
-        DsAlertDialog(
-            onDismissRequest = { UpdateDownloadService.consumeFailure() },
-            title = stringResource(R.string.update_install_failed),
-            message = downloadState.message ?: stringResource(R.string.update_install_failed_desc),
-            confirmText = stringResource(R.string.update_retry),
-            confirmEnabled = lastDownload != null,
-            onConfirm = {
-                val req = lastDownload ?: return@DsAlertDialog
-                UpdateDownloadService.consumeFailure()
-                UpdateDownloadService.start(context, req.first, req.second, req.third)
-            },
-            dismissText = stringResource(R.string.update_dismiss),
-            onDismiss = { UpdateDownloadService.consumeFailure() }
-        ) {
-            val url = downloadState.sourceUrl
-            if (!url.isNullOrBlank()) {
-                DsButton(
-                    text = stringResource(R.string.update_open_browser),
-                    style = DsButtonStyle.Text,
-                    onClick = {
-                        UpdateDownloadService.consumeFailure()
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        }
+    DsAlertDialog(
+        visible = downloadState.phase == UpdateDownloadService.Phase.FAILED,
+        onDismissRequest = { UpdateDownloadService.consumeFailure() },
+        title = stringResource(R.string.update_install_failed),
+        message = downloadState.message ?: stringResource(R.string.update_install_failed_desc),
+        confirmText = stringResource(R.string.update_retry),
+        confirmEnabled = lastDownload != null,
+        onConfirm = {
+            val req = lastDownload ?: return@DsAlertDialog
+            UpdateDownloadService.consumeFailure()
+            UpdateDownloadService.start(context, req.first, req.second, req.third)
+        },
+        dismissText = stringResource(R.string.update_dismiss),
+        onDismiss = { UpdateDownloadService.consumeFailure() }
+    ) {
+        val url = downloadState.sourceUrl
+        if (!url.isNullOrBlank()) {
+            DsButton(
+                text = stringResource(R.string.update_open_browser),
+                style = DsButtonStyle.Text,
+                onClick = {
+                    UpdateDownloadService.consumeFailure()
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
                     }
-                )
-            }
+                }
+            )
         }
     }
 
     var currentChangelog by remember { mutableStateOf<Changelog?>(null) }
     var loadingPage by remember { mutableStateOf(false) }
     var latestMirrorPrefix by remember { mutableStateOf("") }
+
+    // Shared by the COUI, MIUIX and Material You result dialogs.
+    fun loadChangelogPage(url: String) {
+        loadingPage = true
+        scope.launch {
+            val finalUrl = if (latestMirrorPrefix.isNotBlank()) {
+                "${latestMirrorPrefix.trimEnd('/')}/${url.trimStart('/')}"
+            } else url
+            UpdateChecker.fetchChangelog(finalUrl)?.let { currentChangelog = it }
+            loadingPage = false
+        }
+    }
+
+    fun startUpdateDownload() {
+        showResultDialog = false
+        scope.launch {
+            val endpoints = UpdateManager.resolveEndpoints(dataStore)
+            if (!UpdateInstaller.canInstall(context)) {
+                UpdateInstaller.requestInstallPermission(context)
+                return@launch
+            }
+            val mirrored = endpoints.resolveDownloadUrl(resultUrl)
+            val direct = endpoints.directDownloadUrl(resultUrl)
+            lastDownload = Triple(mirrored, direct, resultMsg)
+            UpdateDownloadService.start(
+                context = context,
+                url = mirrored,
+                fallbackUrl = direct,
+                version = resultMsg
+            )
+        }
+    }
 
     if (LocalDesignSystem.current == DesignSystem.COUI) {
         val (dialogMaterial, windowBackdrop) = rememberCouiDialogMaterialAndBackdrop()
@@ -226,7 +268,7 @@ fun SettingsUpdateGroup(
                 else -> stringResource(R.string.setting_update_no_update)
             }
             val dialogMessage = when {
-                resultIsError -> resultMsg.ifBlank { "Unknown error" }
+                resultIsError -> resultMsg.ifBlank { unknownError }
                 resultUrl.isNotBlank() -> stringResource(R.string.setting_update_new_msg, resultMsg)
                 currentChangelog == null -> stringResource(R.string.setting_update_no_update)
                 else -> null
@@ -237,34 +279,14 @@ fun SettingsUpdateGroup(
                     CouiDialogAction(
                         text = stringResource(R.string.oobe_previous),
                         enabled = !loadingPage,
-                        onClick = {
-                            loadingPage = true
-                            scope.launch {
-                                val finalUrl = if (latestMirrorPrefix.isNotBlank()) {
-                                    "${latestMirrorPrefix.trimEnd('/')}/${prevUrl.trimStart('/')}"
-                                } else prevUrl
-                                val prev = UpdateChecker.fetchChangelog(finalUrl)
-                                if (prev != null) currentChangelog = prev
-                                loadingPage = false
-                            }
-                        }
+                        onClick = { loadChangelogPage(prevUrl) }
                     )
                 },
                 changelog?.next_changelog?.let { nextUrl ->
                     CouiDialogAction(
                         text = stringResource(R.string.oobe_next),
                         enabled = !loadingPage,
-                        onClick = {
-                            loadingPage = true
-                            scope.launch {
-                                val finalUrl = if (latestMirrorPrefix.isNotBlank()) {
-                                    "${latestMirrorPrefix.trimEnd('/')}/${nextUrl.trimStart('/')}"
-                                } else nextUrl
-                                val next = UpdateChecker.fetchChangelog(finalUrl)
-                                if (next != null) currentChangelog = next
-                                loadingPage = false
-                            }
-                        }
+                        onClick = { loadChangelogPage(nextUrl) }
                     )
                 }
             )
@@ -279,25 +301,7 @@ fun SettingsUpdateGroup(
                         text = stringResource(R.string.setting_update_download),
                         enabled = !loadingPage,
                         style = CouiDialogActionStyle.Primary,
-                        onClick = {
-                            showResultDialog = false
-                            scope.launch {
-                                val endpoints = UpdateManager.resolveEndpoints(dataStore)
-                                if (!UpdateInstaller.canInstall(context)) {
-                                    UpdateInstaller.requestInstallPermission(context)
-                                    return@launch
-                                }
-                                val mirrored = endpoints.resolveDownloadUrl(resultUrl)
-                                val direct = endpoints.directDownloadUrl(resultUrl)
-                                lastDownload = Triple(mirrored, direct, resultMsg)
-                                UpdateDownloadService.start(
-                                    context = context,
-                                    url = mirrored,
-                                    fallbackUrl = direct,
-                                    version = resultMsg
-                                )
-                            }
-                        }
+                        onClick = { startUpdateDownload() }
                     )
                 )
             } else {
@@ -348,8 +352,10 @@ fun SettingsUpdateGroup(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(CouiShape(14.dp))
-                                    .background(CouiTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                                    .background(
+                                        CouiTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+                                        CouiShape(14.dp)
+                                    )
                                     .padding(KonamikuSpacing.md),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
@@ -370,6 +376,140 @@ fun SettingsUpdateGroup(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    } else if (LocalDesignSystem.current == DesignSystem.MIUIX) {
+        val dialogTitle = when {
+            checking -> stringResource(R.string.oobe_checking)
+            resultIsError -> stringResource(R.string.oobe_check_failed)
+            resultUrl.isNotBlank() -> stringResource(R.string.setting_update_new_title)
+            else -> stringResource(R.string.setting_update_no_update)
+        }
+        val dialogSummary = when {
+            checking -> null
+            resultIsError -> resultMsg.ifBlank { unknownError }
+            resultUrl.isNotBlank() -> stringResource(R.string.setting_update_new_msg, resultMsg)
+            currentChangelog == null -> stringResource(R.string.setting_update_no_update)
+            else -> null
+        }
+        WindowDialog(
+            show = showResultDialog,
+            title = dialogTitle,
+            summary = dialogSummary,
+            onDismissRequest = { if (!checking && !loadingPage) showResultDialog = false }
+        ) {
+            if (checking) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = KonamikuSpacing.lg),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    MiuixInfiniteProgressIndicator()
+                }
+            } else {
+                val changelog = currentChangelog
+                val maxH = LocalConfiguration.current.screenHeightDp * 0.45f
+                Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)) {
+                    if (!resultIsError && changelog != null) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = maxH.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)
+                        ) {
+                            MiuixText(
+                                text = "${changelog.version_name} · ${changelog.date}",
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            )
+                            changelog.commits.forEach { commit ->
+                                val rawTitle = commit.title.trim('\n', ' ', '|')
+                                val rawBody = commit.body.trim('\n', ' ', '|')
+                                val commitTitle = rawTitle.ifBlank {
+                                    rawBody.lineSequence().firstOrNull()?.trim().orEmpty()
+                                }
+                                val commitBody = if (rawTitle.isNotBlank()) rawBody
+                                else rawBody.lineSequence().drop(1).joinToString("\n").trim()
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MiuixTheme.colorScheme.surfaceVariant)
+                                        .padding(KonamikuSpacing.md),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    if (commitTitle.isNotBlank()) {
+                                        MiuixText(
+                                            text = commitTitle,
+                                            style = MiuixTheme.textStyles.body2,
+                                            color = MiuixTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    if (commitBody.isNotBlank()) {
+                                        MiuixText(
+                                            text = commitBody,
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (!resultIsError && (changelog?.previous_changelog != null || changelog?.next_changelog != null)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            changelog.previous_changelog?.let { prevUrl ->
+                                MiuixTextButton(
+                                    text = stringResource(R.string.oobe_previous),
+                                    enabled = !loadingPage,
+                                    onClick = { loadChangelogPage(prevUrl) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            changelog.next_changelog?.let { nextUrl ->
+                                MiuixTextButton(
+                                    text = stringResource(R.string.oobe_next),
+                                    enabled = !loadingPage,
+                                    onClick = { loadChangelogPage(nextUrl) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (resultUrl.isNotBlank()) {
+                            MiuixTextButton(
+                                text = stringResource(R.string.setting_update_later),
+                                enabled = !loadingPage,
+                                onClick = { showResultDialog = false },
+                                modifier = Modifier.weight(1f)
+                            )
+                            MiuixTextButton(
+                                text = stringResource(R.string.setting_update_download),
+                                enabled = !loadingPage,
+                                colors = MiuixButtonDefaults.textButtonColorsPrimary(),
+                                onClick = { startUpdateDownload() },
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            MiuixTextButton(
+                                text = stringResource(R.string.card_add_confirm),
+                                enabled = !loadingPage,
+                                colors = MiuixButtonDefaults.textButtonColorsPrimary(),
+                                onClick = { showResultDialog = false },
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }
@@ -400,7 +540,7 @@ fun SettingsUpdateGroup(
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
                 } else if (resultIsError) {
-                    Text(resultMsg.ifBlank { "Unknown error" })
+                    Text(resultMsg.ifBlank { unknownError })
                 } else {
                     val maxH = LocalConfiguration.current.screenHeightDp * 0.65f
                     Column(
@@ -472,35 +612,13 @@ fun SettingsUpdateGroup(
                                 text = stringResource(R.string.oobe_previous),
                                 enabled = changelog?.previous_changelog != null && !loadingPage,
                                 style = DsButtonStyle.Text,
-                                onClick = {
-                                    loadingPage = true
-                                    scope.launch {
-                                        val url = changelog!!.previous_changelog!!
-                                        val finalUrl = if (latestMirrorPrefix.isNotBlank()) {
-                                            "${latestMirrorPrefix.trimEnd('/')}/${url.trimStart('/')}"
-                                        } else url
-                                        val prev = UpdateChecker.fetchChangelog(finalUrl)
-                                        if (prev != null) currentChangelog = prev
-                                        loadingPage = false
-                                    }
-                                }
+                                onClick = { changelog?.previous_changelog?.let { loadChangelogPage(it) } }
                             )
                             DsButton(
                                 text = stringResource(R.string.oobe_next),
                                 enabled = changelog?.next_changelog != null && !loadingPage,
                                 style = DsButtonStyle.Text,
-                                onClick = {
-                                    loadingPage = true
-                                    scope.launch {
-                                        val url = changelog!!.next_changelog!!
-                                        val finalUrl = if (latestMirrorPrefix.isNotBlank()) {
-                                            "${latestMirrorPrefix.trimEnd('/')}/${url.trimStart('/')}"
-                                        } else url
-                                        val next = UpdateChecker.fetchChangelog(finalUrl)
-                                        if (next != null) currentChangelog = next
-                                        loadingPage = false
-                                    }
-                                }
+                                onClick = { changelog?.next_changelog?.let { loadChangelogPage(it) } }
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -508,25 +626,7 @@ fun SettingsUpdateGroup(
                                 DsButton(
                                     text = stringResource(R.string.setting_update_download),
                                     style = DsButtonStyle.Primary,
-                                    onClick = {
-                                        showResultDialog = false
-                                        scope.launch {
-                                            val endpoints = UpdateManager.resolveEndpoints(dataStore)
-                                            if (!UpdateInstaller.canInstall(context)) {
-                                                UpdateInstaller.requestInstallPermission(context)
-                                                return@launch
-                                            }
-                                            val mirrored = endpoints.resolveDownloadUrl(resultUrl)
-                                            val direct = endpoints.directDownloadUrl(resultUrl)
-                                            lastDownload = Triple(mirrored, direct, resultMsg)
-                                            UpdateDownloadService.start(
-                                                context = context,
-                                                url = mirrored,
-                                                fallbackUrl = direct,
-                                                version = resultMsg
-                                            )
-                                        }
-                                    }
+                                    onClick = { startUpdateDownload() }
                                 )
                                 DsButton(
                                     text = stringResource(R.string.setting_update_later),
@@ -591,7 +691,7 @@ fun SettingsUpdateGroup(
                 )
             },
             {
-                if (LocalDesignSystem.current == DesignSystem.COUI) {
+                if (LocalDesignSystem.current != DesignSystem.MATERIAL_YOU) {
                     val selectedIndex = intervalOptions.indexOfFirst { it.first == interval }.coerceAtLeast(0)
                     SettingsDropdownRow(
                         icon = DsIcons.schedule(),
@@ -655,7 +755,7 @@ fun SettingsUpdateGroup(
                 }
             },
             {
-                if (LocalDesignSystem.current == DesignSystem.COUI) {
+                if (LocalDesignSystem.current != DesignSystem.MATERIAL_YOU) {
                     SettingsActionRow(
                         icon = DsIcons.link(),
                         title = stringResource(R.string.setting_update_urls),
@@ -907,7 +1007,7 @@ private fun CouiUpdateUrlSheet(
                         Icon(
                             imageVector = DsIcons.refresh(),
                             contentDescription = null,
-                            tint = CouiTheme.colorScheme.accent
+                            tint = DsSemanticColors.itemIcon()
                         )
                     },
                     enabled = !testingLatency && cooldown == 0,

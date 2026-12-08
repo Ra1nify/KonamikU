@@ -40,6 +40,7 @@ import com.itos.coui.shape.CouiShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
@@ -54,6 +55,7 @@ import org.cf0x.konamiku.data.ColorSource
 import org.cf0x.konamiku.data.CouiColorMode
 import org.cf0x.konamiku.data.CouiMaterialStyle
 import org.cf0x.konamiku.data.DesignSystem
+import org.cf0x.konamiku.data.MiuixColorMode
 import org.cf0x.konamiku.system.StatusDetector
 import org.cf0x.konamiku.ui.components.ColorPickerWheel
 import org.cf0x.konamiku.ui.components.DsBottomSheet
@@ -99,7 +101,9 @@ fun SetupScreen(dataStore: AppDataStore) {
     val context     = LocalContext.current
     val scope       = rememberCoroutineScope()
     val pagerState  = rememberPagerState(pageCount = { 5 })
-    val isCoui      = LocalDesignSystem.current == DesignSystem.COUI
+    val designSystem = LocalDesignSystem.current
+    val isCoui       = designSystem == DesignSystem.COUI
+    val isMiuix      = designSystem == DesignSystem.MIUIX
 
     // --- Load greetings for all locales ---
     val allGreetings = remember {
@@ -157,6 +161,7 @@ fun SetupScreen(dataStore: AppDataStore) {
                 if (pendingLocale != null && !systemLangLocked) {
                     dataStore.saveAppLocale(pendingLocale!!)
                 }
+                dataStore.saveDesignSystemIfUnset(DesignSystem.defaultForDevice())
                 dataStore.saveSetupVersion(BuildConfig.VERSION_CODE.toLong())
             }
 
@@ -186,8 +191,12 @@ fun SetupScreen(dataStore: AppDataStore) {
         bottomBar = {
             if (showBottomBar) {
                 Surface(
-                    color = if (isCoui) CouiTheme.colorScheme.background else MaterialTheme.colorScheme.surface,
-                    tonalElevation = if (isCoui) 0.dp else 3.dp
+                    color = when (designSystem) {
+                        DesignSystem.COUI -> CouiTheme.colorScheme.background
+                        DesignSystem.MIUIX -> MiuixTheme.colorScheme.surface
+                        DesignSystem.MATERIAL_YOU -> MaterialTheme.colorScheme.surface
+                    },
+                    tonalElevation = if (isCoui || isMiuix) 0.dp else 3.dp
                 ) {
                     Box(
                         modifier = Modifier
@@ -215,15 +224,19 @@ fun SetupScreen(dataStore: AppDataStore) {
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val isExpressive = !isCoui && LocalExpressiveMode.current
+                            val isExpressive = !isCoui && !isMiuix && LocalExpressiveMode.current
                             val motion = AppTokens.motion
-                            val activeDot = if (isCoui) CouiTheme.colorScheme.accent else MaterialTheme.colorScheme.primary
-                            val idleDot = if (isCoui) CouiTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.outlineVariant
+                            val activeDot = DsSemanticColors.accent()
+                            val idleDot = when (designSystem) {
+                                DesignSystem.COUI -> CouiTheme.colorScheme.outlineVariant
+                                DesignSystem.MIUIX -> MiuixTheme.colorScheme.dividerLine
+                                DesignSystem.MATERIAL_YOU -> MaterialTheme.colorScheme.outlineVariant
+                            }
                             repeat(5) { index ->
                                 val isCurrent = pagerState.currentPage == index
                                 val dotWidth by animateDpAsState(
                                     targetValue = when {
-                                        isCurrent && isCoui -> 18.dp
+                                        isCurrent && (isCoui || isMiuix) -> 18.dp
                                         isCurrent && isExpressive -> 22.dp
                                         isCurrent -> 10.dp
                                         else -> 8.dp
@@ -231,7 +244,7 @@ fun SetupScreen(dataStore: AppDataStore) {
                                     animationSpec = motion.fast(),
                                     label = "oobe_dot_w"
                                 )
-                                val dotHeight = if (!isCoui && !isExpressive && isCurrent) 10.dp else 8.dp
+                                val dotHeight = if (!isCoui && !isMiuix && !isExpressive && isCurrent) 10.dp else 8.dp
                                 val dotColor by animateColorAsState(
                                     targetValue = if (isCurrent) activeDot else idleDot,
                                     animationSpec = motion.fast(),
@@ -262,8 +275,7 @@ fun SetupScreen(dataStore: AppDataStore) {
                     }
                 }
             }
-        },
-        containerColor = if (isCoui) CouiTheme.colorScheme.background else MaterialTheme.colorScheme.surface
+        }
     ) { innerPadding ->
         HorizontalPager(
             state      = pagerState,
@@ -273,7 +285,7 @@ fun SetupScreen(dataStore: AppDataStore) {
             userScrollEnabled = startFinish.not()
         ) { page ->
             val pageHorizontalPadding = when {
-                isCoui && page in 1..3 -> 0.dp
+                (isCoui || isMiuix) && page in 1..3 -> 0.dp
                 else -> 24.dp
             }
             Box(
@@ -498,7 +510,8 @@ private fun LanguagePage(
     effectiveLocale: AppLocale?
 ) {
     val isCoui = LocalDesignSystem.current == DesignSystem.COUI
-    val isExpressive = !isCoui && LocalExpressiveMode.current
+    val isGroupedDs = LocalDesignSystem.current != DesignSystem.MATERIAL_YOU
+    val isExpressive = !isGroupedDs && LocalExpressiveMode.current
     val currentAppLocale by dataStore.appLocale.collectAsState(initial = AppLocale.EN_US)
     val selected = currentSelection ?: currentAppLocale
 
@@ -516,7 +529,7 @@ private fun LanguagePage(
         Spacer(Modifier.height(24.dp))
 
         if (systemLocked) {
-            if (isCoui) {
+            if (isGroupedDs) {
                 DsGroup {
                     DsItem(title = localizedString(effectiveLocale, R.string.oobe_language_system_hint))
                 }
@@ -534,7 +547,7 @@ private fun LanguagePage(
                     )
                 }
             }
-        } else if (isCoui) {
+        } else if (isGroupedDs) {
             DsGroup {
                 options.forEachIndexed { index, (label, value) ->
                     val pos = when {
@@ -627,35 +640,42 @@ private fun PersonalizationPage(
     effectiveLocale: AppLocale?
 ) {
     val scope = rememberCoroutineScope()
-    val designSystem by dataStore.designSystem.collectAsState(initial = DesignSystem.MATERIAL_YOU)
+    val designSystem by dataStore.designSystem.collectAsState(initial = DesignSystem.defaultForDevice())
     val isExpressive by dataStore.themeExpressive.collectAsState(initial = true)
     val colorSource by dataStore.colorSource.collectAsState(initial = ColorSource.MONET)
     val savedColor by dataStore.presetColor.collectAsState(initial = Color(0xFF6750A4))
     val couiColorMode by dataStore.couiColorMode.collectAsState(initial = CouiColorMode.NATIVE)
     val couiMaterialStyle by dataStore.couiMaterialStyle.collectAsState(initial = CouiMaterialStyle.BLUR)
+    val miuixColorMode by dataStore.miuixColorMode.collectAsState(initial = MiuixColorMode.NATIVE)
 
     var showColorPicker by rememberSaveable { mutableStateOf(false) }
     var previewColor by remember(savedColor) { mutableStateOf(savedColor) }
     val isCoui = designSystem == DesignSystem.COUI
-    val accentTint = DsSemanticColors.accent()
+    val isMiuix = designSystem == DesignSystem.MIUIX
+    val itemIconTint = DsSemanticColors.itemIcon()
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = KonamikuSpacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (isCoui) KonamikuSpacing.sm else KonamikuSpacing.lg)
+        verticalArrangement = Arrangement.spacedBy(if (isCoui || isMiuix) KonamikuSpacing.sm else KonamikuSpacing.lg)
     ) {
         OobePageHeadline(text = localizedString(effectiveLocale, R.string.setting_personalization))
 
         DsGroup(title = localizedString(effectiveLocale, R.string.setting_design_system)) {
             val designOptions = listOf(
                 localizedString(effectiveLocale, R.string.setting_design_material_you) to DesignSystem.MATERIAL_YOU,
-                localizedString(effectiveLocale, R.string.setting_design_coui) to DesignSystem.COUI
+                localizedString(effectiveLocale, R.string.setting_design_coui) to DesignSystem.COUI,
+                localizedString(effectiveLocale, R.string.setting_design_miuix) to DesignSystem.MIUIX
             )
             designOptions.forEachIndexed { idx, (label, value) ->
                 if (idx > 0) DsDivider(hasLeadingIcon = true)
-                val pos = if (idx == 0) DsItemPosition.First else DsItemPosition.Last
+                val pos = when {
+                    idx == 0 -> DsItemPosition.First
+                    idx == designOptions.lastIndex -> DsItemPosition.Last
+                    else -> DsItemPosition.Middle
+                }
                 CompositionLocalProvider(LocalDsItemPosition provides pos) {
                     DsItem(
                         title = label,
@@ -663,7 +683,7 @@ private fun PersonalizationPage(
                             Icon(
                                 imageVector = DsIcons.designSystem(),
                                 contentDescription = null,
-                                tint = accentTint
+                                tint = itemIconTint
                             )
                         },
                         trailing = { DsRadioButton(selected = designSystem == value) },
@@ -774,6 +794,73 @@ private fun PersonalizationPage(
                     }
                 }
             }
+        } else if (isMiuix) {
+            DsGroup(title = localizedString(effectiveLocale, R.string.setting_miuix_color_mode)) {
+                val colorModes = listOf(
+                    localizedString(effectiveLocale, R.string.setting_coui_color_native) to MiuixColorMode.NATIVE,
+                    localizedString(effectiveLocale, R.string.setting_coui_color_accent) to MiuixColorMode.MONET
+                )
+                colorModes.forEachIndexed { idx, (label, value) ->
+                    if (idx > 0) DsDivider(hasLeadingIcon = true)
+                    DsItem(
+                        title = label,
+                        icon = {
+                            Icon(
+                                imageVector = DsIcons.palette(),
+                                contentDescription = null,
+                                tint = itemIconTint
+                            )
+                        },
+                        trailing = { DsRadioButton(selected = miuixColorMode == value) },
+                        onClick = { scope.launch { dataStore.saveMiuixColorMode(value) } }
+                    )
+                }
+            }
+
+            if (miuixColorMode == MiuixColorMode.MONET) {
+                DsGroup(title = localizedString(effectiveLocale, R.string.setting_color_source)) {
+                    val sources = listOf(
+                        localizedString(effectiveLocale, R.string.setting_color_system) to ColorSource.MONET,
+                        localizedString(effectiveLocale, R.string.setting_color_custom) to ColorSource.PRESET
+                    )
+                    sources.forEachIndexed { idx, (label, value) ->
+                        if (idx > 0) DsDivider(hasLeadingIcon = true)
+                        DsItem(
+                            title = label,
+                            icon = {
+                                Icon(
+                                    imageVector = DsIcons.painter(),
+                                    contentDescription = null,
+                                    tint = itemIconTint
+                                )
+                            },
+                            trailing = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)
+                                ) {
+                                    if (value == ColorSource.PRESET && colorSource == ColorSource.PRESET) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(20.dp)
+                                                .clip(CircleShape)
+                                                .background(savedColor)
+                                        )
+                                    }
+                                    DsRadioButton(selected = colorSource == value)
+                                }
+                            },
+                            onClick = {
+                                scope.launch { dataStore.saveColorSource(value) }
+                                if (value == ColorSource.PRESET) {
+                                    previewColor = savedColor
+                                    showColorPicker = true
+                                }
+                            }
+                        )
+                    }
+                }
+            }
         } else {
             DsGroup {
                 DsItem(
@@ -868,8 +955,8 @@ private fun PersonalizationPage(
 @Composable
 private fun StatusPage(effectiveLocale: AppLocale?) {
     val context = LocalContext.current
-    val isCoui = LocalDesignSystem.current == DesignSystem.COUI
-    val isExpressive = !isCoui && LocalExpressiveMode.current
+    val isGroupedDs = LocalDesignSystem.current != DesignSystem.MATERIAL_YOU
+    val isExpressive = !isGroupedDs && LocalExpressiveMode.current
 
     // Hardware status: synchronous fetch
     val hardware = remember { StatusDetector.detectHardware(context) }
@@ -956,9 +1043,10 @@ private fun StatusPage(effectiveLocale: AppLocale?) {
             )
         )
 
-        if (isCoui) {
+        if (isGroupedDs) {
             val okColor = DsSemanticColors.success()
             val errColor = DsSemanticColors.destructive()
+            val itemIconTint = DsSemanticColors.itemIcon()
             DsGroup {
                 items.forEachIndexed { index, (icon, label, statusPair) ->
                     val (ok, detail) = statusPair
@@ -976,7 +1064,7 @@ private fun StatusPage(effectiveLocale: AppLocale?) {
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = null,
-                                    tint = CouiTheme.colorScheme.accent
+                                    tint = itemIconTint
                                 )
                             },
                             trailing = {

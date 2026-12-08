@@ -39,6 +39,7 @@ import org.cf0x.konamiku.data.ColorSource
 import org.cf0x.konamiku.data.CouiColorMode
 import org.cf0x.konamiku.data.CouiMaterialStyle
 import org.cf0x.konamiku.data.DesignSystem
+import org.cf0x.konamiku.data.MiuixColorMode
 import org.cf0x.konamiku.data.NavigationMode
 import org.cf0x.konamiku.data.ThemeMode
 import org.cf0x.konamiku.ui.components.ColorPickerWheel
@@ -64,6 +65,8 @@ fun SettingsAppearanceSection(
     onCouiColorModeChange: (CouiColorMode) -> Unit,
     couiMaterialStyle: CouiMaterialStyle,
     onCouiMaterialStyleChange: (CouiMaterialStyle) -> Unit,
+    miuixColorMode: MiuixColorMode,
+    onMiuixColorModeChange: (MiuixColorMode) -> Unit,
     navMode: NavigationMode,
     onNavModeChange: (NavigationMode) -> Unit,
     themeMode: ThemeMode,
@@ -79,6 +82,7 @@ fun SettingsAppearanceSection(
     languageItem: @Composable () -> Unit
 ) {
     val isCoui = designSystem == DesignSystem.COUI
+    val isMiuix = designSystem == DesignSystem.MIUIX
     val items = buildList<@Composable () -> Unit> {
         add {
             SettingsDropdownRow(
@@ -86,7 +90,8 @@ fun SettingsAppearanceSection(
                 title = stringResource(R.string.setting_design_system),
                 options = listOf(
                     stringResource(R.string.setting_design_material_you),
-                    stringResource(R.string.setting_design_coui)
+                    stringResource(R.string.setting_design_coui),
+                    stringResource(R.string.setting_design_miuix)
                 ),
                 selectedIndex = designSystem.ordinal,
                 onSelect = { onDesignSystemChange(DesignSystem.entries[it]) }
@@ -161,6 +166,36 @@ fun SettingsAppearanceSection(
                     )
                 }
             }
+        } else if (isMiuix) {
+            add {
+                SettingsDropdownRow(
+                    icon = DsIcons.palette(),
+                    title = stringResource(R.string.setting_miuix_color_mode),
+                    options = listOf(
+                        stringResource(R.string.setting_coui_color_native),
+                        stringResource(R.string.setting_coui_color_accent)
+                    ),
+                    selectedIndex = miuixColorMode.ordinal,
+                    onSelect = { onMiuixColorModeChange(MiuixColorMode.entries[it]) }
+                )
+            }
+            if (miuixColorMode == MiuixColorMode.MONET) {
+                add {
+                    ColorSourceItem(
+                        supportsMonet = supportsMonet,
+                        colorSource = colorSource,
+                        savedColor = savedColor,
+                        onColorSourceChange = onColorSourceChange,
+                        onSaveColor = onSaveColor
+                    )
+                }
+                add {
+                    PaletteStyleItem(
+                        current = paletteStyle,
+                        onSelect = onPaletteStyleChange
+                    )
+                }
+            }
         } else {
             add {
                 ColorSourceItem(
@@ -218,7 +253,7 @@ private fun ColorSourceItem(
     }
     val selectedIndex = if (supportsMonet && colorSource == ColorSource.MONET) 0 else if (supportsMonet) 1 else 0
 
-    if (LocalDesignSystem.current == DesignSystem.COUI) {
+    if (LocalDesignSystem.current != DesignSystem.MATERIAL_YOU) {
         Column(modifier = Modifier.fillMaxWidth()) {
             SettingsDropdownRow(
                 icon = DsIcons.painter(),
@@ -359,7 +394,7 @@ private fun PaletteStyleItem(current: PaletteStyle, onSelect: (PaletteStyle) -> 
         PaletteStyle.Rainbow to stringResource(R.string.setting_palette_style_rainbow)
     )
 
-    if (LocalDesignSystem.current == DesignSystem.COUI) {
+    if (LocalDesignSystem.current != DesignSystem.MATERIAL_YOU) {
         val selectedIndex = options.indexOfFirst { it.first == current }.coerceAtLeast(0)
         SettingsDropdownRow(
             icon = DsIcons.colorize(),

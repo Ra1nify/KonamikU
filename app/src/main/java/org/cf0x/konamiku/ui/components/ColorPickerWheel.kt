@@ -105,9 +105,10 @@ fun ColorPickerWheel(
     }
 
     val isCoui = LocalDesignSystem.current == DesignSystem.COUI
+    val isSheetCompact = LocalDesignSystem.current != DesignSystem.MATERIAL_YOU
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
-    // CouiBottomSheet does not scroll vertically, so bound wheel size statically to fit with Hex row.
-    val wheelMaxSize = if (isCoui) {
+    // CouiBottomSheet and WindowBottomSheet benefit from a bounded wheel size so it fits with the Hex row.
+    val wheelMaxSize = if (isSheetCompact) {
         (screenHeightDp * 0.30f).dp.coerceIn(180.dp, 250.dp)
     } else {
         (screenHeightDp * 0.36f).dp.coerceIn(200.dp, 300.dp)
@@ -116,9 +117,9 @@ fun ColorPickerWheel(
     Column(
         modifier            = modifier
             .fillMaxWidth()
-            .then(if (isCoui) Modifier.padding(top = 4.dp) else Modifier),
+            .then(if (isSheetCompact) Modifier.padding(top = 4.dp) else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (isCoui) 12.dp else 16.dp)
+        verticalArrangement = Arrangement.spacedBy(if (isSheetCompact) 12.dp else 16.dp)
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -237,9 +238,10 @@ fun ColorPickerWheel(
             }
         }
 
-        if (LocalDesignSystem.current == DesignSystem.COUI) {
+        if (LocalDesignSystem.current != DesignSystem.MATERIAL_YOU) {
             var editHexOpen by remember { mutableStateOf(false) }
-            var hexField by remember(editHexOpen) { mutableStateOf(TextFieldValue(hexInput)) }
+            // Seeded on open so the field keeps its text while the dialog animates out.
+            var hexField by remember { mutableStateOf(TextFieldValue(hexInput)) }
             DsGroup(modifier = Modifier.fillMaxWidth()) {
                 DsItem(
                     title = "Hex",
@@ -252,37 +254,39 @@ fun ColorPickerWheel(
                         )
                     },
                     showArrow = true,
-                    onClick = { editHexOpen = true }
+                    onClick = {
+                        hexField = TextFieldValue(hexInput)
+                        editHexOpen = true
+                    }
                 )
             }
-            if (editHexOpen) {
-                val parsed = parseHexColor(hexField.text)
-                DsInputDialog(
-                    value = hexField,
-                    onValueChange = { next ->
-                        val clean = next.text.filter {
-                            it.isDigit() || it in 'A'..'F' || it in 'a'..'f' || it == '#'
-                        }
-                        val formatted = if (clean.startsWith("#")) clean.take(7) else "#${clean.take(6)}"
-                        hexField = next.copy(text = formatted.uppercase())
-                    },
-                    onDismissRequest = { editHexOpen = false },
-                    title = "Hex",
-                    placeholder = "#6750A4",
-                    confirmText = stringResource(R.string.card_add_confirm),
-                    confirmEnabled = parsed != null,
-                    onConfirm = {
-                        if (parsed != null) {
-                            val arr = FloatArray(3)
-                            android.graphics.Color.colorToHSV(parsed.toArgb(), arr)
-                            hue = arr[0]; sat = arr[1]; bri = arr[2]
-                            hexError = false
-                        }
-                        editHexOpen = false
-                    },
-                    dismissText = stringResource(R.string.card_add_cancel)
-                )
-            }
+            val parsed = parseHexColor(hexField.text)
+            DsInputDialog(
+                visible = editHexOpen,
+                value = hexField,
+                onValueChange = { hexField = it },
+                inputFilter = { text ->
+                    val clean = text.filter {
+                        it.isDigit() || it in 'A'..'F' || it in 'a'..'f' || it == '#'
+                    }
+                    (if (clean.startsWith("#")) clean.take(7) else "#${clean.take(6)}").uppercase()
+                },
+                onDismissRequest = { editHexOpen = false },
+                title = "Hex",
+                placeholder = "#6750A4",
+                confirmText = stringResource(R.string.card_add_confirm),
+                confirmEnabled = parsed != null,
+                onConfirm = {
+                    if (parsed != null) {
+                        val arr = FloatArray(3)
+                        android.graphics.Color.colorToHSV(parsed.toArgb(), arr)
+                        hue = arr[0]; sat = arr[1]; bri = arr[2]
+                        hexError = false
+                    }
+                    editHexOpen = false
+                },
+                dismissText = stringResource(R.string.card_add_cancel)
+            )
         } else {
             Row(
                 modifier              = Modifier.fillMaxWidth(),
