@@ -111,6 +111,7 @@ fun SettingsUpdateGroup(
     var checking by remember { mutableStateOf(false) }
 
     val errorMessages = updateErrorMessages()
+    val unknownError = stringResource(R.string.update_unknown_error)
     val downloadState by UpdateDownloadService.state.collectAsState()
     var lastDownload by remember { mutableStateOf<Triple<String, String, String>?>(null) }
 
@@ -256,7 +257,7 @@ fun SettingsUpdateGroup(
                 else -> stringResource(R.string.setting_update_no_update)
             }
             val dialogMessage = when {
-                resultIsError -> resultMsg.ifBlank { "Unknown error" }
+                resultIsError -> resultMsg.ifBlank { unknownError }
                 resultUrl.isNotBlank() -> stringResource(R.string.setting_update_new_msg, resultMsg)
                 currentChangelog == null -> stringResource(R.string.setting_update_no_update)
                 else -> null
@@ -392,7 +393,7 @@ fun SettingsUpdateGroup(
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
                 } else if (resultIsError) {
-                    Text(resultMsg.ifBlank { "Unknown error" })
+                    Text(resultMsg.ifBlank { unknownError })
                 } else {
                     val maxH = LocalConfiguration.current.screenHeightDp * 0.65f
                     Column(
