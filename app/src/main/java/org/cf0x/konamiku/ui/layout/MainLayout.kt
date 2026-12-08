@@ -167,7 +167,6 @@ fun MainLayout(
     val isCoui = LocalDesignSystem.current == DesignSystem.COUI
 
     DsScaffold(
-        containerColor = if (isCoui) CouiTheme.colorScheme.background else MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
             if (showBottomBar) {
