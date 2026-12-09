@@ -108,6 +108,7 @@ import org.cf0x.konamiku.ui.components.DsDropdownButton
 import org.cf0x.konamiku.ui.components.LocalOuterBottomPadding
 import org.cf0x.konamiku.ui.components.DsFloatingActionButton
 import org.cf0x.konamiku.ui.components.DsGroup
+import org.cf0x.konamiku.ui.components.DsHexKeyboardOptions
 import org.cf0x.konamiku.ui.components.DsInputDialog
 import org.cf0x.konamiku.ui.components.DsItem
 import org.cf0x.konamiku.ui.components.DsItemPosition
@@ -925,6 +926,7 @@ private fun AddCardDialog(
             value = spad0Field,
             onValueChange = { spad0Field = it },
             inputFilter = { text -> text.takeIf { it.length <= 32 }?.uppercase() },
+            keyboardOptions = DsHexKeyboardOptions,
             onDismissRequest = { editSpad0Open = false },
             title = stringResource(R.string.card_adv_spad0),
             placeholder = stringResource(R.string.card_adv_spad0_placeholder),
@@ -960,6 +962,7 @@ private fun AddCardDialog(
             value = idmField,
             onValueChange = { idmField = it },
             inputFilter = { text -> text.takeIf { it.length <= 16 }?.uppercase() },
+            keyboardOptions = DsHexKeyboardOptions,
             onDismissRequest = { editIdmOpen = false },
             title = stringResource(R.string.card_add_idm_label),
             placeholder = stringResource(R.string.card_add_idm_placeholder),
@@ -1005,6 +1008,7 @@ private fun AddCardDialog(
             },
             textStyle = MaterialTheme.typography.bodyLarge.merge(MonospaceNumericStyle),
             singleLine = true,
+            keyboardOptions = DsHexKeyboardOptions,
             enabled = !isScanning,
             shape = AppTokens.shapes.control,
             isError = !isScanning && idm.isNotEmpty() && !isIdmValid,
@@ -1143,6 +1147,7 @@ private fun AddCardDialog(
                     placeholder = { Text(stringResource(R.string.card_adv_spad0_placeholder)) },
                     textStyle = MaterialTheme.typography.bodyMedium.merge(MonospaceNumericStyle),
                     singleLine = true,
+                    keyboardOptions = DsHexKeyboardOptions,
                     isError = !isSpad0Valid,
                     shape = AppTokens.shapes.control,
                     modifier = Modifier

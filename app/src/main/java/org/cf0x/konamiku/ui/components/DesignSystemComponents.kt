@@ -70,6 +70,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -82,7 +83,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,6 +99,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -1074,8 +1079,19 @@ fun DsAlertDialog(
 }
 
 /**
+ * Keyboard for hex input. An ASCII layout keeps pinyin IMEs from composing a-f into candidates,
+ * and autocorrect stays off so hex strings are committed as typed.
+ */
+val DsHexKeyboardOptions = KeyboardOptions(
+    capitalization = KeyboardCapitalization.Characters,
+    autoCorrectEnabled = false,
+    keyboardType = KeyboardType.Ascii
+)
+
+/**
  * Single-line text input dialog. [inputFilter] maps every proposed text to the accepted
  * text, or null to reject the edit; it runs before [onValueChange] in every design system.
+ * [keyboardOptions] configure the IME in every design system.
  */
 @Composable
 fun DsInputDialog(
@@ -1092,7 +1108,8 @@ fun DsInputDialog(
     message: String? = null,
     placeholder: String? = null,
     confirmEnabled: Boolean = true,
-    inputFilter: ((String) -> String?)? = null
+    inputFilter: ((String) -> String?)? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default
 ) {
     if (!visible) return
     when (LocalDesignSystem.current) {
@@ -1119,6 +1136,7 @@ fun DsInputDialog(
                             },
                             placeholder = placeholder?.let { { Text(it) } },
                             singleLine = true,
+                            keyboardOptions = keyboardOptions,
                             shape = AppTokens.shapes.control,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -1148,7 +1166,7 @@ fun DsInputDialog(
                 placeholder = placeholder,
                 material = dialogMaterial,
                 backdrop = windowBackdrop,
-                inputTransformation = rememberDsInputTransformation(inputFilter),
+                inputTransformation = rememberDsInputTransformation(inputFilter, keyboardOptions),
                 confirmAction = CouiDialogAction(
                     text = confirmText,
                     onClick = onConfirm,
@@ -1190,23 +1208,33 @@ private fun rememberDsInputState(
 
 /**
  * Applies a [DsInputDialog] input filter inside the text field's own edit, so rejected or
- * rewritten input never reaches the buffer, however fast it arrives.
+ * rewritten input never reaches the buffer, however fast it arrives. It also carries the
+ * dialog's [KeyboardOptions], which the text field merges into its own: COUI-Kit's input
+ * dialog has no keyboard options parameter.
  */
 @Composable
-private fun rememberDsInputTransformation(inputFilter: ((String) -> String?)?): InputTransformation {
-    val currentFilter by rememberUpdatedState(inputFilter)
-    return remember {
-        InputTransformation {
-            val filter = currentFilter ?: return@InputTransformation
-            val proposed = asCharSequence().toString()
-            val accepted = filter(proposed)
-            if (accepted == null) {
-                revertAllChanges()
-            } else if (accepted != proposed) {
-                val cursor = selection.end
-                replace(0, length, accepted)
-                placeCursorBeforeCharAt(cursor.coerceAtMost(length))
-            }
+private fun rememberDsInputTransformation(
+    inputFilter: ((String) -> String?)?,
+    keyboardOptions: KeyboardOptions
+): InputTransformation {
+    val currentFilter = rememberUpdatedState(inputFilter)
+    return remember(keyboardOptions) { DsInputTransformation(currentFilter, keyboardOptions) }
+}
+
+private class DsInputTransformation(
+    private val filter: State<((String) -> String?)?>,
+    override val keyboardOptions: KeyboardOptions
+) : InputTransformation {
+    override fun TextFieldBuffer.transformInput() {
+        val filter = filter.value ?: return
+        val proposed = asCharSequence().toString()
+        val accepted = filter(proposed)
+        if (accepted == null) {
+            revertAllChanges()
+        } else if (accepted != proposed) {
+            val cursor = selection.end
+            replace(0, length, accepted)
+            placeCursorBeforeCharAt(cursor.coerceAtMost(length))
         }
     }
 }

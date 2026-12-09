@@ -270,6 +270,7 @@ fun ColorPickerWheel(
                     }
                     (if (clean.startsWith("#")) clean.take(7) else "#${clean.take(6)}").uppercase()
                 },
+                keyboardOptions = DsHexKeyboardOptions,
                 onDismissRequest = { editHexOpen = false },
                 title = "Hex",
                 placeholder = "#6750A4",
