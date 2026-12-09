@@ -308,10 +308,10 @@ private fun CouiDsScaffold(
         windowInsets = contentWindowInsets,
         floatingActionButton = when {
             hostedFab != null -> {
-                { CouiHostedSpan(hosted, host) { hostedFab() } }
+                { CouiHostedSpan(hosted, host) { CouiFabSlot(hostedFab) } }
             }
             hosted == null && floatingActionButton != null -> {
-                { floatingActionButton() }
+                { CouiFabSlot(floatingActionButton) }
             }
             else -> null
         },
@@ -351,6 +351,23 @@ private fun CouiHostedSpan(
         }
     ) {
         content()
+    }
+}
+
+/**
+ * COUI's Scaffold gives the FAB slot its padded body area and leaves placement to the host, so
+ * an unaligned FAB sat in the top start corner. Place it like Material 3's Scaffold does:
+ * bottom end, 16dp from the edges.
+ */
+@Composable
+private fun CouiFabSlot(floatingActionButton: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(KonamikuSpacing.lg),
+        contentAlignment = Alignment.BottomEnd
+    ) {
+        floatingActionButton()
     }
 }
 
