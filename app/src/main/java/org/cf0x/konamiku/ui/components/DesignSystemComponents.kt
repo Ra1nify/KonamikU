@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -89,15 +91,25 @@ import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -124,7 +136,7 @@ import com.itos.coui.effect.rememberCouiSpotlight
 import com.itos.coui.floatingactionbutton.Fab as CouiFab
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Divider as CouiDivider
-import com.itos.coui.layout.Group as CouiGroup
+import com.itos.coui.layout.Footer as CouiFooter
 import com.itos.coui.layout.Item as CouiItem
 import com.itos.coui.layout.Scaffold as CouiScaffold
 import com.itos.coui.menu.CouiMenuItem
@@ -700,13 +712,42 @@ fun DsGroup(
             }
         }
         DesignSystem.COUI -> {
-            CouiGroup(
-                modifier = modifier.couiCardLayer(),
-                title = title,
-                footer = footer,
-                colors = CouiPageDefaults.themeColors(),
-                content = content
-            )
+            // COUI-Kit's Group, except that the card is masked instead of path-clipped.
+            val colors = CouiPageDefaults.themeColors()
+            val topSpacing = if (title.isNullOrEmpty()) {
+                CouiPageDefaults.groupSpacing
+            } else {
+                CouiPageDefaults.categoryTopSpacing
+            }
+            Column(modifier = modifier.fillMaxWidth().padding(top = topSpacing)) {
+                if (!title.isNullOrEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .padding(horizontal = 32.dp, vertical = 8.dp)
+                            .heightIn(min = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CouiText(
+                            text = title,
+                            kind = CouiTextKind.GroupTitle,
+                            color = colors.summary,
+                            textAlign = TextAlign.Start,
+                            modifier = Modifier.weight(1f).semantics { heading() }
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = CouiPageDefaults.horizontalMargin)
+                        .fillMaxWidth()
+                        .couiShapeMask(CouiPageDefaults.shape)
+                        .background(colors.card),
+                    content = content
+                )
+                if (!footer.isNullOrEmpty()) {
+                    CouiFooter(text = footer, color = colors.summary)
+                }
+            }
         }
     }
 }
@@ -1540,6 +1581,34 @@ fun Modifier.dsVerticalScroll(
 }
 
 private val CouiCardLayer = Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+
+/**
+ * Clips to a smooth-corner [CouiShape] without a path clip: the content renders into its own
+ * layer, then the four corner areas outside the shape are erased. Skia rasterizes an
+ * anti-aliased path clip of the whole card on the CPU and uploads it again whenever the card is
+ * redrawn at a new size, on every frame of an expand animation; the corner paths only span the
+ * rounded corners. Being a layer, the card also scrolls as a cached texture, like [couiCardLayer].
+ */
+private fun Modifier.couiShapeMask(shape: Shape): Modifier = this
+    .then(CouiCardLayer)
+    .drawWithCache {
+        val shapePath = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+        val quadrant = Size(size.width / 2f, size.height / 2f)
+        // One path per quadrant keeps each erased area's bounds at the corner's own size.
+        val corners = listOf(
+            Offset.Zero,
+            Offset(quadrant.width, 0f),
+            Offset(0f, quadrant.height),
+            Offset(quadrant.width, quadrant.height)
+        ).map { origin ->
+            val quadrantPath = Path().apply { addRect(Rect(origin, quadrant)) }
+            Path.combine(PathOperation.Difference, quadrantPath, shapePath)
+        }
+        onDrawWithContent {
+            drawContent()
+            corners.forEach { drawPath(it, Color.Black, blendMode = BlendMode.DstOut) }
+        }
+    }
 
 /**
  * Puts a scrolling COUI card that clips to a smooth-corner [CouiShape] into its own layer; apply
