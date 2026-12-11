@@ -205,6 +205,12 @@ data class DsChipTab(
     val icon: (@Composable () -> Unit)? = null
 )
 
+/**
+ * Material 3 or COUI-Kit Scaffold. Under COUI-Kit, a DsScaffold inside another one hands its
+ * [topBar] and [floatingActionButton] to the outer scaffold and lays out its content with the
+ * outer scaffold's padding; its own [bottomBar] and [contentWindowInsets] are not used, so a
+ * screen inside the navigation scaffold cannot have a bottom bar. See [CouiDsScaffold].
+ */
 @Composable
 fun DsScaffold(
     modifier: Modifier = Modifier,
@@ -1161,7 +1167,9 @@ val DsHexKeyboardOptions = KeyboardOptions(
 /**
  * Single-line text input dialog. [inputFilter] maps every proposed text to the accepted
  * text, or null to reject the edit; it runs before [onValueChange] in every design system.
- * [keyboardOptions] configure the IME in every design system.
+ * [keyboardOptions] configure the IME in every design system. Under COUI-Kit the field takes
+ * [value] when the dialog opens and reports each edit with the cursor at its end; changing
+ * [value] while the dialog is open does not change the field.
  */
 @Composable
 fun DsInputDialog(
