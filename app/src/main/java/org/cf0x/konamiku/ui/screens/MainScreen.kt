@@ -10,6 +10,7 @@ import android.nfc.cardemulation.NfcFCardEmulation
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -174,6 +175,10 @@ fun MainScreen(
             }
             onSearchToggleConsumed()
         }
+    }
+    BackHandler(enabled = showSearchBar) {
+        searchQuery = ""
+        showSearchBar = false
     }
 
     val activeCardId by dataStore.activeCardId.collectAsState(initial = null)
