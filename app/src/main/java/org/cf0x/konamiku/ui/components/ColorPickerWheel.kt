@@ -259,7 +259,7 @@ fun ColorPickerWheel(
                     }
                 )
             }
-            val parsed = parseHexColor(hexField.text)
+            val parsed = if (editHexOpen) parseHexColor(hexField.text) else null
             DsInputDialog(
                 visible = editHexOpen,
                 value = hexField,
