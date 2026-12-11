@@ -71,6 +71,18 @@ enum class AppLocale(val tag: String, val labelRes: Int) {
     }
 }
 
+/** Appearance settings the app theme is built from. */
+data class ThemeConfig(
+    val themeMode: ThemeMode,
+    val colorSource: ColorSource,
+    val presetColor: Color,
+    val themeExpressive: Boolean,
+    val paletteStyle: PaletteStyle,
+    val designSystem: DesignSystem,
+    val couiColorMode: CouiColorMode,
+    val couiMaterialStyle: CouiMaterialStyle,
+)
+
 class AppDataStore(private val context: Context) {
 
     private object Keys {
@@ -106,21 +118,11 @@ class AppDataStore(private val context: Context) {
             .also { if (it == NavigationMode.AUTO && p[Keys.NAV_MODE] != null && p[Keys.NAV_MODE] != NavigationMode.AUTO.name) Log.w("AppDataStore", "Unknown NAV_MODE: ${p[Keys.NAV_MODE]}") }
     }
 
-    val themeMode: Flow<ThemeMode> = context.dataStore.data.map { p ->
-        runCatching { ThemeMode.valueOf(p[Keys.THEME_MODE] ?: "") }
-            .getOrDefault(ThemeMode.SYSTEM)
-            .also { if (it == ThemeMode.SYSTEM && p[Keys.THEME_MODE] != null && p[Keys.THEME_MODE] != ThemeMode.SYSTEM.name) Log.w("AppDataStore", "Unknown THEME_MODE: ${p[Keys.THEME_MODE]}") }
-    }
+    val themeMode: Flow<ThemeMode> = context.dataStore.data.map { it.themeMode() }
 
-    val colorSource: Flow<ColorSource> = context.dataStore.data.map { p ->
-        runCatching { ColorSource.valueOf(p[Keys.COLOR_SOURCE] ?: "") }
-            .getOrDefault(ColorSource.MONET)
-            .also { if (it == ColorSource.MONET && p[Keys.COLOR_SOURCE] != null && p[Keys.COLOR_SOURCE] != ColorSource.MONET.name) Log.w("AppDataStore", "Unknown COLOR_SOURCE: ${p[Keys.COLOR_SOURCE]}") }
-    }
+    val colorSource: Flow<ColorSource> = context.dataStore.data.map { it.colorSource() }
 
-    val presetColor: Flow<Color> = context.dataStore.data.map { p ->
-        Color(p[Keys.PRESET_COLOR] ?: 0xFF6750A4.toInt())
-    }
+    val presetColor: Flow<Color> = context.dataStore.data.map { it.presetColor() }
 
     val activeCardId: Flow<String?> = context.dataStore.data.map { it[Keys.ACTIVE_CARD_ID] }
 
@@ -151,30 +153,66 @@ class AppDataStore(private val context: Context) {
     @Deprecated("Auto-detected via HiddenApiNfcChecker")
     val devModeForceEmu: Flow<Boolean> = context.dataStore.data.map { it[Keys.DEV_FORCE_EMU] ?: false }
     val devModeOverride012eAvailable: Flow<Boolean> = context.dataStore.data.map { it[Keys.DEV_OVERRIDE_012E_AVAILABLE] ?: false }
-    val themeExpressive: Flow<Boolean> = context.dataStore.data.map { it[Keys.THEME_EXPRESSIVE] ?: true }
+    val themeExpressive: Flow<Boolean> = context.dataStore.data.map { it.themeExpressive() }
 
-    val designSystem: Flow<DesignSystem> = context.dataStore.data.map { p ->
-        runCatching { DesignSystem.valueOf(p[Keys.DESIGN_SYSTEM] ?: "") }
+    val designSystem: Flow<DesignSystem> = context.dataStore.data.map { it.designSystem() }
+
+    val couiColorMode: Flow<CouiColorMode> = context.dataStore.data.map { it.couiColorMode() }
+
+    val couiMaterialStyle: Flow<CouiMaterialStyle> = context.dataStore.data.map { it.couiMaterialStyle() }
+
+    val paletteStyle: Flow<PaletteStyle> = context.dataStore.data.map { it.paletteStyle() }
+
+    /**
+     * All appearance settings from one read of the store, so the first value already holds
+     * every stored setting; separate flows can deliver their first values in different frames.
+     */
+    val themeConfig: Flow<ThemeConfig> = context.dataStore.data.map { p ->
+        ThemeConfig(
+            themeMode = p.themeMode(),
+            colorSource = p.colorSource(),
+            presetColor = p.presetColor(),
+            themeExpressive = p.themeExpressive(),
+            paletteStyle = p.paletteStyle(),
+            designSystem = p.designSystem(),
+            couiColorMode = p.couiColorMode(),
+            couiMaterialStyle = p.couiMaterialStyle(),
+        )
+    }
+
+    private fun Preferences.themeMode(): ThemeMode =
+        runCatching { ThemeMode.valueOf(this[Keys.THEME_MODE] ?: "") }
+            .getOrDefault(ThemeMode.SYSTEM)
+            .also { if (it == ThemeMode.SYSTEM && this[Keys.THEME_MODE] != null && this[Keys.THEME_MODE] != ThemeMode.SYSTEM.name) Log.w("AppDataStore", "Unknown THEME_MODE: ${this[Keys.THEME_MODE]}") }
+
+    private fun Preferences.colorSource(): ColorSource =
+        runCatching { ColorSource.valueOf(this[Keys.COLOR_SOURCE] ?: "") }
+            .getOrDefault(ColorSource.MONET)
+            .also { if (it == ColorSource.MONET && this[Keys.COLOR_SOURCE] != null && this[Keys.COLOR_SOURCE] != ColorSource.MONET.name) Log.w("AppDataStore", "Unknown COLOR_SOURCE: ${this[Keys.COLOR_SOURCE]}") }
+
+    private fun Preferences.presetColor(): Color = Color(this[Keys.PRESET_COLOR] ?: 0xFF6750A4.toInt())
+
+    private fun Preferences.themeExpressive(): Boolean = this[Keys.THEME_EXPRESSIVE] ?: true
+
+    private fun Preferences.designSystem(): DesignSystem =
+        runCatching { DesignSystem.valueOf(this[Keys.DESIGN_SYSTEM] ?: "") }
             .getOrDefault(DesignSystem.MATERIAL_YOU)
-    }
 
-    val couiColorMode: Flow<CouiColorMode> = context.dataStore.data.map { p ->
-        runCatching { CouiColorMode.valueOf(p[Keys.COUI_COLOR_MODE] ?: "") }
+    private fun Preferences.couiColorMode(): CouiColorMode =
+        runCatching { CouiColorMode.valueOf(this[Keys.COUI_COLOR_MODE] ?: "") }
             .getOrDefault(CouiColorMode.NATIVE)
-    }
 
-    val couiMaterialStyle: Flow<CouiMaterialStyle> = context.dataStore.data.map { p ->
-        runCatching { CouiMaterialStyle.valueOf(p[Keys.COUI_MATERIAL_STYLE] ?: "") }
+    private fun Preferences.couiMaterialStyle(): CouiMaterialStyle =
+        runCatching { CouiMaterialStyle.valueOf(this[Keys.COUI_MATERIAL_STYLE] ?: "") }
             .getOrDefault(CouiMaterialStyle.BLUR)
-    }
 
-    val paletteStyle: Flow<PaletteStyle> = context.dataStore.data.map { p ->
-        val raw = p[Keys.PALETTE_STYLE]
+    private fun Preferences.paletteStyle(): PaletteStyle {
+        val raw = this[Keys.PALETTE_STYLE]
         val parsed = parsePaletteStyle(raw)
         if (parsed == PaletteStyle.TonalSpot && raw != null && raw != "TonalSpot") {
             Log.w("AppDataStore", "Unknown PALETTE_STYLE: $raw")
         }
-        parsed
+        return parsed
     }
 
     val setupVersion: Flow<Long> = context.dataStore.data.map { it[Keys.SETUP_VERSION] ?: -1L }
