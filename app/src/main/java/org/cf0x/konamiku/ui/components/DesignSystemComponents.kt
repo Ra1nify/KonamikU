@@ -241,11 +241,20 @@ fun DsScaffold(
     }
 }
 
+/**
+ * Whether the screen around a [DsScaffold] is its navigator's current destination. A navigator
+ * that keeps a leaving screen composed until its exit transition ends provides it per screen:
+ * a screen re-entered before then keeps its earlier place among the nested COUI scaffolds, and
+ * this lets it take the outer bars back anyway. See [CouiDsScaffold].
+ */
+val LocalDsScreenIsCurrent = staticCompositionLocalOf<() -> Boolean> { { true } }
+
 /** Bars a nested COUI [DsScaffold] hands to the enclosing one; see [CouiDsScaffold]. */
 @Stable
 private class CouiNestedBars {
     var topBar: @Composable () -> Unit by mutableStateOf({})
     var floatingActionButton: (@Composable () -> Unit)? by mutableStateOf(null)
+    var isCurrent: () -> Boolean by mutableStateOf({ true })
 
     /** Horizontal span of the nested scaffold in root coordinates; width 0 until placed. */
     var left by mutableFloatStateOf(0f)
@@ -268,9 +277,10 @@ private val LocalCouiHostScope = staticCompositionLocalOf<CouiHostScope?> { null
  * COUI's Scaffold records its whole body into an offscreen backdrop layer for its bars, so a
  * screen scaffold nested in the navigation scaffold re-rendered a second full-window layer on
  * every frame. Only the outermost COUI scaffold is a real Scaffold: a nested one registers its
- * top bar and FAB there (the most recently entered screen owns the slots) and lays out its
- * content with the outer scaffold's padding, so the bars sample a single backdrop source. The
- * hosted bars keep the nested scaffold's horizontal span, e.g. beside a navigation rail.
+ * top bar and FAB there and lays out its content with the outer scaffold's padding, so the bars
+ * sample a single backdrop source. The slots belong to the most recently entered screen that is
+ * current ([LocalDsScreenIsCurrent]), else to the most recently entered one. The hosted bars
+ * keep the nested scaffold's horizontal span, e.g. beside a navigation rail.
  */
 @Composable
 private fun CouiDsScaffold(
@@ -285,9 +295,11 @@ private fun CouiDsScaffold(
     val scope = LocalCouiHostScope.current
     if (scope != null) {
         val bars = remember { CouiNestedBars() }
+        val isCurrent = LocalDsScreenIsCurrent.current
         SideEffect {
             bars.topBar = topBar
             bars.floatingActionButton = floatingActionButton
+            bars.isCurrent = isCurrent
         }
         DisposableEffect(scope.host) {
             scope.host.nested += bars
@@ -306,7 +318,7 @@ private fun CouiDsScaffold(
     }
 
     val host = remember { CouiScaffoldHost() }
-    val hosted = host.nested.lastOrNull()
+    val hosted = host.nested.lastOrNull { it.isCurrent() } ?: host.nested.lastOrNull()
     val hostedFab = hosted?.floatingActionButton
     CouiScaffold(
         modifier = modifier,
