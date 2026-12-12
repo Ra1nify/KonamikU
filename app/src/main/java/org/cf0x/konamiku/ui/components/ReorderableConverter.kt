@@ -191,6 +191,7 @@ fun ReorderableConverter(
                 modifier = Modifier
                     .padding(horizontal = CouiPageDefaults.horizontalMargin)
                     .fillMaxWidth()
+                    .couiCardLayer()
                     .clip(CouiPageDefaults.shape)
                     .background(CouiTheme.colorScheme.card)
             ) {
@@ -219,7 +220,7 @@ fun ReorderableConverter(
 
             // 4. Convert button
             DsButton(
-                text = "Convert",
+                text = stringResource(R.string.tools_convert),
                 onClick = ::doConvert,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -241,6 +242,7 @@ fun ReorderableConverter(
                     modifier = Modifier
                         .padding(horizontal = CouiPageDefaults.horizontalMargin)
                         .fillMaxWidth()
+                        .couiCardLayer()
                         .clip(CouiPageDefaults.shape)
                         .background(CouiTheme.colorScheme.card)
                 ) {
@@ -268,7 +270,7 @@ fun ReorderableConverter(
                                     {
                                         Icon(
                                             imageVector = if (copied) DsIcons.check() else DsIcons.copy(),
-                                            contentDescription = "Copy",
+                                            contentDescription = stringResource(R.string.action_copy),
                                             tint = CouiTheme.colorScheme.accent
                                         )
                                     }
@@ -324,7 +326,7 @@ fun ReorderableConverter(
                 )
 
                 DsButton(
-                    text = "Convert",
+                    text = stringResource(R.string.tools_convert),
                     onClick = ::doConvert,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -428,7 +430,7 @@ private fun FieldItem(
                 ) {
                     Icon(
                         imageVector = if (copied) DsIcons.check() else DsIcons.copy(),
-                        contentDescription = "Copy",
+                        contentDescription = stringResource(R.string.action_copy),
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }

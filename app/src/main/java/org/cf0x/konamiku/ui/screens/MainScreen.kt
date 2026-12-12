@@ -10,6 +10,7 @@ import android.nfc.cardemulation.NfcFCardEmulation
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -108,6 +109,7 @@ import org.cf0x.konamiku.ui.components.DsDropdownButton
 import org.cf0x.konamiku.ui.components.LocalOuterBottomPadding
 import org.cf0x.konamiku.ui.components.DsFloatingActionButton
 import org.cf0x.konamiku.ui.components.DsGroup
+import org.cf0x.konamiku.ui.components.DsHexKeyboardOptions
 import org.cf0x.konamiku.ui.components.DsInputDialog
 import org.cf0x.konamiku.ui.components.DsItem
 import org.cf0x.konamiku.ui.components.DsItemPosition
@@ -173,6 +175,10 @@ fun MainScreen(
             }
             onSearchToggleConsumed()
         }
+    }
+    BackHandler(enabled = showSearchBar) {
+        searchQuery = ""
+        showSearchBar = false
     }
 
     val activeCardId by dataStore.activeCardId.collectAsState(initial = null)
@@ -353,7 +359,6 @@ fun MainScreen(
     }
 
     DsScaffold(
-        containerColor = if (isCoui) CouiTheme.colorScheme.background else MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbarState) },
         topBar = {
@@ -768,9 +773,11 @@ private fun AddCardDialog(
         var editNameOpen by remember { mutableStateOf(false) }
         var editIdmOpen by remember { mutableStateOf(false) }
         var editSpad0Open by remember { mutableStateOf(false) }
-        var nameField by remember(editNameOpen) { mutableStateOf(TextFieldValue(name)) }
-        var idmField by remember(editIdmOpen) { mutableStateOf(TextFieldValue(idm)) }
-        var spad0Field by remember(editSpad0Open) { mutableStateOf(TextFieldValue(cleanSpad0)) }
+        // Seeded when a dialog opens, not when it closes, so closing dialogs keep their text
+        // while they animate out.
+        var nameField by remember { mutableStateOf(TextFieldValue(name)) }
+        var idmField by remember { mutableStateOf(TextFieldValue(idm)) }
+        var spad0Field by remember { mutableStateOf(TextFieldValue(cleanSpad0)) }
 
         DsBottomSheet(
             visible = visible,
@@ -788,7 +795,10 @@ private fun AddCardDialog(
                         summary = name.ifBlank { stringResource(R.string.card_add_name_placeholder) },
                         icon = { Icon(DsIcons.cardName(), contentDescription = null) },
                         showArrow = true,
-                        onClick = { editNameOpen = true }
+                        onClick = {
+                            nameField = TextFieldValue(name)
+                            editNameOpen = true
+                        }
                     )
                 }
                 DsDivider(hasLeadingIcon = true)
@@ -803,7 +813,10 @@ private fun AddCardDialog(
                         icon = { Icon(DsIcons.cardIdm(), contentDescription = null) },
                         showArrow = !isScanning,
                         enabled = !isScanning,
-                        onClick = { editIdmOpen = true }
+                        onClick = {
+                            idmField = TextFieldValue(idm)
+                            editIdmOpen = true
+                        }
                     )
                 }
                 DsDivider(hasLeadingIcon = true)
@@ -901,75 +914,71 @@ private fun AddCardDialog(
                         summary = cleanSpad0.ifEmpty { stringResource(R.string.card_adv_spad0_placeholder) },
                         icon = { Icon(DsIcons.spad0(), contentDescription = null) },
                         showArrow = true,
-                        onClick = { editSpad0Open = true }
+                        onClick = {
+                            spad0Field = TextFieldValue(cleanSpad0)
+                            editSpad0Open = true
+                        }
                     )
                 }
             }
         }
 
-        if (editSpad0Open) {
-            val candidate = spad0Field.text.replace(" ", "").uppercase()
-            val validSpad0 = candidate.isEmpty() ||
-                (candidate.length == 32 && candidate.all { it.isDigit() || it in 'A'..'F' })
-            DsInputDialog(
-                value = spad0Field,
-                onValueChange = { next ->
-                    if (next.text.length <= 32) {
-                        spad0Field = next.copy(text = next.text.uppercase())
-                    }
-                },
-                onDismissRequest = { editSpad0Open = false },
-                title = stringResource(R.string.card_adv_spad0),
-                placeholder = stringResource(R.string.card_adv_spad0_placeholder),
-                confirmText = stringResource(R.string.card_add_confirm),
-                confirmEnabled = validSpad0,
-                onConfirm = {
-                    spad0Hex = candidate
-                    editSpad0Open = false
-                },
-                dismissText = stringResource(R.string.card_add_cancel)
-            )
-        }
+        val spad0Candidate = spad0Field.text.replace(" ", "").uppercase()
+        val validSpad0 = spad0Candidate.isEmpty() ||
+            (spad0Candidate.length == 32 && spad0Candidate.all { it.isDigit() || it in 'A'..'F' })
+        DsInputDialog(
+            visible = editSpad0Open,
+            value = spad0Field,
+            onValueChange = { spad0Field = it },
+            inputFilter = { text -> text.takeIf { it.length <= 32 }?.uppercase() },
+            keyboardOptions = DsHexKeyboardOptions,
+            onDismissRequest = { editSpad0Open = false },
+            title = stringResource(R.string.card_adv_spad0),
+            placeholder = stringResource(R.string.card_adv_spad0_placeholder),
+            confirmText = stringResource(R.string.card_add_confirm),
+            confirmEnabled = validSpad0,
+            onConfirm = {
+                spad0Hex = spad0Candidate
+                editSpad0Open = false
+            },
+            dismissText = stringResource(R.string.card_add_cancel)
+        )
 
-        if (editNameOpen) {
-            DsInputDialog(
-                value = nameField,
-                onValueChange = { nameField = it },
-                onDismissRequest = { editNameOpen = false },
-                title = stringResource(R.string.card_add_name_label),
-                placeholder = stringResource(R.string.card_add_name_placeholder),
-                confirmText = stringResource(R.string.card_add_confirm),
-                onConfirm = {
-                    name = nameField.text
-                    editNameOpen = false
-                },
-                dismissText = stringResource(R.string.card_add_cancel)
-            )
-        }
+        DsInputDialog(
+            visible = editNameOpen,
+            value = nameField,
+            onValueChange = { nameField = it },
+            onDismissRequest = { editNameOpen = false },
+            title = stringResource(R.string.card_add_name_label),
+            placeholder = stringResource(R.string.card_add_name_placeholder),
+            confirmText = stringResource(R.string.card_add_confirm),
+            onConfirm = {
+                name = nameField.text
+                editNameOpen = false
+            },
+            dismissText = stringResource(R.string.card_add_cancel)
+        )
 
-        if (editIdmOpen) {
-            val candidate = idmField.text.trim().uppercase()
-            val validCandidate = candidate.length == 16 &&
-                candidate.all { it.isDigit() || it in 'A'..'F' }
-            DsInputDialog(
-                value = idmField,
-                onValueChange = { next ->
-                    if (next.text.length <= 16) {
-                        idmField = next.copy(text = next.text.uppercase())
-                    }
-                },
-                onDismissRequest = { editIdmOpen = false },
-                title = stringResource(R.string.card_add_idm_label),
-                placeholder = stringResource(R.string.card_add_idm_placeholder),
-                confirmText = stringResource(R.string.card_add_confirm),
-                confirmEnabled = validCandidate,
-                onConfirm = {
-                    idm = candidate
-                    editIdmOpen = false
-                },
-                dismissText = stringResource(R.string.card_add_cancel)
-            )
-        }
+        val idmCandidate = idmField.text.trim().uppercase()
+        val validIdm = idmCandidate.length == 16 &&
+            idmCandidate.all { it.isDigit() || it in 'A'..'F' }
+        DsInputDialog(
+            visible = editIdmOpen,
+            value = idmField,
+            onValueChange = { idmField = it },
+            inputFilter = { text -> text.takeIf { it.length <= 16 }?.uppercase() },
+            keyboardOptions = DsHexKeyboardOptions,
+            onDismissRequest = { editIdmOpen = false },
+            title = stringResource(R.string.card_add_idm_label),
+            placeholder = stringResource(R.string.card_add_idm_placeholder),
+            confirmText = stringResource(R.string.card_add_confirm),
+            confirmEnabled = validIdm,
+            onConfirm = {
+                idm = idmCandidate
+                editIdmOpen = false
+            },
+            dismissText = stringResource(R.string.card_add_cancel)
+        )
         return
     }
 
@@ -1004,6 +1013,7 @@ private fun AddCardDialog(
             },
             textStyle = MaterialTheme.typography.bodyLarge.merge(MonospaceNumericStyle),
             singleLine = true,
+            keyboardOptions = DsHexKeyboardOptions,
             enabled = !isScanning,
             shape = AppTokens.shapes.control,
             isError = !isScanning && idm.isNotEmpty() && !isIdmValid,
@@ -1142,6 +1152,7 @@ private fun AddCardDialog(
                     placeholder = { Text(stringResource(R.string.card_adv_spad0_placeholder)) },
                     textStyle = MaterialTheme.typography.bodyMedium.merge(MonospaceNumericStyle),
                     singleLine = true,
+                    keyboardOptions = DsHexKeyboardOptions,
                     isError = !isSpad0Valid,
                     shape = AppTokens.shapes.control,
                     modifier = Modifier

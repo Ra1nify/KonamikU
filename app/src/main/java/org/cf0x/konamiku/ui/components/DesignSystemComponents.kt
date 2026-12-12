@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -65,23 +67,52 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -105,7 +136,7 @@ import com.itos.coui.effect.rememberCouiSpotlight
 import com.itos.coui.floatingactionbutton.Fab as CouiFab
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Divider as CouiDivider
-import com.itos.coui.layout.Group as CouiGroup
+import com.itos.coui.layout.Footer as CouiFooter
 import com.itos.coui.layout.Item as CouiItem
 import com.itos.coui.layout.Scaffold as CouiScaffold
 import com.itos.coui.menu.CouiMenuItem
@@ -141,6 +172,7 @@ import org.cf0x.konamiku.ui.theme.KonamikuSpacing
 import org.cf0x.konamiku.ui.theme.LocalCouiMaterialStyle
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import org.cf0x.konamiku.ui.theme.LocalExpressiveMode
+import kotlin.math.roundToInt
 
 val LocalOuterBottomPadding = compositionLocalOf { 0.dp }
 
@@ -173,6 +205,12 @@ data class DsChipTab(
     val icon: (@Composable () -> Unit)? = null
 )
 
+/**
+ * Material 3 or COUI-Kit Scaffold. Under COUI-Kit, a DsScaffold inside another one hands its
+ * [topBar] and [floatingActionButton] to the outer scaffold and lays out its content with the
+ * outer scaffold's padding; its own [bottomBar] and [contentWindowInsets] are not used, so a
+ * screen inside the navigation scaffold cannot have a bottom bar. See [CouiDsScaffold].
+ */
 @Composable
 fun DsScaffold(
     modifier: Modifier = Modifier,
@@ -197,29 +235,187 @@ fun DsScaffold(
                 content = content
             )
         }
-        DesignSystem.COUI -> {
-            CouiScaffold(
-                modifier = modifier,
-                topBar = topBar,
-                bottomBar = bottomBar,
-                containerColor = CouiTheme.colorScheme.background,
-                windowInsets = contentWindowInsets,
-                floatingActionButton = if (floatingActionButton != null) {
-                    { floatingActionButton() }
-                } else null,
-                content = { innerPadding ->
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        content(innerPadding)
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = innerPadding.calculateBottomPadding())
-                        ) {
-                            snackbarHost()
-                        }
-                    }
+        DesignSystem.COUI -> CouiDsScaffold(
+            modifier = modifier,
+            topBar = topBar,
+            bottomBar = bottomBar,
+            snackbarHost = snackbarHost,
+            floatingActionButton = floatingActionButton,
+            contentWindowInsets = contentWindowInsets,
+            content = content
+        )
+    }
+}
+
+/**
+ * Whether the screen around a [DsScaffold] is its navigator's current destination. A navigator
+ * that keeps a leaving screen composed until its exit transition ends provides it per screen:
+ * a screen re-entered before then keeps its earlier place among the nested COUI scaffolds, and
+ * this lets it take the outer bars back anyway. See [CouiDsScaffold].
+ */
+val LocalDsScreenIsCurrent = staticCompositionLocalOf<() -> Boolean> { { true } }
+
+/** Bars a nested COUI [DsScaffold] hands to the enclosing one; see [CouiDsScaffold]. */
+@Stable
+private class CouiNestedBars {
+    var topBar: @Composable () -> Unit by mutableStateOf({})
+    var floatingActionButton: (@Composable () -> Unit)? by mutableStateOf(null)
+    var isCurrent: () -> Boolean by mutableStateOf({ true })
+
+    /** Horizontal span of the nested scaffold in root coordinates; width 0 until placed. */
+    var left by mutableFloatStateOf(0f)
+    var width by mutableIntStateOf(0)
+}
+
+@Stable
+private class CouiScaffoldHost {
+    val nested = mutableStateListOf<CouiNestedBars>()
+
+    /** Root x of the host body, which shares its origin with the bar slots. */
+    var bodyLeft by mutableFloatStateOf(0f)
+}
+
+private class CouiHostScope(val host: CouiScaffoldHost, val contentPadding: PaddingValues)
+
+private val LocalCouiHostScope = staticCompositionLocalOf<CouiHostScope?> { null }
+
+/**
+ * COUI's Scaffold records its whole body into an offscreen backdrop layer for its bars, so a
+ * screen scaffold nested in the navigation scaffold re-rendered a second full-window layer on
+ * every frame. Only the outermost COUI scaffold is a real Scaffold: a nested one registers its
+ * top bar and FAB there and lays out its content with the outer scaffold's padding, so the bars
+ * sample a single backdrop source. The slots belong to the most recently entered screen that is
+ * current ([LocalDsScreenIsCurrent]), else to the most recently entered one. The hosted bars
+ * keep the nested scaffold's horizontal span, e.g. beside a navigation rail.
+ */
+@Composable
+private fun CouiDsScaffold(
+    modifier: Modifier,
+    topBar: @Composable () -> Unit,
+    bottomBar: @Composable () -> Unit,
+    snackbarHost: @Composable () -> Unit,
+    floatingActionButton: (@Composable () -> Unit)?,
+    contentWindowInsets: WindowInsets,
+    content: @Composable (PaddingValues) -> Unit
+) {
+    val scope = LocalCouiHostScope.current
+    if (scope != null) {
+        val bars = remember { CouiNestedBars() }
+        val isCurrent = LocalDsScreenIsCurrent.current
+        SideEffect {
+            bars.topBar = topBar
+            bars.floatingActionButton = floatingActionButton
+            bars.isCurrent = isCurrent
+        }
+        DisposableEffect(scope.host) {
+            scope.host.nested += bars
+            onDispose { scope.host.nested -= bars }
+        }
+        CouiScaffoldBody(
+            modifier = modifier.onGloballyPositioned {
+                bars.left = it.positionInRoot().x
+                bars.width = it.size.width
+            },
+            padding = scope.contentPadding,
+            snackbarHost = snackbarHost,
+            content = content
+        )
+        return
+    }
+
+    val host = remember { CouiScaffoldHost() }
+    val hosted = host.nested.lastOrNull { it.isCurrent() } ?: host.nested.lastOrNull()
+    val hostedFab = hosted?.floatingActionButton
+    CouiScaffold(
+        modifier = modifier,
+        topBar = if (hosted != null) {
+            { CouiHostedSpan(hosted, host) { hosted.topBar() } }
+        } else {
+            topBar
+        },
+        bottomBar = bottomBar,
+        containerColor = CouiTheme.colorScheme.background,
+        windowInsets = contentWindowInsets,
+        floatingActionButton = when {
+            hostedFab != null -> {
+                { CouiHostedSpan(hosted, host) { CouiFabSlot(hostedFab) } }
+            }
+            hosted == null && floatingActionButton != null -> {
+                { CouiFabSlot(floatingActionButton) }
+            }
+            else -> null
+        },
+        content = { innerPadding ->
+            val hostScope = remember(host, innerPadding) { CouiHostScope(host, innerPadding) }
+            CompositionLocalProvider(LocalCouiHostScope provides hostScope) {
+                CouiScaffoldBody(
+                    modifier = Modifier.onGloballyPositioned { host.bodyLeft = it.positionInRoot().x },
+                    padding = innerPadding,
+                    snackbarHost = snackbarHost,
+                    content = content
+                )
+            }
+        }
+    )
+}
+
+/** Lays a hosted bar over the nested scaffold's horizontal span; full width until it is placed. */
+@Composable
+private fun CouiHostedSpan(
+    bars: CouiNestedBars,
+    host: CouiScaffoldHost,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = Modifier.layout { measurable, constraints ->
+            val width = bars.width.coerceAtMost(constraints.maxWidth)
+            if (width <= 0) {
+                val placeable = measurable.measure(constraints)
+                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            } else {
+                val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                layout(constraints.maxWidth, placeable.height) {
+                    placeable.place((bars.left - host.bodyLeft).roundToInt(), 0)
                 }
-            )
+            }
+        }
+    ) {
+        content()
+    }
+}
+
+/**
+ * COUI's Scaffold gives the FAB slot its padded body area and leaves placement to the host, so
+ * an unaligned FAB sat in the top start corner. Place it like Material 3's Scaffold does:
+ * bottom end, 16dp from the edges.
+ */
+@Composable
+private fun CouiFabSlot(floatingActionButton: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(KonamikuSpacing.lg),
+        contentAlignment = Alignment.BottomEnd
+    ) {
+        floatingActionButton()
+    }
+}
+
+@Composable
+private fun CouiScaffoldBody(
+    modifier: Modifier,
+    padding: PaddingValues,
+    snackbarHost: @Composable () -> Unit,
+    content: @Composable (PaddingValues) -> Unit
+) {
+    Box(modifier = modifier.fillMaxSize()) {
+        content(padding)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = padding.calculateBottomPadding())
+        ) {
+            snackbarHost()
         }
     }
 }
@@ -534,13 +730,42 @@ fun DsGroup(
             }
         }
         DesignSystem.COUI -> {
-            CouiGroup(
-                modifier = modifier,
-                title = title,
-                footer = footer,
-                colors = CouiPageDefaults.themeColors(),
-                content = content
-            )
+            // COUI-Kit's Group, except that the card is masked instead of path-clipped.
+            val colors = CouiPageDefaults.themeColors()
+            val topSpacing = if (title.isNullOrEmpty()) {
+                CouiPageDefaults.groupSpacing
+            } else {
+                CouiPageDefaults.categoryTopSpacing
+            }
+            Column(modifier = modifier.fillMaxWidth().padding(top = topSpacing)) {
+                if (!title.isNullOrEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .padding(horizontal = 32.dp, vertical = 8.dp)
+                            .heightIn(min = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CouiText(
+                            text = title,
+                            kind = CouiTextKind.GroupTitle,
+                            color = colors.summary,
+                            textAlign = TextAlign.Start,
+                            modifier = Modifier.weight(1f).semantics { heading() }
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = CouiPageDefaults.horizontalMargin)
+                        .fillMaxWidth()
+                        .couiShapeMask(CouiPageDefaults.shape)
+                        .background(colors.card),
+                    content = content
+                )
+                if (!footer.isNullOrEmpty()) {
+                    CouiFooter(text = footer, color = colors.summary)
+                }
+            }
         }
     }
 }
@@ -827,6 +1052,7 @@ internal fun rememberCouiSheetMaterialAndBackdrop(): Pair<CouiDialogMaterial?, C
 
 @Composable
 fun DsAlertDialog(
+    visible: Boolean,
     onDismissRequest: () -> Unit,
     confirmText: String,
     onConfirm: () -> Unit,
@@ -839,6 +1065,7 @@ fun DsAlertDialog(
     onDismiss: (() -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null
 ) {
+    if (!visible) return
     when (LocalDesignSystem.current) {
         DesignSystem.MATERIAL_YOU -> {
             AlertDialog(
@@ -927,8 +1154,26 @@ fun DsAlertDialog(
     }
 }
 
+/**
+ * Keyboard for hex input. An ASCII layout keeps pinyin IMEs from composing a-f into candidates,
+ * and autocorrect stays off so hex strings are committed as typed.
+ */
+val DsHexKeyboardOptions = KeyboardOptions(
+    capitalization = KeyboardCapitalization.Characters,
+    autoCorrectEnabled = false,
+    keyboardType = KeyboardType.Ascii
+)
+
+/**
+ * Single-line text input dialog. [inputFilter] maps every proposed text to the accepted
+ * text, or null to reject the edit; it runs before [onValueChange] in every design system.
+ * [keyboardOptions] configure the IME in every design system. Under COUI-Kit the field takes
+ * [value] when the dialog opens and reports each edit with the cursor at its end; changing
+ * [value] while the dialog is open does not change the field.
+ */
 @Composable
 fun DsInputDialog(
+    visible: Boolean,
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
     onDismissRequest: () -> Unit,
@@ -940,8 +1185,11 @@ fun DsInputDialog(
     onDismiss: () -> Unit = onDismissRequest,
     message: String? = null,
     placeholder: String? = null,
-    confirmEnabled: Boolean = true
+    confirmEnabled: Boolean = true,
+    inputFilter: ((String) -> String?)? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default
 ) {
+    if (!visible) return
     when (LocalDesignSystem.current) {
         DesignSystem.MATERIAL_YOU -> {
             AlertDialog(
@@ -956,9 +1204,17 @@ fun DsInputDialog(
                         }
                         OutlinedTextField(
                             value = value,
-                            onValueChange = onValueChange,
+                            onValueChange = { next ->
+                                val filter = inputFilter
+                                if (filter == null) {
+                                    onValueChange(next)
+                                } else {
+                                    filter(next.text)?.let { onValueChange(next.copy(text = it)) }
+                                }
+                            },
                             placeholder = placeholder?.let { { Text(it) } },
                             singleLine = true,
+                            keyboardOptions = keyboardOptions,
                             shape = AppTokens.shapes.control,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -978,19 +1234,7 @@ fun DsInputDialog(
         }
         DesignSystem.COUI -> {
             val (dialogMaterial, windowBackdrop) = rememberCouiDialogMaterialAndBackdrop()
-            val state = remember { TextFieldState(value.text) }
-            LaunchedEffect(value.text) {
-                if (state.text.toString() != value.text) {
-                    state.edit { replace(0, length, value.text) }
-                }
-            }
-            LaunchedEffect(state) {
-                snapshotFlow { state.text.toString() }.collect { text ->
-                    if (text != value.text) {
-                        onValueChange(value.copy(text = text))
-                    }
-                }
-            }
+            val state = rememberDsInputState(visible, value, onValueChange)
             CouiInputDialog(
                 modifier = modifier,
                 state = state,
@@ -1000,6 +1244,7 @@ fun DsInputDialog(
                 placeholder = placeholder,
                 material = dialogMaterial,
                 backdrop = windowBackdrop,
+                inputTransformation = rememberDsInputTransformation(inputFilter, keyboardOptions),
                 confirmAction = CouiDialogAction(
                     text = confirmText,
                     onClick = onConfirm,
@@ -1012,6 +1257,62 @@ fun DsInputDialog(
                     style = CouiDialogActionStyle.Secondary
                 )
             )
+        }
+    }
+}
+
+/**
+ * Text buffer of a [DsInputDialog]: a fresh [TextFieldState] per opening (callers seed [value]
+ * when they open the dialog) whose edits are reported through [onValueChange].
+ */
+@Composable
+private fun rememberDsInputState(
+    visible: Boolean,
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit
+): TextFieldState {
+    val currentValue by rememberUpdatedState(value)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val state = remember(visible) { TextFieldState(value.text, TextRange(value.text.length)) }
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { text ->
+            if (text != currentValue.text) {
+                currentOnValueChange(TextFieldValue(text, TextRange(text.length)))
+            }
+        }
+    }
+    return state
+}
+
+/**
+ * Applies a [DsInputDialog] input filter inside the text field's own edit, so rejected or
+ * rewritten input never reaches the buffer, however fast it arrives. It also carries the
+ * dialog's [KeyboardOptions], which the text field merges into its own: COUI-Kit's input
+ * dialog has no keyboard options parameter.
+ */
+@Composable
+private fun rememberDsInputTransformation(
+    inputFilter: ((String) -> String?)?,
+    keyboardOptions: KeyboardOptions
+): InputTransformation {
+    val currentFilter = rememberUpdatedState(inputFilter)
+    return remember(keyboardOptions) { DsInputTransformation(currentFilter, keyboardOptions) }
+}
+
+private class DsInputTransformation(
+    private val filter: State<((String) -> String?)?>,
+    override val keyboardOptions: KeyboardOptions
+) : InputTransformation {
+    override fun TextFieldBuffer.transformInput() {
+        val filter = filter.value ?: return
+        val proposed = asCharSequence().toString()
+        val accepted = filter(proposed)
+        if (accepted == null) {
+            revertAllChanges()
+        } else if (accepted != proposed) {
+            val cursor = selection.end
+            replace(0, length, accepted)
+            placeCursorBeforeCharAt(cursor.coerceAtMost(length))
         }
     }
 }
@@ -1298,6 +1599,45 @@ fun Modifier.dsVerticalScroll(
 } else {
     this.verticalScroll(state = state, enabled = enabled)
 }
+
+private val CouiCardLayer = Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+
+/**
+ * Clips to a smooth-corner [CouiShape] without a path clip: the content renders into its own
+ * layer, then the four corner areas outside the shape are erased. Skia rasterizes an
+ * anti-aliased path clip of the whole card on the CPU and uploads it again whenever the card is
+ * redrawn at a new size, on every frame of an expand animation; the corner paths only span the
+ * rounded corners. Being a layer, the card also scrolls as a cached texture, like [couiCardLayer].
+ */
+private fun Modifier.couiShapeMask(shape: Shape): Modifier = this
+    .then(CouiCardLayer)
+    .drawWithCache {
+        val shapePath = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+        val quadrant = Size(size.width / 2f, size.height / 2f)
+        // One path per quadrant keeps each erased area's bounds at the corner's own size.
+        val corners = listOf(
+            Offset.Zero,
+            Offset(quadrant.width, 0f),
+            Offset(0f, quadrant.height),
+            Offset(quadrant.width, quadrant.height)
+        ).map { origin ->
+            val quadrantPath = Path().apply { addRect(Rect(origin, quadrant)) }
+            Path.combine(PathOperation.Difference, quadrantPath, shapePath)
+        }
+        onDrawWithContent {
+            drawContent()
+            corners.forEach { drawPath(it, Color.Black, blendMode = BlendMode.DstOut) }
+        }
+    }
+
+/**
+ * Puts a scrolling COUI card that clips to a smooth-corner [CouiShape] into its own layer; apply
+ * it outside the clip. Skia rasterizes an anti-aliased path clip on the CPU and uploads it again
+ * whenever the card moves on screen, up to ~1 ms of RenderThread time per visible card on every
+ * scrolled frame. Inside the layer the clip stays in layer space, so scrolling only recomposites
+ * the cached card.
+ */
+fun Modifier.couiCardLayer(): Modifier = this then CouiCardLayer
 
 @Composable
 fun Modifier.dsClickable(

@@ -17,8 +17,9 @@ import org.cf0x.konamiku.R
  * screen where nothing works. The button is the only way out.
  */
 @Composable
-fun RestartAppDialog(onConfirm: () -> Unit) {
+fun RestartAppDialog(visible: Boolean, onConfirm: () -> Unit) {
     DsAlertDialog(
+        visible = visible,
         onDismissRequest = {},
         title = stringResource(R.string.restart_app_dialog_title),
         message = stringResource(R.string.restart_app_dialog_msg),

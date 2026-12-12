@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import org.cf0x.konamiku.ui.components.DsItemPosition
 import org.cf0x.konamiku.ui.components.LocalDsItemPosition
+import org.cf0x.konamiku.ui.components.couiCardLayer
 import org.cf0x.konamiku.ui.components.dsVerticalScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -65,7 +66,6 @@ fun ToolsScreen() {
     val outerBottomPadding = LocalOuterBottomPadding.current
     DsScaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = if (isCoui) CouiTheme.colorScheme.background else MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0),
         topBar = {
             DsTopAppBar(
@@ -92,6 +92,7 @@ fun ToolsScreen() {
                     modifier = Modifier
                         .padding(horizontal = CouiPageDefaults.horizontalMargin)
                         .fillMaxWidth()
+                        .couiCardLayer()
                         .clip(CouiPageDefaults.shape)
                         .background(CouiTheme.colorScheme.card)
                 ) {

@@ -334,29 +334,28 @@ fun SettingsOobeRerunItem(
     var showOobeDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    if (showOobeDialog) {
-        DsAlertDialog(
-            onDismissRequest = { showOobeDialog = false },
-            title = stringResource(R.string.app_name),
-            message = stringResource(R.string.setting_oobe_rerun_confirm),
-            confirmText = stringResource(R.string.card_add_confirm),
-            onConfirm = {
-                showOobeDialog = false
-                scope.launch {
-                    dataStore.saveSetupVersion(-1L)
-                    (context as? Activity)?.let { act ->
-                        act.finishAffinity()
-                        act.startActivity(
-                            Intent(act, act::class.java).addFlags(
-                                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                            )
+    DsAlertDialog(
+        visible = showOobeDialog,
+        onDismissRequest = { showOobeDialog = false },
+        title = stringResource(R.string.app_name),
+        message = stringResource(R.string.setting_oobe_rerun_confirm),
+        confirmText = stringResource(R.string.card_add_confirm),
+        onConfirm = {
+            showOobeDialog = false
+            scope.launch {
+                dataStore.saveSetupVersion(-1L)
+                (context as? Activity)?.let { act ->
+                    act.finishAffinity()
+                    act.startActivity(
+                        Intent(act, act::class.java).addFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                         )
-                    }
+                    )
                 }
-            },
-            dismissText = stringResource(R.string.card_add_cancel)
-        )
-    }
+            }
+        },
+        dismissText = stringResource(R.string.card_add_cancel)
+    )
 
     SettingsActionRow(
         icon = DsIcons.restart(),

@@ -163,7 +163,7 @@ fun NfcCardItem(
                 CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Middle) {
                     DsItem(
                         title = stringResource(R.string.tools_label_idm),
-                        summary = "16 Hex",
+                        summary = stringResource(R.string.card_idm_format),
                         trailing = {
                             SelectionContainer {
                                 BasicText(
@@ -239,20 +239,12 @@ fun NfcCardItem(
                 }
             }
         }
-        if (showDeleteDialog) {
-            DsAlertDialog(
-                onDismissRequest = { showDeleteDialog = false },
-                title = stringResource(R.string.card_delete_title),
-                message = stringResource(R.string.card_delete_desc, card.name),
-                confirmText = stringResource(R.string.card_action_delete),
-                isDestructive = true,
-                onConfirm = {
-                    showDeleteDialog = false
-                    onDeleteConfirmed()
-                },
-                dismissText = stringResource(R.string.card_add_cancel)
-            )
-        }
+        CardDeleteDialog(
+            visible = showDeleteDialog,
+            cardName = card.name,
+            onDismiss = { showDeleteDialog = false },
+            onDeleteConfirmed = onDeleteConfirmed
+        )
         return
     }
 
@@ -373,7 +365,7 @@ fun NfcCardItem(
                                 color = primaryTextColor
                             )
                             Text(
-                                text = "16 Hex",
+                                text = stringResource(R.string.card_idm_format),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = secondaryTextColor
                             )
@@ -426,20 +418,34 @@ fun NfcCardItem(
         }
     }
 
-    if (showDeleteDialog) {
-        DsAlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = stringResource(R.string.card_delete_title),
-            message = stringResource(R.string.card_delete_desc, card.name),
-            confirmText = stringResource(R.string.card_action_delete),
-            isDestructive = true,
-            onConfirm = {
-                showDeleteDialog = false
-                onDeleteConfirmed()
-            },
-            dismissText = stringResource(R.string.card_add_cancel)
-        )
-    }
+    CardDeleteDialog(
+        visible = showDeleteDialog,
+        cardName = card.name,
+        onDismiss = { showDeleteDialog = false },
+        onDeleteConfirmed = onDeleteConfirmed
+    )
+}
+
+@Composable
+private fun CardDeleteDialog(
+    visible: Boolean,
+    cardName: String,
+    onDismiss: () -> Unit,
+    onDeleteConfirmed: () -> Unit
+) {
+    DsAlertDialog(
+        visible = visible,
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.card_delete_title),
+        message = stringResource(R.string.card_delete_desc, cardName),
+        confirmText = stringResource(R.string.card_action_delete),
+        isDestructive = true,
+        onConfirm = {
+            onDismiss()
+            onDeleteConfirmed()
+        },
+        dismissText = stringResource(R.string.card_add_cancel)
+    )
 }
 
 @Composable

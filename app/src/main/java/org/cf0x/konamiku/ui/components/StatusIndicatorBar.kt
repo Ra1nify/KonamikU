@@ -223,7 +223,12 @@ fun StatusIndicatorBar(
     }
 
     val pendingAction by viewModel.pendingAction.collectAsState()
-    val action = pendingAction
+    // Remember the last action so the dialog keeps its text while it animates out.
+    var lastAction by remember { mutableStateOf<PendingAction?>(null) }
+    LaunchedEffect(pendingAction) {
+        if (pendingAction != null) lastAction = pendingAction
+    }
+    val action = pendingAction ?: lastAction
     if (action != null) {
         val dialogTitle = when (action) {
             PendingAction.NfcEnable -> stringResource(R.string.dialog_nfc_enable_title)
@@ -237,6 +242,7 @@ fun StatusIndicatorBar(
         }
 
         DsAlertDialog(
+            visible = pendingAction != null,
             onDismissRequest = { viewModel.cancelAction() },
             title = dialogTitle,
             message = dialogDesc,
@@ -248,9 +254,7 @@ fun StatusIndicatorBar(
     }
 
     val showRestartDialog by viewModel.showRestartDialog.collectAsState()
-    if (showRestartDialog) {
-        RestartAppDialog(onConfirm = { viewModel.restartApp() })
-    }
+    RestartAppDialog(visible = showRestartDialog, onConfirm = { viewModel.restartApp() })
 }
 
 @Composable

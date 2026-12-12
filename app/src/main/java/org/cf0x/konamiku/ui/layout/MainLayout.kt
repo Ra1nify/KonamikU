@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -75,6 +76,7 @@ import org.cf0x.konamiku.ui.components.DsNavAction
 import org.cf0x.konamiku.ui.components.DsNavItem
 import org.cf0x.konamiku.ui.components.DsNavigationBar
 import org.cf0x.konamiku.ui.components.DsScaffold
+import org.cf0x.konamiku.ui.components.LocalDsScreenIsCurrent
 import org.cf0x.konamiku.ui.components.LocalOuterBottomPadding
 import org.cf0x.konamiku.ui.components.dsClickable
 import org.cf0x.konamiku.ui.screens.MainScreen
@@ -167,7 +169,6 @@ fun MainLayout(
     val isCoui = LocalDesignSystem.current == DesignSystem.COUI
 
     DsScaffold(
-        containerColor = if (isCoui) CouiTheme.colorScheme.background else MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
             if (showBottomBar) {
@@ -255,28 +256,41 @@ fun MainLayout(
                         fadeOut(motion.fast()) + slideOutHorizontally(motion.fast()) { -28 }
                     }
                 ) {
-                    composable(Screen.Main.route) {
-                        MainScreen(
-                            dataStore = dataStore,
-                            statusViewModel = statusViewModel,
-                            addCardTrigger = addCardRequest,
-                            searchToggleTrigger = searchToggleRequest,
-                            onAddCardConsumed = { addCardRequest = 0 },
-                            onSearchToggleConsumed = { searchToggleRequest = 0 },
-                            showFloatingFab = !(isCoui && showBottomBar)
-                        )
+                    composable(Screen.Main.route) { entry ->
+                        NavScreen(entry, { navBackStackEntry }) {
+                            MainScreen(
+                                dataStore = dataStore,
+                                statusViewModel = statusViewModel,
+                                addCardTrigger = addCardRequest,
+                                searchToggleTrigger = searchToggleRequest,
+                                onAddCardConsumed = { addCardRequest = 0 },
+                                onSearchToggleConsumed = { searchToggleRequest = 0 },
+                                showFloatingFab = !(isCoui && showBottomBar)
+                            )
+                        }
                     }
-                    composable(Screen.Tools.route) {
-                        ToolsScreen()
+                    composable(Screen.Tools.route) { entry ->
+                        NavScreen(entry, { navBackStackEntry }) { ToolsScreen() }
                     }
-                    composable(Screen.Settings.route) {
-                        SettingScreen(dataStore = dataStore)
+                    composable(Screen.Settings.route) { entry ->
+                        NavScreen(entry, { navBackStackEntry }) { SettingScreen(dataStore = dataStore) }
                     }
                 }
                 }
             }
         }
     }
+}
+
+/** Marks [entry]'s screen current while it tops the back stack; see [LocalDsScreenIsCurrent]. */
+@Composable
+private fun NavScreen(
+    entry: NavBackStackEntry,
+    currentEntry: () -> NavBackStackEntry?,
+    content: @Composable () -> Unit
+) {
+    val isCurrent = remember(entry) { { currentEntry()?.id == entry.id } }
+    CompositionLocalProvider(LocalDsScreenIsCurrent provides isCurrent, content = content)
 }
 
 @Composable

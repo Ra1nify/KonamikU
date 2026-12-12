@@ -14,13 +14,11 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.Color
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import com.materialkolor.PaletteStyle
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -28,11 +26,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.AppLocale
-import org.cf0x.konamiku.data.ColorSource
-import org.cf0x.konamiku.data.CouiColorMode
-import org.cf0x.konamiku.data.CouiMaterialStyle
-import org.cf0x.konamiku.data.DesignSystem
-import org.cf0x.konamiku.data.ThemeMode
 import org.cf0x.konamiku.nfc.FelicaListenOnly
 import org.cf0x.konamiku.notification.LiveUpdateManager
 import org.cf0x.konamiku.system.UpdateDownloadService
@@ -55,10 +48,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // Keep the splash until the window has laid out, so a cold start never
-        // flashes a blank frame between the splash icon and the Compose UI.
+        // Keep the splash until the window has laid out and the stored appearance settings
+        // have been read, so a cold start never flashes a blank frame or a different theme
+        // between the splash icon and the Compose UI.
         var firstFrameDrawn = false
-        splash.setKeepOnScreenCondition { !firstFrameDrawn }
+        var themeReady = false
+        splash.setKeepOnScreenCondition { !firstFrameDrawn || !themeReady }
         window.decorView.post { firstFrameDrawn = true }
 
         dataStore    = AppDataStore(applicationContext)
@@ -72,24 +67,19 @@ class MainActivity : ComponentActivity() {
         nfcForegroundFilters = arrayOf(IntentFilter(NfcAdapter.ACTION_TAG_DISCOVERED))
 
         setContent {
-            val themeMode       by dataStore.themeMode.collectAsState(initial = ThemeMode.SYSTEM)
-            val colorSource     by dataStore.colorSource.collectAsState(initial = ColorSource.MONET)
-            val presetColor     by dataStore.presetColor.collectAsState(initial = Color(0xFF6750A4))
-            val themeExpressive by dataStore.themeExpressive.collectAsState(initial = true)
-            val paletteStyle    by dataStore.paletteStyle.collectAsState(initial = PaletteStyle.TonalSpot)
-            val designSystem    by dataStore.designSystem.collectAsState(initial = DesignSystem.MATERIAL_YOU)
-            val couiColorMode   by dataStore.couiColorMode.collectAsState(initial = CouiColorMode.NATIVE)
-            val couiMaterialStyle by dataStore.couiMaterialStyle.collectAsState(initial = CouiMaterialStyle.BLUR)
+            val theme = dataStore.themeConfig.collectAsState(initial = null).value
+                ?: return@setContent
+            SideEffect { themeReady = true }
 
             KonamikuTheme(
-                themeMode     = themeMode,
-                colorSource   = colorSource,
-                seedColor     = presetColor,
-                isExpressive  = themeExpressive,
-                paletteStyle  = paletteStyle,
-                designSystem  = designSystem,
-                couiColorMode = couiColorMode,
-                couiMaterialStyle = couiMaterialStyle,
+                themeMode     = theme.themeMode,
+                colorSource   = theme.colorSource,
+                seedColor     = theme.presetColor,
+                isExpressive  = theme.themeExpressive,
+                paletteStyle  = theme.paletteStyle,
+                designSystem  = theme.designSystem,
+                couiColorMode = theme.couiColorMode,
+                couiMaterialStyle = theme.couiMaterialStyle,
             ) {
                 MainLayout(dataStore = dataStore)
             }
