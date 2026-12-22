@@ -77,7 +77,29 @@ fun normalizeSpad0Hex(raw: String?): String? {
 }
 
 const val DEFAULT_ACTIVATE_ICON = "play-stop"
-val SUPPORTED_ACTIVATE_ICONS = listOf("play-stop", "waves-shark-fin", "fox-face-tail", "droplets")
+val SUPPORTED_ACTIVATE_ICONS = listOf(
+    "play-stop",
+    "waves-shark-fin",
+    "fox-face-tail",
+    "droplets",
+    "paw-print",
+    "rocket",
+    "sparkles",
+    "joystick",
+    "radio",
+    "flower",
+    "sun",
+    "eye",
+    "music",
+    "cherry",
+    "egg-fried",
+    "bubbles",
+    "orbit",
+    "house-heart",
+    "camera",
+    "map-pin",
+    "gift"
+)
 
 data class ActiveCard(val card: NfcCard, val config: CardEmuConfig)
 
@@ -147,7 +169,7 @@ class JsonManager(private val context: Context) {
          * Process-wide lock for cards.json.
          *
          * This lives on the companion, not the instance: JsonManager is
-         * constructed in five places (MainScreen, SettingScreen, TileService,
+         * constructed in several places (MainScreen, SettingScreen,
          * NotificationActionReceiver, loadActiveCard), so a per-instance mutex
          * would let any two of them read and write the file concurrently:
          * a half-written read decodes to an empty list, which the next

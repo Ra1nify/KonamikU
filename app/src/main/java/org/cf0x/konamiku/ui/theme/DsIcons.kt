@@ -1,6 +1,7 @@
 package org.cf0x.konamiku.ui.theme
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.automirrored.outlined.CompareArrows
@@ -62,6 +63,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.R as LucideR
 import com.itos.coui.icons.CouiIcons
+import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.DesignSystem
 
 /** Design-system-aware icon resolver using Material Icons, COUI component/nav icons, and Lucide. */
@@ -114,6 +116,11 @@ object DsIcons {
 
     @Composable
     fun chevronDown(): ImageVector = pickLucide(Icons.Default.ExpandMore, LucideR.drawable.lucide_ic_chevron_down)
+
+    fun back(): ImageVector = pickLucide(
+        Icons.AutoMirrored.Filled.ArrowBack,
+        LucideR.drawable.lucide_ic_arrow_left
+    )
 
     @Composable
     fun nfc(active: Boolean): ImageVector = pickLucide(
@@ -280,8 +287,29 @@ object DsIcons {
         "play-stop" -> if (filled) stop() else play()
         "fox-face-tail" -> foxFaceTail(filled)
         "droplets" -> droplets(filled)
+        "paw-print" -> cardLucideIcon(LucideR.drawable.lucide_ic_paw_print, R.drawable.ic_card_paw_print_filled, filled)
+        "rocket" -> cardLucideIcon(LucideR.drawable.lucide_ic_rocket, R.drawable.ic_card_rocket_filled, filled)
+        "sparkles" -> cardLucideIcon(LucideR.drawable.lucide_ic_sparkles, R.drawable.ic_card_sparkles_filled, filled)
+        "joystick" -> cardLucideIcon(LucideR.drawable.lucide_ic_joystick, R.drawable.ic_card_joystick_filled, filled)
+        "radio" -> cardLucideIcon(LucideR.drawable.lucide_ic_radio, R.drawable.ic_card_radio_filled, filled)
+        "flower" -> cardLucideIcon(LucideR.drawable.lucide_ic_flower, R.drawable.ic_card_flower_filled, filled)
+        "sun" -> cardLucideIcon(LucideR.drawable.lucide_ic_sun, R.drawable.ic_card_sun_filled, filled)
+        "eye" -> cardLucideIcon(LucideR.drawable.lucide_ic_eye, R.drawable.ic_card_eye_filled, filled)
+        "music" -> cardLucideIcon(LucideR.drawable.lucide_ic_music, R.drawable.ic_card_music_filled, filled)
+        "cherry" -> cardLucideIcon(LucideR.drawable.lucide_ic_cherry, R.drawable.ic_card_cherry_filled, filled)
+        "egg-fried" -> cardLucideIcon(LucideR.drawable.lucide_ic_egg_fried, R.drawable.ic_card_egg_fried_filled, filled)
+        "bubbles" -> cardLucideIcon(LucideR.drawable.lucide_ic_bubbles, R.drawable.ic_card_bubbles_filled, filled)
+        "orbit" -> cardLucideIcon(LucideR.drawable.lucide_ic_orbit, R.drawable.ic_card_orbit_filled, filled)
+        "house-heart" -> cardLucideIcon(LucideR.drawable.lucide_ic_house_heart, R.drawable.ic_card_house_heart_filled, filled)
+        "camera" -> cardLucideIcon(LucideR.drawable.lucide_ic_camera, R.drawable.ic_card_camera_filled, filled)
+        "map-pin" -> cardLucideIcon(LucideR.drawable.lucide_ic_map_pin, R.drawable.ic_card_map_pin_filled, filled)
+        "gift" -> cardLucideIcon(LucideR.drawable.lucide_ic_gift, R.drawable.ic_card_gift_filled, filled)
         else -> wavesSharkFin(filled)
     }
+
+    @Composable
+    private fun cardLucideIcon(outlineRes: Int, filledRes: Int, filled: Boolean): ImageVector =
+        ImageVector.vectorResource(if (filled) filledRes else outlineRes)
 
     private fun buildSharkFinIcon(filled: Boolean): ImageVector {
         val stroke = SolidColor(Color.Black)

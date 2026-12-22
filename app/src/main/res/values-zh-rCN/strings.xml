@@ -275,9 +275,6 @@
 
     <string name="setting_pmm_restart_msg">需要重启NFC服务以生效</string>
 
-    <string name="setting_background_emu">后台模拟</string>
-    <string name="setting_background_emu_desc">后台与锁屏持续模拟</string>
-    <string name="setting_background_emu_warn">可能与其他 NFC 应用冲突</string>
     <string name="card_search_title">搜索</string>
     <string name="card_search_hint">名称/卡号/模式</string>
     <string name="card_search_empty">未找到匹配的卡片</string>
@@ -327,9 +324,10 @@
     <string name="setting_language_zh" translatable="false">简体中文</string>
     <string name="setting_language_zh_hk" translatable="false">繁體中文（香港）</string>
     <string name="setting_language_zh_tw" translatable="false">繁體中文（台灣）</string>
-    <string name="tile_label" translatable="false">KonamikU</string>
     <string name="tools_convert">转换</string>
     <string name="action_copy">复制</string>
     <string name="card_idm_format">16 位 Hex</string>
     <string name="update_unknown_error">未知错误</string>
+    <string name="setting_licenses">开源许可</string>
+    <string name="licenses_intro">KonamikU 采用 GNU GPL v3.0 许可。以下为第三方库及其许可证文本：</string>
 </resources>

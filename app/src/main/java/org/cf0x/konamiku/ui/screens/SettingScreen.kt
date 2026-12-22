@@ -75,12 +75,12 @@ import org.cf0x.konamiku.ui.screens.settings.SettingsGroup
 import org.cf0x.konamiku.ui.screens.settings.SettingsLanguageItem
 import org.cf0x.konamiku.ui.screens.settings.SettingsLogLevelItem
 import org.cf0x.konamiku.ui.screens.settings.SettingsOobeRerunItem
+import org.cf0x.konamiku.ui.screens.settings.LicensesScreen
 import org.cf0x.konamiku.ui.screens.settings.SettingsSectionHeader
 import org.cf0x.konamiku.ui.screens.settings.SettingsSwitchRow
 import org.cf0x.konamiku.ui.screens.settings.SettingsUpdateGroup
 import org.cf0x.konamiku.ui.theme.AppTokens
 import org.cf0x.konamiku.ui.theme.DsIcons
-import org.cf0x.konamiku.ui.theme.DsSemanticColors
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import org.cf0x.konamiku.util.LogExporter
@@ -106,7 +106,6 @@ fun SettingScreen(dataStore: AppDataStore) {
     val logLevel by dataStore.logLevel.collectAsState(initial = LogLevel.NONE)
     var logLevelExpanded by remember { mutableStateOf(false) }
     val force012e by dataStore.devModeOverride012eAvailable.collectAsState(initial = false)
-    var backgroundEmu by remember { mutableStateOf(false) }
     var showPmmRestartDialog by remember { mutableStateOf(false) }
     var pendingPmmValue by remember { mutableStateOf(false) }
     var showNfcRestartCompleteDialog by remember { mutableStateOf(false) }
@@ -115,6 +114,7 @@ fun SettingScreen(dataStore: AppDataStore) {
     var designSystem by remember { mutableStateOf(DesignSystem.MATERIAL_YOU) }
     var couiColorMode by remember { mutableStateOf(CouiColorMode.NATIVE) }
     var couiMaterialStyle by remember { mutableStateOf(CouiMaterialStyle.BLUR) }
+    var showLicenses by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         navMode = dataStore.navigationMode.first()
@@ -122,7 +122,6 @@ fun SettingScreen(dataStore: AppDataStore) {
         colorSource = dataStore.colorSource.first()
         savedColor = dataStore.presetColor.first()
         pmmEnabled = dataStore.pmmEnabled.first()
-        backgroundEmu = dataStore.backgroundEmulation.first()
         isExpressive = dataStore.themeExpressive.first()
         paletteStyle = dataStore.paletteStyle.first()
         designSystem = dataStore.designSystem.first()
@@ -132,6 +131,11 @@ fun SettingScreen(dataStore: AppDataStore) {
     }
 
     if (!loaded) return
+
+    if (showLicenses) {
+        LicensesScreen(onBack = { showLicenses = false })
+        return
+    }
 
     val isCoui = LocalDesignSystem.current == DesignSystem.COUI
     val outerBottomPadding = LocalOuterBottomPadding.current
@@ -160,6 +164,16 @@ fun SettingScreen(dataStore: AppDataStore) {
             AboutCard(
                 context = context,
                 title = stringResource(R.string.setting_about)
+            )
+
+            SettingsGroup(
+                items = listOf {
+                    SettingsActionRow(
+                        icon = DsIcons.info(),
+                        title = stringResource(R.string.setting_licenses),
+                        onClick = { showLicenses = true }
+                    )
+                }
             )
 
             SettingsAppearanceSection(
@@ -220,8 +234,6 @@ fun SettingScreen(dataStore: AppDataStore) {
 
             SettingsGroup(
                 title = stringResource(R.string.setting_nfc_emulation),
-                footer = if (backgroundEmu) stringResource(R.string.setting_background_emu_warn) else null,
-                footerColor = if (backgroundEmu) DsSemanticColors.destructive() else Color.Unspecified,
                 items = listOf(
                     {
                         SettingsActionRow(
@@ -235,18 +247,6 @@ fun SettingScreen(dataStore: AppDataStore) {
                                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                     )
                                 }
-                            }
-                        )
-                    },
-                    {
-                        SettingsSwitchRow(
-                            icon = DsIcons.nfc(backgroundEmu),
-                            title = stringResource(R.string.setting_background_emu),
-                            subtitle = stringResource(R.string.setting_background_emu_desc),
-                            checked = backgroundEmu,
-                            onCheckedChange = { v ->
-                                backgroundEmu = v
-                                scope.launch { dataStore.saveBackgroundEmulation(v) }
                             }
                         )
                     },

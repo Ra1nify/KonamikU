@@ -205,9 +205,6 @@
 
     <string name="setting_pmm_restart_msg">Redémarrer le service NFC pour appliquer le changement ?</string>
 
-    <string name="setting_background_emu">Émulation en arrière-plan</string>
-    <string name="setting_background_emu_desc">Continuer l\'émulation en arrière-plan ou écran verrouillé. Désactiver pour n\'émuler que lorsque l\'application est ouverte.</string>
-    <string name="setting_background_emu_warn">Peut causer des conflits avec d\'autres applications NFC. N\'activer que si l\'émulation sur écran verrouillé est nécessaire.</string>
     <string name="card_search_title">Rechercher</string>
     <string name="card_search_hint">Rechercher par nom, IDm ou mode</string>
     <string name="card_search_empty">Aucune carte correspondante</string>
@@ -322,9 +319,10 @@
     <string name="setting_language_zh" translatable="false">简体中文</string>
     <string name="setting_language_zh_hk" translatable="false">繁體中文（香港）</string>
     <string name="setting_language_zh_tw" translatable="false">繁體中文（台灣）</string>
-    <string name="tile_label" translatable="false">KonamikU</string>
     <string name="tools_convert">Convertir</string>
     <string name="action_copy">Copier</string>
     <string name="card_idm_format">16 hexadécimaux</string>
     <string name="update_unknown_error">Erreur inconnue</string>
+    <string name="setting_licenses">Licences open source</string>
+    <string name="licenses_intro">KonamikU est sous licence GNU GPL v3.0. Bibliothèques tierces et leurs licences :</string>
 </resources>

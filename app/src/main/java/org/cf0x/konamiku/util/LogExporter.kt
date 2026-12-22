@@ -105,7 +105,6 @@ object LogExporter {
 
         val logLevel = dataStore.logLevel.first()
         val pmmEnabled = dataStore.pmmEnabled.first()
-        val bgEmu = dataStore.backgroundEmulation.first()
         val force012e = dataStore.devModeOverride012eAvailable.first()
         val designSystem = dataStore.designSystem.first()
         val locale = dataStore.appLocale.first()
@@ -156,7 +155,6 @@ object LogExporter {
             appendLine("--- App Settings ---")
             appendLine("logLevel: $logLevel")
             appendLine("pmmEnabled: $pmmEnabled")
-            appendLine("backgroundEmulation: $bgEmu")
             appendLine("devModeOverride012eAvailable: $force012e")
             appendLine("designSystem: $designSystem")
             appendLine("appLocale: $locale")

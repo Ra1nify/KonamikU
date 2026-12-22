@@ -205,9 +205,6 @@
 
     <string name="setting_pmm_restart_msg">変更を有効にするにはNFCサービスを再起動しますか？</string>
 
-    <string name="setting_background_emu">バックグラウンドエミュレーション</string>
-    <string name="setting_background_emu_desc">バックグラウンドやロック画面でもカードをエミュレートし続けます。オフにするとアプリ起動中のみシミュレートします。</string>
-    <string name="setting_background_emu_warn">他のNFCアプリと競合する可能性があります。ロック画面でのエミュレーションが必要な場合のみ有効にしてください。</string>
     <string name="card_search_title">検索</string>
     <string name="card_search_hint">名前・IDm・モードで検索</string>
     <string name="card_search_empty">一致するカードがありません</string>
@@ -322,9 +319,10 @@
     <string name="setting_language_zh" translatable="false">简体中文</string>
     <string name="setting_language_zh_hk" translatable="false">繁體中文（香港）</string>
     <string name="setting_language_zh_tw" translatable="false">繁體中文（台灣）</string>
-    <string name="tile_label" translatable="false">KonamikU</string>
     <string name="tools_convert">変換</string>
     <string name="action_copy">コピー</string>
     <string name="card_idm_format">16桁 Hex</string>
     <string name="update_unknown_error">不明なエラー</string>
+    <string name="setting_licenses">オープンソースライセンス</string>
+    <string name="licenses_intro">KonamikU は GNU GPL v3.0 でライセンスされています。以下はサードパーティ ライブラリとそのライセンスです：</string>
 </resources>

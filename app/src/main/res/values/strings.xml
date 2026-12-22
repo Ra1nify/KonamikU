@@ -123,9 +123,6 @@
     <string name="setting_nfc_default_desc">System default NFC payment app</string>
     <string name="status_xposed_needs_restart">Module active — restart NFC process to apply.</string>
 
-    <string name="setting_background_emu">Background Emulation</string>
-    <string name="setting_background_emu_desc">Keep emulating in background or lock screen</string>
-    <string name="setting_background_emu_warn">May conflict with other NFC apps</string>
 
     <string name="setting_language_system_managed">Managed by system settings</string>
     <string name="setting_language">App Language</string>
@@ -169,7 +166,6 @@
     <string name="tools_err_kid_chars">Invalid characters found</string>
     <string name="tools_err_generic">Conversion failed</string>
     <string name="tools_converter_tip">IDm and Konami ID are generally compatible\nAccess Code only matches certain private servers\nCab verification required</string>
-    <string name="tile_label" translatable="false">KonamikU</string>
     <string name="toast_idm_scanned">IDm: %1$s</string>
     <string name="toast_nfc_loaded">NFC Loaded</string>
     <string name="oobe_status_loading">…</string>
@@ -333,4 +329,6 @@
     <string name="action_copy">Copy</string>
     <string name="card_idm_format">16 Hex chars</string>
     <string name="update_unknown_error">Unknown error</string>
+    <string name="setting_licenses">Open Source Licenses</string>
+    <string name="licenses_intro">KonamikU is licensed under GNU GPL v3.0. Third-party libraries and their license texts:</string>
 </resources>

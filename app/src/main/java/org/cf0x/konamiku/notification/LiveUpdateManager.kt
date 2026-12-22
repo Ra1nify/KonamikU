@@ -117,7 +117,7 @@ object LiveUpdateManager {
         val nm = context.getSystemService(NotificationManager::class.java)
         val isA15Plus = Build.VERSION.SDK_INT >= 35
         val channelId = if (isA15Plus) CHANNEL_ID_LIVE else CHANNEL_ID_IMPORTANT
-        
+
         val notifyKey = listOf(channelId, title, contentText, progress).hashCode()
         if (lastNotifyKey == notifyKey) return
         lastNotifyKey = notifyKey

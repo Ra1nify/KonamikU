@@ -1,7 +1,6 @@
 package org.cf0x.konamiku.ui.viewmodels
 
 import android.app.Application
-import android.content.ComponentName
 import android.content.Context
 import android.nfc.NfcAdapter
 import org.cf0x.konamiku.util.KonamikuLog as Log
@@ -202,12 +201,6 @@ class StatusViewModel(application: Application) : AndroidViewModel(application) 
                         }
                         refreshNfc()
                         refreshRoot(forceRefresh = true)
-                        runCatching {
-                            android.service.quicksettings.TileService.requestListeningState(
-                                context,
-                                ComponentName(context, org.cf0x.konamiku.system.KonamikuTileService::class.java)
-                            )
-                        }
                     }
                     else -> { /* CAPTURE_PID, DISABLE_NFC, NFC_READY, CHECK_PID — no toast needed */ }
                 }

@@ -44,11 +44,14 @@ fun registerSystemCodeWithFallback(
     component: ComponentName
 ): Boolean {
     if (emulation.registerSystemCodeForService(component, SYSTEM_CODE_FELICA)) {
+        Log.i(TAG, "Registered system code $SYSTEM_CODE_FELICA")
         return true
     }
     val fallbackOk = emulation.registerSystemCodeForService(component, SYSTEM_CODE_FELICA_FALLBACK)
     if (fallbackOk) {
-        Log.i(TAG, "System Code $SYSTEM_CODE_FELICA rejected; registered fallback $SYSTEM_CODE_FELICA_FALLBACK")
+        Log.i(TAG, "System code $SYSTEM_CODE_FELICA rejected; registered fallback $SYSTEM_CODE_FELICA_FALLBACK")
+    } else {
+        Log.i(TAG, "Failed to register system code $SYSTEM_CODE_FELICA and fallback $SYSTEM_CODE_FELICA_FALLBACK")
     }
     return fallbackOk
 }

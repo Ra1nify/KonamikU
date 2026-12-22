@@ -29,6 +29,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -182,12 +184,13 @@ fun MainScreen(
     }
 
     val activeCardId by dataStore.activeCardId.collectAsState(initial = null)
-    val backgroundEmu by dataStore.backgroundEmulation.collectAsState(initial = false)
     val devModeOverride012eAvailable by dataStore.devModeOverride012eAvailable.collectAsState(initial = false)
     val allStatus by statusViewModel.status.collectAsState()
 
     val xposedState by XposedState.activationStateFlow.collectAsState()
-    val stock012eSupported = allStatus?.nfc?.hiddenApi?.nfcid2Valid == true
+    val stock012eSupported = allStatus?.nfc?.hiddenApi?.let {
+        it.systemCodeValid == true && it.nfcid2Valid == true
+    } == true
     val idmHeadUnlocked = (xposedState == XposedActivationState.ACTIVE) || stock012eSupported || devModeOverride012eAvailable
 
     val nfcAdapter = remember { NfcAdapter.getDefaultAdapter(context) }
@@ -201,16 +204,22 @@ fun MainScreen(
         ActivityResultContracts.RequestPermission()
     ) {}
 
+    // Ask once per install; re-asking on every activation only annoys after denial.
+    fun requestNotifPermissionOnce() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) return
+        val prefs = context.getSharedPreferences("konamiku_ui", android.content.Context.MODE_PRIVATE)
+        if (prefs.getBoolean("notif_prompted", false)) return
+        prefs.edit().putBoolean("notif_prompted", true).apply()
+        notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
     val refreshVersion by CardListRefreshEvent.collectAsState()
 
     LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED
-            ) {
-                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
+        requestNotifPermissionOnce()
         LiveUpdateManager.createChannel(context)
         cards = withContext(Dispatchers.IO) { jsonManager.loadCards() }
         isLoading = false
@@ -222,22 +231,15 @@ fun MainScreen(
         }
     }
 
-    LaunchedEffect(activeCardId, cards, backgroundEmu, isLoading) {
+    LaunchedEffect(activeCardId, cards, isLoading) {
         if (isLoading || activeCardId == null) return@LaunchedEffect
         val card = cards.find { it.id == activeCardId } ?: return@LaunchedEffect
-        if (backgroundEmu) {
-            LiveUpdateManager.postActive(context, card.name, card.resolvedConfig())
-        }
+        LiveUpdateManager.postActive(context, card.name, card.resolvedConfig())
     }
 
     fun activateCard(card: NfcCard) {
         scope.launch {
-            if (backgroundEmu && Build.VERSION.SDK_INT >= 33 &&
-                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED
-            ) {
-                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
+            requestNotifPermissionOnce()
 
             val config = card.resolvedConfig()
             if (!idmHeadUnlocked && !config.is02feOverride) {
@@ -253,9 +255,7 @@ fun MainScreen(
             val activity = context as? ComponentActivity
             if (activity == null) {
                 dataStore.saveActiveCardId(card.id)
-                if (backgroundEmu) {
-                    LiveUpdateManager.postActive(context, card.name, config)
-                }
+                LiveUpdateManager.postActive(context, card.name, config)
                 return@launch
             }
             suspend fun registerOnce(): Boolean = try {
@@ -296,9 +296,7 @@ fun MainScreen(
             dataStore.saveActiveCardId(card.id)
             EmuCard.invalidateCard()
             Log.i("KonamikU-Event", "KM_EVENT:CARD_ACTIVATED head=${config.idmHeadOverride} format=${config.responseFormat}")
-            if (backgroundEmu) {
-                LiveUpdateManager.postActive(context, card.name, config)
-            }
+            LiveUpdateManager.postActive(context, card.name, config)
         }
     }
 
@@ -755,7 +753,8 @@ private fun AddCardDialog(
         val options = android.os.Bundle().apply {
             putInt(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 5000)
         }
-        // Reader mode and the active card's NFC-F-only discovery exclude each other on one activity.
+        // Reader mode takes priority over foreground dispatch and F-only discovery on one activity.
+        runCatching { nfcAdapter?.disableForegroundDispatch(act) }
         FelicaListenOnly.suspendForReaderMode(act)
         nfcAdapter?.enableReaderMode(
             act,
@@ -766,6 +765,7 @@ private fun AddCardDialog(
         onDispose {
             nfcAdapter?.disableReaderMode(act)
             FelicaListenOnly.resumeAfterReaderMode(act)
+            (context as? org.cf0x.konamiku.MainActivity)?.resumeForegroundDispatch()
         }
     }
 
@@ -846,13 +846,16 @@ private fun AddCardDialog(
                 DsDivider(hasLeadingIcon = true)
                 CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Last) {
                     DsItem(
-                        title = stringResource(R.string.card_add_activate_icon),
-                        trailing = {
-                            ActivateIconSelector(
-                                selectedIcon = activateIcon,
-                                onSelect = { activateIcon = it }
-                            )
-                        }
+                        title = stringResource(R.string.card_add_activate_icon)
+                    )
+                    ActivateIconSelector(
+                        selectedIcon = activateIcon,
+                        onSelect = { activateIcon = it },
+                        modifier = Modifier.padding(
+                            start = KonamikuSpacing.lg,
+                            end = KonamikuSpacing.lg,
+                            bottom = KonamikuSpacing.md
+                        )
                     )
                 }
             }
@@ -1163,23 +1166,26 @@ private fun AddCardDialog(
         }
 
         DsGroup {
-            DsItem(
-                title = stringResource(R.string.card_add_activate_icon),
-                trailing = {
-                    ActivateIconSelector(
-                        selectedIcon = activateIcon,
-                        onSelect = { activateIcon = it }
-                    )
-                }
+            DsItem(title = stringResource(R.string.card_add_activate_icon))
+            ActivateIconSelector(
+                selectedIcon = activateIcon,
+                onSelect = { activateIcon = it },
+                modifier = Modifier.padding(
+                    start = KonamikuSpacing.lg,
+                    end = KonamikuSpacing.lg,
+                    bottom = KonamikuSpacing.md
+                )
             )
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ActivateIconSelector(
     selectedIcon: String,
-    onSelect: (String) -> Unit
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val isCoui = LocalDesignSystem.current == DesignSystem.COUI
     val activeBg = if (isCoui) {
@@ -1202,9 +1208,10 @@ private fun ActivateIconSelector(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Row(
+    FlowRow(
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)
     ) {
         SUPPORTED_ACTIVATE_ICONS.forEach { iconId ->
             val selected = selectedIcon == iconId

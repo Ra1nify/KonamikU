@@ -141,20 +141,6 @@
         -->
         <meta-data android:name="xposedminversion" android:value="102" />
 
-        <!-- QS tile disabled -->
-        <!--
-        <service
-            android:name=".system.KonamikuTileService"
-            android:icon="@drawable/ic_nfc"
-            android:label="@string/tile_label"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
-        -->
-
         <!-- Cross-process config provider for Xposed module (reads PMm enabled state) -->
         <provider
             android:name=".system.PmmConfigProvider"

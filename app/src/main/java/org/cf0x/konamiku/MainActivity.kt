@@ -27,7 +27,6 @@ import kotlinx.coroutines.launch
 import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.AppLocale
 import org.cf0x.konamiku.nfc.FelicaListenOnly
-import org.cf0x.konamiku.notification.LiveUpdateManager
 import org.cf0x.konamiku.system.UpdateDownloadService
 import org.cf0x.konamiku.ui.layout.MainLayout
 import org.cf0x.konamiku.ui.theme.KonamikuTheme
@@ -38,8 +37,22 @@ class MainActivity : ComponentActivity() {
     private var nfcAdapter: NfcAdapter? = null
     private var nfcForegroundIntent: PendingIntent? = null
     private var nfcForegroundFilters: Array<IntentFilter>? = null
-    /** Serializes pause/resume emulation handling so an old stop cannot land after a new start. */
+    /** Serializes resume emulation handling so an old stop cannot land after a new start. */
     private var lifecycleJob: Job? = null
+
+    /** The PendingIntent used for foreground NFC dispatch. */
+    fun resumeForegroundDispatch() {
+        nfcAdapter?.let { adapter ->
+            runCatching {
+                adapter.enableForegroundDispatch(
+                    this,
+                    nfcForegroundIntent,
+                    nfcForegroundFilters,
+                    null
+                )
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Installed before super.onCreate: it swaps in Theme.Konamiku via
@@ -176,33 +189,8 @@ class MainActivity : ComponentActivity() {
         super.onPause()
         UpdateDownloadService.setUiVisible(false)
 
-        // Both reads below need the value before deciding, so they stay in one
-        // coroutine instead of blocking the main thread. onPause runs on every
-        // app switch, and a DataStore first read parses a file - doing that
-        // synchronously was a recurring source of jank and, with anything else
-        // blocking the looper at the same time, ANR risk.
-        lifecycleJob?.cancel()
-        lifecycleJob = lifecycleScope.launch {
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
-            val backgroundEmu = dataStore.backgroundEmulation.first()
-            if (!backgroundEmu) {
-                stopEmulation()
-            }
-        }
-
         runCatching { nfcAdapter?.disableForegroundDispatch(this) }
         runCatching { nfcAdapter?.disableReaderMode(this) }
     }
 
-    /** Disables HCE-F routing, clears active card state, and cancels notification. */
-    private suspend fun stopEmulation() {
-        val activeId = dataStore.activeCardId.first() ?: return
-
-        runCatching {
-            nfcAdapter?.let { NfcFCardEmulation.getInstance(it) }?.disableService(this)
-        }
-        dataStore.saveActiveCardId(null)
-        org.cf0x.konamiku.nfc.EmuCard.invalidateCard()
-        LiveUpdateManager.cancel(this)
-    }
 }
