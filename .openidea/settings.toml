@@ -1,0 +1,2 @@
+[languages.android]
+buildVariants = { ":app" = "release" }

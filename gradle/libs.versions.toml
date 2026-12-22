@@ -1,7 +1,6 @@
 [versions]
 agp                     = "9.5.3"
 appcompat               = "1.8.0"
-coreRole                = "1.1.0"
 kotlin                  = "2.5.0"
 kotlinxSerialization    = "1.13.0"
 composeBom              = "2026.12.00"
@@ -28,7 +27,6 @@ dexkit                   = "2.3.1"
 androidx-appcompat              = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
 androidx-core-ktx              = { group = "androidx.core",                name = "core-ktx",                        version.ref = "coreKtx" }
 androidx-activity-compose      = { group = "androidx.activity",             name = "activity-compose",                version.ref = "activityCompose" }
-androidx-core-role             = { module = "androidx.core:core-role",     version.ref = "coreRole" }
 androidx-core-splashscreen     = { module = "androidx.core:core-splashscreen", version.ref = "coreSplashscreen" }
 androidx-navigation-compose    = { group = "androidx.navigation",           name = "navigation-compose",              version.ref = "navigationCompose" }
 androidx-lifecycle-viewmodel   = { group = "androidx.lifecycle",            name = "lifecycle-viewmodel-compose",     version.ref = "lifecycleViewmodel" }
@@ -38,7 +36,6 @@ androidx-datastore             = { group = "androidx.datastore",            name
 androidx-compose-bom           = { group = "androidx.compose",              name = "compose-bom",                     version.ref = "composeBom" }
 androidx-compose-ui            = { group = "androidx.compose.ui",           name = "ui" }
 androidx-compose-ui-graphics   = { group = "androidx.compose.ui",           name = "ui-graphics" }
-androidx-compose-material3     = { group = "androidx.compose.material3",    name = "material3" }
 androidx-compose-material-icons = { group = "androidx.compose.material",    name = "material-icons-extended" }
 kotlinx-serialization-json     = { group = "org.jetbrains.kotlinx",         name = "kotlinx-serialization-json",      version.ref = "kotlinxSerialization" }
 material-kolor                 = { group = "com.materialkolor",              name = "material-kolor-material3",        version.ref = "materialKolor" }
