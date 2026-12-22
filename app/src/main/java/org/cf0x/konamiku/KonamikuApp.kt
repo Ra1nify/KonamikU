@@ -1,13 +1,16 @@
 package org.cf0x.konamiku
 
 import android.app.Application
+import android.content.Context
 import android.os.Build
 import org.cf0x.konamiku.util.KonamikuLog as Log
+import io.github.libxposed.service.HookedTarget
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -23,8 +26,46 @@ import org.cf0x.konamiku.xposed.XposedState
 
 class KonamikuApp : Application(), XposedServiceHelper.OnServiceListener {
 
-    private companion object {
+    companion object {
         private const val TAG = "KonamikU"
+        private const val NFC_PROCESS = "com.android.nfc"
+
+        @Volatile private var boundService: XposedService? = null
+
+        /** Re-queries the bound framework for current hook targets. */
+        fun refreshXposedStatus(context: Context): Boolean {
+            val service = boundService ?: return false
+            evaluateService(context, service)
+            return true
+        }
+
+        private fun evaluateService(context: Context, service: XposedService) {
+            runCatching {
+                XposedState.frameworkName    = service.frameworkName
+                XposedState.frameworkVersion = service.frameworkVersion
+            }.onFailure { Log.w(TAG, "Cannot read framework identity: ${it.message}") }
+
+            val target = runCatching {
+                service.getRunningTargets().firstOrNull { it.processName == NFC_PROCESS }
+            }.onFailure {
+                Log.w(TAG, "Cannot query running targets: ${it.message}")
+            }.getOrNull()
+            // STALE means the NFC process still runs code from the pre-update APK.
+            // Its native hooks cannot be hot-reloaded safely, so restart is required.
+            val upToDate = target?.state == HookedTarget.State.UP_TO_DATE
+            XposedState.activationState = if (upToDate) XposedActivationState.ACTIVE
+                                          else XposedActivationState.NEEDS_RESTART
+            if (upToDate) {
+                XposedState.markFrameworkConfirmed()
+                if (!XposedState.flushPendingPmmState()) {
+                    XposedState.pmmState = NfcHookReceiver.loadPersistedPmmState(context)
+                }
+                NfcHookReceiver.persist(context, XposedState.pmmState)
+            } else {
+                XposedState.pmmState = KonamikuModule.PmmState.NOT_ATTEMPTED
+            }
+            Log.i(TAG, "Xposed state=${XposedState.activationState} target=${target?.state} loadedVersion=${target?.loadedVersionCode}")
+        }
     }
 
     /**
@@ -62,6 +103,7 @@ class KonamikuApp : Application(), XposedServiceHelper.OnServiceListener {
         // system still routes to it. It also raced with intent-driven
         // auto-activation on the next frame.
         XposedState.reset()
+        boundService = null
         appScope.launch {
             val interval = dataStore.updateInterval.first()
             UpdateManager.schedule(this@KonamikuApp, interval)
@@ -109,37 +151,27 @@ class KonamikuApp : Application(), XposedServiceHelper.OnServiceListener {
     override fun onServiceBind(service: XposedService) {
         // Wrapped whole: this is a framework callback, and an exception thrown
         // out of it aborts the bind rather than just losing one status field.
-        // Individual calls below are still guarded so a partial failure keeps
+        // Individual calls are still guarded so a partial failure keeps
         // whatever did work.
-        runCatching {
-            XposedState.frameworkName    = service.frameworkName
-            XposedState.frameworkVersion = service.frameworkVersion
-        }.onFailure { Log.w(TAG, "Cannot read framework identity: ${it.message}") }
-
-        val hooked = runCatching<Boolean> {
-            service.getRunningTargets().any { it.processName == "com.android.nfc" }
-        }.getOrDefault(false)
-
-        XposedState.activationState = if (hooked) XposedActivationState.ACTIVE
-                                      else XposedActivationState.NEEDS_RESTART
-        // Authoritative confirmation from the framework, not from a broadcast.
-        // NfcHookReceiver only trusts its ping once this is set.
-        if (hooked) {
-            XposedState.markFrameworkConfirmed()
-            // Restore persisted PMm state when com.android.nfc was already alive and did not re-ping.
-            if (!XposedState.flushPendingPmmState()) {
-                XposedState.pmmState = NfcHookReceiver.loadPersistedPmmState(this)
+        boundService = service
+        evaluateService(this, service)
+        if (XposedState.activationState != XposedActivationState.ACTIVE) {
+            // After an app update the framework may only report the target as
+            // up to date a moment after bind; retry before asking for a restart.
+            appScope.launch {
+                repeat(5) {
+                    delay(1000)
+                    if (boundService !== service) return@launch
+                    evaluateService(this@KonamikuApp, service)
+                    if (XposedState.activationState == XposedActivationState.ACTIVE) return@launch
+                }
             }
-            NfcHookReceiver.persist(this, XposedState.pmmState)
-        } else {
-            // Never show a stale "PMm installed" alongside NEEDS_RESTART.
-            XposedState.pmmState = KonamikuModule.PmmState.NOT_ATTEMPTED
         }
-
-        Log.i(TAG, "Bound: state=${XposedState.activationState} hooked=$hooked")
+        Log.i(TAG, "Bound: state=${XposedState.activationState}")
     }
 
     override fun onServiceDied(service: XposedService) {
+        if (boundService === service) boundService = null
         XposedState.reset()
     }
 }

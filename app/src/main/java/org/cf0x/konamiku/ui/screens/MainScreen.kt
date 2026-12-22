@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -125,6 +126,8 @@ import org.cf0x.konamiku.ui.components.DsTopAppBar
 import org.cf0x.konamiku.ui.components.LocalDsItemPosition
 import org.cf0x.konamiku.ui.components.NfcCardItem
 import org.cf0x.konamiku.ui.components.StatusIndicatorBar
+import org.cf0x.konamiku.ui.components.rememberFilteringInputTransformation
+import org.cf0x.konamiku.ui.components.rememberSyncedTextFieldState
 import org.cf0x.konamiku.ui.theme.AppTokens
 import org.cf0x.konamiku.ui.theme.DsIcons
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
@@ -302,9 +305,10 @@ fun MainScreen(
 
     fun deactivateCard() {
         scope.launch {
-            runCatching {
+            try {
                 val activity = context as? Activity ?: return@launch
                 freshEmulation()?.disableService(activity)
+            } catch (_: Exception) {
             }
             dataStore.saveActiveCardId(null)
             EmuCard.invalidateCard()
@@ -706,6 +710,28 @@ private fun AddCardDialog(
     var advancedExpanded by remember(visible) { mutableStateOf(false) }
     var isScanning by remember(visible) { mutableStateOf(false) }
 
+    val nameFieldState = rememberSyncedTextFieldState(
+        value = name,
+        onValueChange = { name = it },
+        resetKey = visible to initialName
+    )
+    val idmFieldState = rememberSyncedTextFieldState(
+        value = idm,
+        onValueChange = { idm = it },
+        resetKey = visible to initialIdm
+    )
+    val spad0FieldState = rememberSyncedTextFieldState(
+        value = spad0Hex,
+        onValueChange = { spad0Hex = it },
+        resetKey = visible to initialConfig
+    )
+    val idmInputTransformation = rememberFilteringInputTransformation { proposed ->
+        if (isScanning || proposed.length > 16) null else proposed.uppercase()
+    }
+    val spad0InputTransformation = rememberFilteringInputTransformation { proposed ->
+        if (proposed.length <= 32) proposed.uppercase() else null
+    }
+
     val isIdmValid = idm.length == 16 &&
         idm.all { it.isDigit() || it in 'A'..'F' || it in 'a'..'f' }
     val cleanSpad0 = spad0Hex.replace(" ", "").uppercase()
@@ -754,7 +780,10 @@ private fun AddCardDialog(
             putInt(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 5000)
         }
         // Reader mode takes priority over foreground dispatch and F-only discovery on one activity.
-        runCatching { nfcAdapter?.disableForegroundDispatch(act) }
+        try {
+            nfcAdapter?.disableForegroundDispatch(act)
+        } catch (_: Exception) {
+        }
         FelicaListenOnly.suspendForReaderMode(act)
         nfcAdapter?.enableReaderMode(
             act,
@@ -995,18 +1024,16 @@ private fun AddCardDialog(
         dismissText = stringResource(R.string.card_add_cancel)
     ) {
         OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
+            state = nameFieldState,
             label = { Text(stringResource(R.string.card_add_name_label)) },
             placeholder = { Text(stringResource(R.string.card_add_name_placeholder)) },
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             shape = AppTokens.shapes.control,
             modifier = Modifier.fillMaxWidth()
         )
 
         OutlinedTextField(
-            value = idm,
-            onValueChange = { if (!isScanning && it.length <= 16) idm = it.uppercase() },
+            state = idmFieldState,
             label = { Text(stringResource(R.string.card_add_idm_label)) },
             placeholder = {
                 Text(
@@ -1015,7 +1042,8 @@ private fun AddCardDialog(
                 )
             },
             textStyle = MaterialTheme.typography.bodyLarge.merge(MonospaceNumericStyle),
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            inputTransformation = idmInputTransformation,
             keyboardOptions = DsHexKeyboardOptions,
             enabled = !isScanning,
             shape = AppTokens.shapes.control,
@@ -1149,12 +1177,12 @@ private fun AddCardDialog(
                 )
                 DsDivider()
                 OutlinedTextField(
-                    value = spad0Hex,
-                    onValueChange = { if (it.length <= 32) spad0Hex = it.uppercase() },
+                    state = spad0FieldState,
                     label = { Text(stringResource(R.string.card_adv_spad0)) },
                     placeholder = { Text(stringResource(R.string.card_adv_spad0_placeholder)) },
                     textStyle = MaterialTheme.typography.bodyMedium.merge(MonospaceNumericStyle),
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    inputTransformation = spad0InputTransformation,
                     keyboardOptions = DsHexKeyboardOptions,
                     isError = !isSpad0Valid,
                     shape = AppTokens.shapes.control,

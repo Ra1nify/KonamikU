@@ -136,10 +136,7 @@ object UpdateChecker {
                 Log.i("KonamikU", "testAndValidate OK [$url] -> ${text.take(500)}")
                 val ms = System.currentTimeMillis() - start
                 // Validate JSON by attempting to parse as UpdateInfo
-                val valid = runCatching {
-                    updateJson.decodeFromString<UpdateInfo>(text)
-                    true
-                }.getOrDefault(false)
+                val valid = runCatching { updateJson.decodeFromString<UpdateInfo>(text) }.isSuccess
                 if (!valid) Log.w("KonamikU", "testAndValidate invalid JSON [$url]")
                 Pair(ms, valid)
             } catch (e: Exception) {

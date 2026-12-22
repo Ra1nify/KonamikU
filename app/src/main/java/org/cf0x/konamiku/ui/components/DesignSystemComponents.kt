@@ -88,6 +88,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -1190,6 +1191,8 @@ fun DsInputDialog(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default
 ) {
     if (!visible) return
+    val state = rememberDsInputState(visible, value, onValueChange)
+    val inputTransformation = rememberDsInputTransformation(inputFilter, keyboardOptions)
     when (LocalDesignSystem.current) {
         DesignSystem.MATERIAL_YOU -> {
             AlertDialog(
@@ -1203,17 +1206,10 @@ fun DsInputDialog(
                             Text(message)
                         }
                         OutlinedTextField(
-                            value = value,
-                            onValueChange = { next ->
-                                val filter = inputFilter
-                                if (filter == null) {
-                                    onValueChange(next)
-                                } else {
-                                    filter(next.text)?.let { onValueChange(next.copy(text = it)) }
-                                }
-                            },
+                            state = state,
                             placeholder = placeholder?.let { { Text(it) } },
-                            singleLine = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            inputTransformation = inputTransformation,
                             keyboardOptions = keyboardOptions,
                             shape = AppTokens.shapes.control,
                             modifier = Modifier.fillMaxWidth()
@@ -1234,7 +1230,6 @@ fun DsInputDialog(
         }
         DesignSystem.COUI -> {
             val (dialogMaterial, windowBackdrop) = rememberCouiDialogMaterialAndBackdrop()
-            val state = rememberDsInputState(visible, value, onValueChange)
             CouiInputDialog(
                 modifier = modifier,
                 state = state,
@@ -1244,7 +1239,7 @@ fun DsInputDialog(
                 placeholder = placeholder,
                 material = dialogMaterial,
                 backdrop = windowBackdrop,
-                inputTransformation = rememberDsInputTransformation(inputFilter, keyboardOptions),
+                inputTransformation = inputTransformation,
                 confirmAction = CouiDialogAction(
                     text = confirmText,
                     onClick = onConfirm,
@@ -1778,9 +1773,9 @@ fun DsSearchBar(
 ) {
     when (LocalDesignSystem.current) {
         DesignSystem.MATERIAL_YOU -> {
+            val state = rememberSyncedTextFieldState(query, onQueryChange)
             OutlinedTextField(
-                value = query,
-                onValueChange = onQueryChange,
+                state = state,
                 modifier = modifier.fillMaxWidth(),
                 placeholder = { Text(placeholder) },
                 leadingIcon = {
@@ -1805,7 +1800,7 @@ fun DsSearchBar(
                         )
                     }
                 },
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 shape = AppTokens.shapes.card
             )
         }

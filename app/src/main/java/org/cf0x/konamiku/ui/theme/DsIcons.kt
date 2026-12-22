@@ -117,6 +117,7 @@ object DsIcons {
     @Composable
     fun chevronDown(): ImageVector = pickLucide(Icons.Default.ExpandMore, LucideR.drawable.lucide_ic_chevron_down)
 
+    @Composable
     fun back(): ImageVector = pickLucide(
         Icons.AutoMirrored.Filled.ArrowBack,
         LucideR.drawable.lucide_ic_arrow_left

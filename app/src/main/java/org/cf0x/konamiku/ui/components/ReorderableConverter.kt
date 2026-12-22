@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -146,7 +147,10 @@ fun ReorderableConverter(
     LaunchedEffect(displayOrder) {
         if (focusPending) {
             delay(80)
-            runCatching { focusRequester.requestFocus() }
+            try {
+                focusRequester.requestFocus()
+            } catch (_: Exception) {
+            }
             focusPending = false
         }
     }
@@ -399,9 +403,13 @@ private fun FieldItem(
         else -> null
     }
 
+    val state = rememberSyncedTextFieldState(value, onValueChange)
+    val inputTransformation = rememberFilteringInputTransformation { proposed ->
+        field.filter(proposed)
+    }
+
     OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
+        state = state,
         readOnly = !isSource,
         label = { Text(field.label) },
         shape = AppTokens.shapes.control,
@@ -413,7 +421,8 @@ private fun FieldItem(
                     .copy(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f))
             )
         },
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        inputTransformation = inputTransformation,
         isError = error != null,
         supportingText = supportingText,
         trailingIcon = if (isResult && value.isNotEmpty()) {

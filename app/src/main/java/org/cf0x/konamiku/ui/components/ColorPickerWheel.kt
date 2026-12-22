@@ -17,8 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -288,6 +288,21 @@ fun ColorPickerWheel(
                 dismissText = stringResource(R.string.card_add_cancel)
             )
         } else {
+            val hexState = rememberSyncedTextFieldState(
+                value = hexInput,
+                onValueChange = { input ->
+                    isEditingHex = true
+                    hexError = false
+                    hexInput = input
+                }
+            )
+            val hexInputTransformation = rememberFilteringInputTransformation { input ->
+                val clean = input.filter {
+                    it.isDigit() || it in 'A'..'F' || it in 'a'..'f' || it == '#'
+                }
+                if (clean.startsWith("#")) clean.take(7)
+                else "#${clean.take(6)}"
+            }
             Row(
                 modifier              = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -301,19 +316,11 @@ fun ColorPickerWheel(
                 ) {}
 
                 OutlinedTextField(
-                    value         = hexInput,
-                    onValueChange = { input ->
-                        isEditingHex = true
-                        hexError     = false
-                        val clean    = input.filter {
-                            it.isDigit() || it in 'A'..'F' || it in 'a'..'f' || it == '#'
-                        }
-                        hexInput = if (clean.startsWith("#")) clean.take(7)
-                        else "#${clean.take(6)}"
-                    },
+                    state = hexState,
                     label          = { Text("Hex") },
                     placeholder    = { Text("#6750A4") },
-                    singleLine     = true,
+                    lineLimits     = TextFieldLineLimits.SingleLine,
+                    inputTransformation = hexInputTransformation,
                     shape          = org.cf0x.konamiku.ui.theme.AppTokens.shapes.control,
                     isError        = hexError,
                     supportingText = if (hexError) {{ Text("Invalid hex, format: #RRGGBB") }} else null,
@@ -325,21 +332,19 @@ fun ColorPickerWheel(
                         capitalization = KeyboardCapitalization.Characters,
                         imeAction      = ImeAction.Done
                     ),
-                    keyboardActions = KeyboardActions(
-                        onDone = {
-                            val parsed = parseHexColor(hexInput)
-                            if (parsed != null) {
-                                val arr = FloatArray(3)
-                                android.graphics.Color.colorToHSV(parsed.toArgb(), arr)
-                                hue      = arr[0]; sat = arr[1]; bri = arr[2]
-                                hexError = false
-                            } else {
-                                hexError = true
-                            }
-                            isEditingHex = false
-                            focusManager.clearFocus()
+                    onKeyboardAction = {
+                        val parsed = parseHexColor(hexState.text.toString())
+                        if (parsed != null) {
+                            val arr = FloatArray(3)
+                            android.graphics.Color.colorToHSV(parsed.toArgb(), arr)
+                            hue      = arr[0]; sat = arr[1]; bri = arr[2]
+                            hexError = false
+                        } else {
+                            hexError = true
                         }
-                    ),
+                        isEditingHex = false
+                        focusManager.clearFocus()
+                    },
                     modifier = Modifier.weight(1f)
                 )
             }

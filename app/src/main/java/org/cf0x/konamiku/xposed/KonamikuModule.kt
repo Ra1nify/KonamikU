@@ -6,6 +6,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.nfc.cardemulation.NfcFCardEmulation
 import android.os.Build
@@ -17,7 +19,9 @@ import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
 import org.cf0x.konamiku.util.KonamikuLog as Log
 import org.cf0x.konamiku.util.LogLevel
 import org.luckypray.dexkit.DexKitBridge
+import java.io.File
 import java.lang.reflect.Method
+import java.util.zip.ZipFile
 
 class KonamikuModule : XposedModule() {
 
@@ -396,15 +400,21 @@ class KonamikuModule : XposedModule() {
         if (runCatching { System.loadLibrary(libName) }.isSuccess) {
             return true
         }
-        val appInfo = runCatching { getModuleApplicationInfo() }.getOrNull()
-        val nativeDir = appInfo?.nativeLibraryDir?.takeIf { it.isNotBlank() }
-        val sourceDir = appInfo?.sourceDir?.takeIf { it.isNotBlank() }
+        // The cached module ApplicationInfo goes stale after an app update while the
+        // NFC process keeps running: its APK/native dir points at the deleted install.
+        // Query the package manager for the current paths as a fallback.
+        val appInfos = listOfNotNull(
+            runCatching { getModuleApplicationInfo() }.getOrNull(),
+            currentModuleAppInfo()
+        ).distinctBy { it.sourceDir to it.nativeLibraryDir }
         val moduleLoader = KonamikuModule::class.java.classLoader
         val soName = "lib$libName.so"
-        val paths = listOfNotNull(
-            nativeDir?.let { "$it/$soName" },
-            sourceDir?.let { "$it!/lib/arm64-v8a/$soName" }
-        )
+        val paths = appInfos.flatMap { info ->
+            listOfNotNull(
+                info.nativeLibraryDir?.takeIf { it.isNotBlank() }?.let { "$it/$soName" },
+                info.sourceDir?.takeIf { it.isNotBlank() }?.let { "$it!/lib/arm64-v8a/$soName" }
+            )
+        }.distinct().filter { nativePathExists(it) }
 
         val nativeLoadMethod = runCatching {
             Runtime::class.java.getDeclaredMethod(
@@ -422,8 +432,33 @@ class KonamikuModule : XposedModule() {
                 return true
             }
         }
-        Log.critical("KonamikU", "Failed to load native library $soName")
+        Log.critical("KonamikU", "Failed to load native library $soName (paths=$paths)")
         return false
+    }
+
+    /** Resolves the module's current install paths via the host package manager. */
+    @Suppress("DEPRECATION")
+    private fun currentModuleAppInfo(): ApplicationInfo? = runCatching {
+        val ctx = nfcContext() ?: return@runCatching null
+        if (Build.VERSION.SDK_INT >= 33) {
+            ctx.packageManager.getApplicationInfo(
+                KONAMIKU_PKG, PackageManager.ApplicationInfoFlags.of(0)
+            )
+        } else {
+            ctx.packageManager.getApplicationInfo(KONAMIKU_PKG, 0)
+        }
+    }.getOrNull()
+
+    /** Checks a native library path, either a plain file or an entry inside the module APK. */
+    private fun nativePathExists(path: String): Boolean {
+        val sep = path.indexOf("!/")
+        return if (sep < 0) {
+            runCatching { File(path).isFile }.getOrDefault(false)
+        } else {
+            val apk = path.substring(0, sep)
+            val entry = path.substring(sep + 2)
+            runCatching { ZipFile(apk).use { it.getEntry(entry) != null } }.getOrDefault(false)
+        }
     }
 
     /**

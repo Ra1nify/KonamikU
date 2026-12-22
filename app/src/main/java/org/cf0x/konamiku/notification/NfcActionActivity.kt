@@ -35,6 +35,9 @@ class NfcActionActivity : ComponentActivity() {
         /** Swipe-dismiss: deactivate HCE-F but skip notification cancel (avoids a delete-intent loop). */
         const val ACTION_DEACTIVATE_FROM_DISMISS =
             "org.cf0x.konamiku.ACTION_DEACTIVATE_FROM_DISMISS"
+        const val ACTION_ACTIVATE_CARD =
+            "org.cf0x.konamiku.ACTION_ACTIVATE_CARD"
+        const val EXTRA_CARD_ID = "org.cf0x.konamiku.EXTRA_CARD_ID"
     }
 
     private var pending: Intent? = null
@@ -63,6 +66,7 @@ class NfcActionActivity : ComponentActivity() {
                     LiveUpdateManager.ACTION_NEXT_CARD -> nextCard()
                     ACTION_RESTORE_REGISTRATION -> restoreRegistration()
                     ACTION_DEACTIVATE_FROM_DISMISS -> deactivate(cancelNotification = false)
+                    ACTION_ACTIVATE_CARD -> activateCardById(action.getStringExtra(EXTRA_CARD_ID))
                 }
             } finally {
                 withContext(Dispatchers.Main) { finish() }
@@ -72,10 +76,11 @@ class NfcActionActivity : ComponentActivity() {
 
     private suspend fun deactivate(cancelNotification: Boolean = true) {
         val dataStore = AppDataStore(this)
-        runCatching {
+        try {
             NfcAdapter.getDefaultAdapter(this)?.let { adapter ->
                 NfcFCardEmulation.getInstance(adapter)?.disableService(this)
             }
+        } catch (_: Exception) {
         }
         dataStore.saveActiveCardId(null)
         EmuCard.invalidateCard()
@@ -99,6 +104,26 @@ class NfcActionActivity : ComponentActivity() {
         } else {
             Log.i("KonamikU-Event", "KM_EVENT:CARD_ACTIVATED head=${cfg.idmHeadOverride} format=${cfg.responseFormat}")
         }
+    }
+
+    private suspend fun activateCardById(cardId: String?) {
+        if (cardId.isNullOrBlank()) return
+        val dataStore = AppDataStore(this)
+        val card = withContext(Dispatchers.IO) {
+            JsonManager(this@NfcActionActivity).loadCards().find { it.id == cardId }
+        } ?: return
+        val previousId = withContext(Dispatchers.IO) { dataStore.activeCardId.first() }
+        dataStore.saveActiveCardId(card.id)
+        val ok = updateHceRegistration(this, card.idm, card.resolvedConfig(), this)
+        if (!ok) {
+            dataStore.saveActiveCardId(previousId)
+            EmuCard.invalidateCard()
+            LiveUpdateManager.cancel(this)
+            return
+        }
+        val cfg = card.resolvedConfig()
+        LiveUpdateManager.postActive(this, card.name, cfg)
+        Log.i("KonamikU-Event", "KM_EVENT:CARD_ACTIVATED head=${cfg.idmHeadOverride} format=${cfg.responseFormat}")
     }
 
     private suspend fun toggleMode() {

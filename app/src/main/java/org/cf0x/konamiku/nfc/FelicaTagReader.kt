@@ -37,7 +37,10 @@ object FelicaTagReader {
         }.onFailure { e ->
             Log.d(TAG, "SPAD0/DFC read fallback for $idmHex: ${e.message}")
         }.getOrDefault(FeliCaTagDump(idm = idmHex)).also {
-            runCatching { nfcF.close() }
+            try {
+                nfcF.close()
+            } catch (_: Exception) {
+            }
         }
     }
 
