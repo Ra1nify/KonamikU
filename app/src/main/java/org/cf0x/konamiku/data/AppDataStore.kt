@@ -49,7 +49,7 @@ enum class AppLocale(val tag: String, val labelRes: Int) {
         SYSTEM -> java.util.Locale.getDefault()
         ZH_CN  -> java.util.Locale.CHINA
         ZH_TW  -> java.util.Locale.TAIWAN
-        ZH_HK  -> java.util.Locale("zh", "HK")
+        ZH_HK  -> java.util.Locale.forLanguageTag("zh-HK")
         JA     -> java.util.Locale.JAPAN
         KO     -> java.util.Locale.KOREA
         FR     -> java.util.Locale.FRANCE
@@ -332,5 +332,4 @@ class AppDataStore(private val context: Context) {
     suspend fun saveUpdateLastCheck(v: Long) = context.dataStore.edit { it[Keys.UPDATE_LAST_CHECK] = v }
     suspend fun saveUpdateInterval(v: UpdateInterval) = context.dataStore.edit { it[Keys.UPDATE_INTERVAL] = v.name }
     suspend fun saveUpdateMode(v: UpdateMode) = context.dataStore.edit { it[Keys.UPDATE_MODE] = v.name }
-
 }

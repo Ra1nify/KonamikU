@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import androidx.core.content.IntentCompat
 import org.cf0x.konamiku.util.KonamikuLog as Log
 
 /**
@@ -27,8 +28,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 // The installer wants confirmation from the user. On API 26+
                 // with REQUEST_INSTALL_PACKAGES granted this should not happen
                 // for a full install, but OEM builds do raise it.
-                @Suppress("DEPRECATION")
-                val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
                 Log.i(UpdateInstaller.TAG, "Install needs user action")
                 if (confirm == null) {
                     Log.e(UpdateInstaller.TAG, "Installer asked for confirmation but sent no intent")

@@ -95,13 +95,18 @@ object LogExporter {
         val (regSysCode, regNfcid2) = queryRegisteredHcef(context)
 
         val pkgInfo = runCatching {
-            @Suppress("DEPRECATION")
-            context.packageManager.getPackageInfo(context.packageName, 0)
+            if (Build.VERSION.SDK_INT >= 33) {
+                context.packageManager.getPackageInfo(
+                    context.packageName,
+                    android.content.pm.PackageManager.PackageInfoFlags.of(0)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageInfo(context.packageName, 0)
+            }
         }.getOrNull()
         val versionName = pkgInfo?.versionName ?: "unknown"
-        val versionCode = pkgInfo?.let {
-            if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else @Suppress("DEPRECATION") it.versionCode.toLong()
-        } ?: -1L
+        val versionCode = pkgInfo?.longVersionCode ?: -1L
 
         val logLevel = dataStore.logLevel.first()
         val pmmEnabled = dataStore.pmmEnabled.first()

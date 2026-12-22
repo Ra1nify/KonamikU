@@ -127,7 +127,7 @@ class KonamikuApp : Application(), XposedServiceHelper.OnServiceListener {
         val systemTag = if (Build.VERSION.SDK_INT >= 33) {
             runCatching {
                 val lm = getSystemService(android.app.LocaleManager::class.java) ?: return@runCatching ""
-                lm.applicationLocales.toLanguageTags() ?: ""
+                lm.applicationLocales.toLanguageTags()
             }.getOrDefault("")
         } else ""
 
