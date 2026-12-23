@@ -187,10 +187,26 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          ./gradlew :app:assembleRelease \
-            -Pkonamiku.ver.major="$MAJOR" \
-            -Pkonamiku.ver.minor="$MINOR" \
-            --no-daemon --console=plain
+          log="$RUNNER_TEMP/gradle-build.log"
+          for attempt in 1 2 3; do
+            echo "Gradle build attempt ${attempt}/3"
+            set +e
+            ./gradlew :app:assembleRelease \
+              -Pkonamiku.ver.major="$MAJOR" \
+              -Pkonamiku.ver.minor="$MINOR" \
+              -Dorg.gradle.internal.http.connectionTimeout=60000 \
+              -Dorg.gradle.internal.http.socketTimeout=120000 \
+              --no-daemon --console=plain 2>&1 | tee "$log"
+            status=${PIPESTATUS[0]}
+            set -e
+            if [ "$status" -eq 0 ]; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ] || ! grep -qE "Could not GET|Read timed out|Connect timed out|Connection reset|Connection refused|timed out|status code (429|5[0-9][0-9])|429 Too Many Requests" "$log"; then
+              exit "$status"
+            fi
+            sleep $((attempt * 20))
+          done
 
       - name: Verify and stage APK
         env:
