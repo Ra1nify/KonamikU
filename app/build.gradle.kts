@@ -13,11 +13,17 @@ plugins {
 //   konamiku.ver.major = 0
 //   konamiku.ver.minor = 0
 // Each value must be a single digit 0-9; invalid or missing values fall
-// back to 0. Reading local.properties keeps them out of the repository
-// while still letting every local build agree on the same numbers.
+// back to 0. Priority: Gradle properties (-P / ORG_GRADLE_PROJECT_*) >
+// local.properties, so CI can pass -Pkonamiku.ver.major=... without
+// touching the workspace.
 val localProps = Properties().apply {
     val f = project.rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
+}
+
+fun readBuildProperty(name: String): String? {
+    (project.findProperty(name) as? String)?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+    return localProps.getProperty(name)?.trim()?.takeIf { it.isNotEmpty() }
 }
 
 fun normalizeVerDigit(raw: String?): String {
@@ -25,8 +31,8 @@ fun normalizeVerDigit(raw: String?): String {
     return if (value.length == 1 && value[0] in '0'..'9') value else "0"
 }
 
-val vMajor = normalizeVerDigit(localProps.getProperty("konamiku.ver.major"))
-val vMinor = normalizeVerDigit(localProps.getProperty("konamiku.ver.minor"))
+val vMajor = normalizeVerDigit(readBuildProperty("konamiku.ver.major"))
+val vMinor = normalizeVerDigit(readBuildProperty("konamiku.ver.minor"))
 
 val dateTag = SimpleDateFormat("yyMM").format(Date())
 val dateDotTag = SimpleDateFormat("yy.MM").format(Date())
@@ -44,6 +50,19 @@ val debugVersionName = "${finalName}-debug"
 
 println("[Konamiku Version] release=$releaseVersionName($releaseVersionCode) | " +
         "debug=$debugVersionName($debugVersionCode)")
+
+val releaseKeystorePath = System.getenv("KEYSTORE_FILE")?.trim()?.takeIf { it.isNotEmpty() }
+val releaseKeystoreFile = releaseKeystorePath?.let { file(it) }
+val releaseKeystorePassword = System.getenv("KEYSTORE_PASSWORD")
+val releaseKeyAlias = System.getenv("KEY_ALIAS")
+val releaseKeyPassword = System.getenv("KEY_PASSWORD")
+val hasReleaseSigning = releaseKeystoreFile?.isFile == true &&
+        !releaseKeystorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()
+if (hasReleaseSigning) {
+    println("[Konamiku Signing] release signing enabled")
+}
 
 android {
     namespace  = "org.cf0x.konamiku"
@@ -72,6 +91,21 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            val keystoreFile = requireNotNull(releaseKeystoreFile)
+            val keystorePassword = requireNotNull(releaseKeystorePassword)
+            val keystoreAlias = requireNotNull(releaseKeyAlias)
+            val keystoreKeyPassword = requireNotNull(releaseKeyPassword)
+            create("release") {
+                storeFile = keystoreFile
+                storePassword = keystorePassword
+                keyAlias = keystoreAlias
+                keyPassword = keystoreKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -80,6 +114,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
