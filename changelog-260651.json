@@ -1,0 +1,38 @@
+{
+  "version_name": "260651",
+  "date": "2026-06-19",
+  "previous_changelog": "https://raw.githubusercontent.com/Ra1nify/KonamikU/info/changelog-260630.json",
+  "next_changelog": "https://raw.githubusercontent.com/Ra1nify/KonamikU/info/changelog-260710.json",
+  "commits": [
+    {
+      "hash": "5331e92194d3bd08f6d200c890e98f2332378e13",
+      "title": "better update",
+      "body": ""
+    },
+    {
+      "hash": "\n8e1229a940b7e5f3f952e4aed7b65b160905a179",
+      "title": "wtf...",
+      "body": "...ftw\n"
+    },
+    {
+      "hash": "\n6b50bb9a533dc4dac23c19e2a91143bbadcd3510",
+      "title": "harder.",
+      "body": "softer.\n"
+    },
+    {
+      "hash": "\n58016006e21aab3fe3c5692c385b5d95056f03fd",
+      "title": "switch to info branch, update readme",
+      "body": ""
+    },
+    {
+      "hash": "\n574438dbb41df00ed1b1dc3afe038634dc3734a1",
+      "title": "better i18n, support import/export, fix minor err",
+      "body": ""
+    },
+    {
+      "hash": "\n8b9765a51b455a88e56dd28133929297a21bf8b8",
+      "title": "fix sync",
+      "body": ""
+    }
+  ]
+}

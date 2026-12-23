@@ -1,0 +1,18 @@
+{
+  "version_name": "260730",
+  "date": "2026-07-09",
+  "previous_changelog": "https://raw.githubusercontent.com/Ra1nify/KonamikU/info/changelog-260722.json",
+  "next_changelog": "https://raw.githubusercontent.com/Ra1nify/KonamikU/info/changelog-260743.json",
+  "commits": [
+    {
+      "hash": "f3584c1d9ec1838ac53581c0ef32e413e1e06b95",
+      "title": "upgrading to libxposed 102, using new api",
+      "body": "btw refresh m3e\n"
+    },
+    {
+      "hash": "\nd53b356c2ede785da7b8186cdda8d7e9d7fd0753",
+      "title": "auto shrink",
+      "body": ""
+    }
+  ]
+}

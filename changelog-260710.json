@@ -1,0 +1,33 @@
+{
+  "version_name": "260710",
+  "date": "2026-07-03",
+  "previous_changelog": "https://raw.githubusercontent.com/Ra1nify/KonamikU/info/changelog-260651.json",
+  "next_changelog": "https://raw.githubusercontent.com/Ra1nify/KonamikU/info/changelog-260722.json",
+  "commits": [
+    {
+      "hash": "c6e52c0a54e6ecd1bfa63e0dbe5cb03b60407d09",
+      "title": "using absolute link to compat with xposed repo",
+      "body": ""
+    },
+    {
+      "hash": "\n6bb7f7a24428266b0d016783aee99c0589e14439",
+      "title": "add WAKE_LOCK, fix some err",
+      "body": "to be honest, its so awkward......\nwhen i playing maimai DX jp\n"
+    },
+    {
+      "hash": "\nd55e809fa70bccc6d303d5edf901c4675d77d8e8",
+      "title": "auto shrink",
+      "body": ""
+    },
+    {
+      "hash": "\n3cf02c4e53ac53e6a967fcee4bfff24d4540db1b",
+      "title": "add a test feature,  for spec device works without xposed",
+      "body": ""
+    },
+    {
+      "hash": "\n617623b4402a1d7b2c7168f8ef03700a6c28e27e",
+      "title": "major update",
+      "body": "0. support auto update check\n1. DataStore only now, and better logic for lang/update mode\n2. better nfc\n3. other minor fix\n4. support UnitTest(?)\n"
+    }
+  ]
+}

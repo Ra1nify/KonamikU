@@ -1,0 +1,233 @@
+{
+  "version_name": "261223",
+  "date": "2026-12-23",
+  "previous_changelog": "https://raw.githubusercontent.com/Ra1nify/KonamikU/info/changelog-261212.json",
+  "next_changelog": null,
+  "commits": [
+    {
+      "hash": "1fc034afa002b756633f14ba81c95d6f13adb464",
+      "title": "ci: fix jq nwise compatibility and bump checkout to v5",
+      "body": ""
+    },
+    {
+      "hash": "\n4b52b85724d9ebdcc554bc5775b5957c34e682bb",
+      "title": "feat(ui): seamless COUI switching, dialog margins, foreground NFC, dev 012E override, fallback system code, i18n",
+      "body": ""
+    },
+    {
+      "hash": "\n172818badf5b82e5ebf5c9c849398264076a7a93",
+      "title": "feat(diagnostics): add redacted log ring buffer, ZIP export, and protocol docs",
+      "body": "- Add in-memory ring buffer (500 entries) and automatic redaction in KonamikuLog:\n  - Mask IDm/NFCID2 and SPAD0 payloads via redactIdm(), redactSpad0(), and redactSensitiveHex() while preserving fixed protocol constants.\n  - Redact sensitive card data in EmuCard, NfcUtils, and MainScreen log statements.\n- Implement diagnostic ZIP export (LogExporter & SettingsExportLogZipItem):\n  - Bundle environment.txt (device, NFC/HCE-F, Xposed/PMm, Root, app settings, and redacted active card), app_logs.txt (ring buffer + redacted logcat), and nfc_diag.txt.\n  - Record an environment snapshot automatically when refreshing StatusViewModel or switching log level to INFO or above.\n  - Add enabled state support to SettingsActionRow and corresponding en/zh-rCN strings.\n- Fix HCE-F service enable result handling and logging:\n  - Check enableService() return value in updateHceRegistration() (NfcUtils) and registerOnce() (MainScreen) before invalidating card cache or reporting success.\n  - Log enableService() result in MainActivity.onResume().\n- Add supplemental FeliCa/HCE-F protocol and parameter guide in misc/readme_extend.md and misc/readme_extend_zh-cn.md.\n"
+    },
+    {
+      "hash": "\nf8636cb0acfa7572f0c06c26cc020f187599c7f5",
+      "title": "fix(i18n): escape apostrophes in French strings",
+      "body": "- Three values-fr strings had a bare ' and aapt refused to compile\n  them, so assembleRelease failed at mergeReleaseResources.\n"
+    },
+    {
+      "hash": "\na7920850f2c148cb1a7f58359521816132381366",
+      "title": "fix(pmm): find the NCI symbol in memory instead of by library name",
+      "body": "- bridge.c hooked nfa_dm_check_set_config by fixed library names\n  (libnfc_nci_jni.so, libnfc-nci.so). On the Xiaomi 15 Ultra (ST NFC,\n  25019PNF3C) the stack is libstnfc_nci_jni.so inside Nfc_st.apk, so the\n  ShadowHook task stayed PENDING forever and every NFC start, including\n  the one after re-enabling the PMm switch, reported WAITING_NCI.\n- Port elf_lookup.c from the fork (70ba950): walk dl_iterate_phdr and\n  read .dynsym through the GNU/SysV hash in memory, across namespaces\n  and in-APK libraries. Add elf_object_symbol for a single object.\n- Register a ShadowHook dl_init callback: any object whose name has\n  both \"nfc\" and \"nci\" is checked as the linker initialises it and\n  hooked by address there, before NFC init sends CORE_SET_CONFIG.\n  The callback only trylocks g_hook_lock and flags a recheck, so it\n  cannot deadlock against a caller waiting on the linker lock.\n- The callback reports the change to KonamikuModule.onNativePmmState,\n  which posts ensurePmm() so the app hears INSTALLED without waiting\n  for the next card registration.\n- ACTION_PMM_CONFIG_CHANGED now runs ensurePmm(), which also restores\n  the state when the switch is turned back on in a live NFC process;\n  ensurePmm is synchronised.\n- Checked on 25019PNF3C: switch off then on in Settings, NFC restarts,\n  'hook live in .../libstnfc_nci_jni.so', panel shows PMm active, and\n  'PMm patch [FF*8] at offset 12' at NFC init.\n"
+    },
+    {
+      "hash": "\ncb52f9202ef482e69745dfca8d57b7fee8a34308",
+      "title": "Merge pull request #10 from GoldBro233/bugfix/pmm-hook-vendor-nci-lib",
+      "body": "[AI-assisted]fix(pmm): find the NCI symbol in memory instead of by library name"
+    },
+    {
+      "hash": "\n8f4fd973cb329b7c4fce9def2732d4f2bf2acd28",
+      "title": "fix(nfc): parse FeliCa block list elements per spec",
+      "body": "A block list element whose first byte has bit 7 set is 2 bytes long and its\nsecond byte is the block number; with bit 7 clear it is 3 bytes long with a\nlittle-endian 16-bit block number (nfcpy tt3 BlockCode.pack). EmuCard read\nbit 7 set as a 1-byte element, so a reader asking for `80 00 80 82` got\nblocks 0x00 and 0x80 instead of 0x00 and 0x82: the ID block with the DFC\ncame back as zeros.\n\n- Add parseFelicaBlockList and use it in EmuCard.handleRead.\n- Cover the reader frame, access-mode bits, 3-byte elements and truncation.\n"
+    },
+    {
+      "hash": "\ndf2eeb259c8966cf5fadd1f127849a68656fb06e",
+      "title": "fix(nfc): answer only NFC-F while a card is active on Android 15+",
+      "body": "Phones with HCE services (payment apps, digital keys, nearby sharing) route\nISO-DEP to the host and answer NFC-A polls too. A reader polling both A and F\nactivates whichever answers first; on a Xiaomi 25019PNF3C 24 of 28 activations\nwere ISO-DEP A-listen, so the FeliCa read rarely happened.\n\n- FelicaListenOnly calls NfcAdapter.setDiscoveryTechnology(READER_DISABLE,\n  LISTEN_NFC_PASSIVE_F) on MainActivity while a card is active, and resets it\n  when none is. NfcActivityManager drops it on pause and restores it on resume.\n- The physical-card scan suspends it around enableReaderMode: the two throw\n  IllegalStateException on each other within one activity.\n- Document the behaviour in readme_extend (en, zh-CN).\n\nVerified with a reader polling A and F: 6 of 6 activations NFC-F, all reads OK.\n"
+    },
+    {
+      "hash": "\n58602c64d81d1a01cde649ff5df527b5d17e38d1",
+      "title": "fix(xposed): answer only NFC-F on Android 14 and older",
+      "body": "NfcAdapter.setDiscoveryTechnology only exists on API 35+, so older phones\nwith HCE services kept answering NFC-A polls next to KonamikU's NFC-F.\n\n- libpmm now hooks nci_snd_discover_cmd next to nfa_dm_check_set_config,\n  from a shared hook-target table installed in one pass. Exported by the\n  NXP (libsn100nfc-nci.so, Android 14) and ST (libstnfc_nci_jni.so) stacks.\n  While a flag is set, every RF_DISCOVER keeps only listen NFC-F; one without\n  a listen F entry is sent unchanged.\n- On SDK < 35 the module hooks\n  RegisteredT3tIdentifiersCache.onEnabledForegroundNfcFServiceChanged and\n  sets the flag while KonamikU's HCE-F service is the enabled one, background\n  emulation included. NfcService restarts discovery after that callback, so\n  the next RF_DISCOVER already carries it. Android 15+ keeps the\n  setDiscoveryTechnology path.\n- libpmm is loaded for either hook; when it loads for the listen hook alone,\n  the user's PMm setting is applied right after JNI_OnLoad.\n\nVerified on a Xiaomi M2102K1C (Android 14, NXP SN100): RF_DISCOVER went from\n8 entries to `21 03 03 01 82 01` 31 ms after activation and back on stop. A\nXiaomi 25019PNF3C (Android 17, ST) still installs both hooks and patches PMm.\n"
+    },
+    {
+      "hash": "\ne7fe3f901acb82b1d875efd78b6b424ba3aced8a",
+      "title": "fix(xposed): keep emulation alive through MIUI's swipe-card popup",
+      "body": "On Chinese MIUI builds without FeliCa support whose card emulation location\nis the secure element, NfcService starts com.miui.tsmclient's swipe-card\nservice on every reader field (event_source=key_rf_on). Its\nDoubleClickActivity takes the foreground, ForegroundUtils calls\nEnabledNfcFServices.onUidToBackground, and KonamikU's HCE-F service is\ndisabled mid-read; the secure element's door card then answered NFC-A.\n\n- Track whether KonamikU's HCE-F service is the enabled one on every Android\n  version, from the RegisteredT3tIdentifiersCache hook.\n- While it is, drop exactly that ContextImpl.startService call in the NFC\n  process.\n- Document the behaviour in readme_extend (en, zh-CN).\n\nVerified on a Xiaomi M2102K1C (Android 14): 8 popups dropped, HCE-F stayed\nenabled, and a reader polling A and F read 6 of 6 taps as NfcF with block\n0x82 intact; no NFCEE activation.\n"
+    },
+    {
+      "hash": "\n5720ee25712b02fc3f6383d8b93dc43b4fd6884f",
+      "title": "Merge pull request #11 from GoldBro233/fix/nfc-a-listen-competition",
+      "body": "[AI-assisted]fix(nfc): answer readers on NFC-F only and parse block lists per spec"
+    },
+    {
+      "hash": "\n9d538a2ba72693bb33cab5849c0d73c77d986ae1",
+      "title": "feat: add ADB diag tools, strict NONE logging, COUI button migration, and local COUI-Kit composite build",
+      "body": ""
+    },
+    {
+      "hash": "\n2f949d3fcfd5efc92cf3cc9d76bf2678d34fc4f4",
+      "title": "feat(ui/theme): calibrate 4-mode typography, shapes, and COUI material/color state",
+      "body": "Separate Material 3 Standard (baseline 400/500 weights, 12dp cards/controls, tween motion) from Material 3 Expressive (15-token emphasized scale, 24dp/4dp connected shapes, 16dp controls, spring motion) and add capsule button shape tokens.\n\nKeep COUI Native on official CouiPresets neutral surfaces and CouiTypography while honoring the user's accent seed (system or custom) with transparent materialTint; preserve CouiMaterial3Style(useHctColors = true) bridging for COUI Monet.\n\nReplace LocalCouiHasBackdrop with conditional ProvideCouiMenuBackdrop in CouiMaterialPageRoot so SOLID mode omits backdrop sampling cleanly, and add DsSemanticColors for system-consistent accent/success/warning/destructive roles.\n"
+    },
+    {
+      "hash": "\n165bacf983c593febf59c6a307ed2d694a142ce8",
+      "title": "refactor(ui): unify COUI/M3/M3E component primitives and navigation rail",
+      "body": "Wire official COUI Solid/Blur/Glass materials and window backdrops across DsAlertDialog, DsInputDialog, DsBottomSheet, DsNavigationBar, and DsFloatingActionButton; add DsItemPosition 2dp edge padding, icon-aligned DsDivider indents, and single-owner DsSwitch drag callbacks.\n\nEliminate M3 leakage in COUI mode by replacing M3 NavigationRail with CouiNavigationRail, replacing modal converter input with inline CouiTextField in Title -> Switcher -> Input -> Convert -> Results order, moving StatusIndicatorBar COUI values to trailing ItemValue, and updating Card delete prompt and monospace IDm.\n\nGate DsMorphCard corner morphing/press scaling and DsChipTabRow pill emphasis strictly to M3 Expressive while keeping M3 Standard surfaces crisp and non-morphing.\n"
+    },
+    {
+      "hash": "\n6f39624f7188e644f71fca834bb1b191ccc46d9d",
+      "title": "refactor(ui/screens): align Main, Tools, Settings, and OOBE screens per design spec",
+      "body": "Unify SettingsGroup titles/footers across COUI CouiGroup, M3 Expressive connected cards, and M3 Standard unified cards; fix M3 row ripple clipping and single-owner switch semantics; allow custom/system accent color source in both COUI Native and Monet.\n\nSplit SettingsUpdateSection check-update/changelog dialogs into native COUI LoadingDialog + CouiDialog(actionRows) vs M3 AlertDialog, tighten intra-module vs cross-module spacing on ToolsScreen, and clean up MainScreen COUI sheet scrolling and secondary FAB.\n\nCalibrate all 5 SetupScreen OOBE pages per active design system and restore the multi-locale typewriter + backspace greeting animation using LocaleList.\n"
+    },
+    {
+      "hash": "\n6189a9e8e466c55bfa5aa69995bc7263bc59d2f8",
+      "title": "feat(tools): add non-APAC HCE-F survey collector and issue template",
+      "body": "- Add cross-platform read-only ADB survey scripts in tools/hcef-survey/ (.sh, .bat, README.md)\n- Support explicit interactive confirmation at every step with zero silent operations and zero device file writes\n- Support Rootless and Root (su) modes with explicit Shell Superuser consent, /dev/*nci* and /dev/*nfc* node checks, SKU/unavail*hcef* discovery, and optional in-memory NFC cold-start log capture\n- Apply context-aware redaction (IDm/NFCID2, SPAD0, CPLC, device serials, MAC/IMEI/email, 32-hex payloads) while preserving static NFC config flags and HIDL @1.x library names, and output summary.json inside the ZIP archive\n- Ignore konamiku-hcef-survey-* outputs in .gitignore and add GitHub Issue Form template at .github/ISSUE_TEMPLATE/hcef_survey.yml\n"
+    },
+    {
+      "hash": "\n43ad67b7f6b6fb2b76fb23a3e3b6fae3168af7f8",
+      "title": "fix(tools): redact <IDm>/ComponentInfo entries in diagnostic logs",
+      "body": "- Mask 16-hex NFCID2/IDm values preceding /ComponentInfo (e.g. 02FE********9291/ComponentInfo) in both nfc-diag and hcef-survey scripts (.sh and .bat)\n"
+    },
+    {
+      "hash": "\n112c9f1e511b7059d5632288a132b075bb90f69a",
+      "title": "fix(ui): keep app state when switching design system or theme",
+      "body": "Each design system wraps the app content in a different theme tree, so\nswitching design system, theme mode or COUI-Kit color mode recreated\nthe whole UI: navigation jumped back to the Cards tab and scroll\npositions and open dialogs were lost.\n\n- Hoist the app content into one movableContentOf in KonamikuTheme and\n  place it inside whichever theme branch is active\n\nVerified on Xiaomi 11 Ultra M2102K1C (Android 14 / MIUI V816): changing\nthe theme mode from the Settings tab in COUI-Kit and Material You, and\nswitching COUI-Kit -> Material You -> COUI-Kit, stays on the Settings\ntab.\n"
+    },
+    {
+      "hash": "\n584c427881b51a8715ac8b8be9a1e0981fb91375",
+      "title": "fix(ui): hold the splash until the saved design system loads",
+      "body": "The first frame was composed with Material You until DataStore emitted\nthe saved design system, while the splash only waited for the first\nlayout, so a cold start could show a Material You frame before the\nCOUI-Kit UI.\n\n- Collect the design system with a null initial value and skip composing\n  until it is read\n- Keep the splash screen up until that first themed composition\n\nVerified on Xiaomi 11 Ultra M2102K1C (Android 14 / MIUI V816): a\nrecorded COUI-Kit cold start goes from the splash straight to the\nCOUI-Kit UI.\n"
+    },
+    {
+      "hash": "\n82fa5a326602fd22a3c81e6d28cde1fc86a16f3f",
+      "title": "fix(ui): let Ds dialogs own their visibility and input filtering",
+      "body": "Callers composed DsAlertDialog and DsInputDialog only while open, so a\ndialog could not animate out, and each input caller filtered text in its\nown onValueChange. In COUI-Kit that filter ran after CouiInputDialog had\nalready accepted the edit and the buffer was synced back only when the\ncaller's value changed, so a rejected character (a 17th IDm digit) could\nstay in the field, and fast input could interleave the two syncs.\n\n- Add a required visible parameter to DsAlertDialog and DsInputDialog;\n  Material You and COUI-Kit still leave composition while hidden\n- Add an inputFilter parameter to DsInputDialog, applied as an\n  InputTransformation inside the COUI-Kit field edit and in\n  onValueChange on Material You\n- Give the COUI-Kit field a fresh TextFieldState per opening and drop\n  the value-to-buffer back-sync; callers seed the value on open\n- Convert every caller; card delete dialogs share CardDeleteDialog and\n  the pending-action dialog keeps its last action while closing\n\nVerified on Xiaomi 11 Ultra M2102K1C (Android 14 / MIUI V816): with 25\ncharacters injected through adb, the COUI-Kit IDm field keeps the first\n16 and upper-cases a-f, the Material You IDm field keeps 16, and the NFC\nrefresh dialog opens and cancels in COUI-Kit and Material You.\n"
+    },
+    {
+      "hash": "\n3b9a17d3267d92be6c4574c1c644a7558279dcf5",
+      "title": "refactor(ui): share the update dialog changelog and download actions",
+      "body": "The COUI-Kit and Material You update result dialogs each carried their\nown copy of the changelog paging and download-start logic (four near\nidentical blocks), so fixes had to be applied twice.\n\n- Extract loadChangelogPage(url) and startUpdateDownload() and call them\n  from both dialogs\n\nBuild-checked only; the update flow was not exercised on a device.\n"
+    },
+    {
+      "hash": "\nf755ae9499772851a78315dea50a7cda735de9e3",
+      "title": "refactor(ui): drop dead Scaffold container colors",
+      "body": "DsScaffold only forwards containerColor to the Material You Scaffold,\nwhose default is already colorScheme.surface, and COUI-Kit picks its own\nbackground. The containerColor expressions passed by the screens\ntherefore never changed anything.\n\n- Remove the containerColor arguments from MainLayout, MainScreen,\n  SettingScreen, ToolsScreen and SetupScreen\n"
+    },
+    {
+      "hash": "\n7e05dca971de742a4274e94b9aa0b01fb885ac5c",
+      "title": "fix(i18n): localize hard-coded converter, card and update strings",
+      "body": "The converter's Convert button and copy action, the IDm format hint on\ncard rows and the update dialogs' fallback error were English literals\nin every locale.\n\n- Add tools_convert, action_copy, card_idm_format and\n  update_unknown_error to values, zh-rCN, zh-rHK, zh-rTW, ja, ko and fr\n- Use them in ReorderableConverter, Card and SettingsUpdateSection\n\nVerified on Xiaomi 11 Ultra M2102K1C (Android 14 / MIUI V816), zh-CN:\nthe Tools converter button reads \"转换\" in COUI-Kit (main shows\n\"Convert\") and converts an IDm.\n"
+    },
+    {
+      "hash": "\ne911dd73e896be0789478d86b8fb6f2c6e642f80",
+      "title": "perf(ui): render COUI pages with a single backdrop layer",
+      "body": "COUI's Scaffold records its whole body into an offscreen layer for its bars.\nEach screen scaffold nested in the navigation scaffold added a second\nfull-window layer, and the window menu source kept a third one offscreen\nwhile idle, so every scrolled frame was GPU bound.\n\n- Nested COUI DsScaffolds hand their top bar and FAB to the outermost one\n  and lay out with its padding. The hosted bars keep the nested scaffold's\n  horizontal span, so the navigation rail layout is unchanged.\n- The window menu source uses isolateContent = false, as the COUI demo\n  does: it only goes offscreen while a menu, dialog or sheet samples it.\n- COUI cards clip to the smooth-corner CouiShape path, which Skia\n  rasterizes on the CPU and uploads again on every frame the card moves.\n  Group, Tools and converter cards now sit in their own offscreen layer;\n  changelog cards draw the shape as a background instead of clipping.\n\nXiaomi 11 Ultra M2102K1C (Android 14), COUI blur material, release\nbuilds, main -> this commit:\n- Settings scroll and tab switches: janky frames 17% -> 6.5%, median\n  frame 21 -> 12 ms, median GPU 13-14 -> 9 ms.\n- Tools scroll: janky frames 20% -> 6%, median frame 22 -> 11 ms.\n"
+    },
+    {
+      "hash": "\n72860fd93e4da0c4690264590d2427dfd3ba307d",
+      "title": "fix(ui): open an ASCII keyboard for hex input",
+      "body": "IDm, SPAD0 and the color picker's Hex field used the default text\nkeyboard, so a pinyin IME composed a-f into Chinese candidates or English\nword suggestions and hex had to be typed after switching layouts by hand.\nCOUI-Kit's input dialog has no keyboard options parameter.\n\n- Add DsHexKeyboardOptions: ASCII keyboard, upper-case, no autocorrect\n- Add a keyboardOptions parameter to DsInputDialog; Material You passes it\n  to its text field, COUI-Kit carries it on the dialog's\n  InputTransformation, whose keyboard options the text field merges\n- Use it for the IDm, SPAD0 and Hex dialogs and the Material You add-card\n  sheet's IDm and SPAD0 fields\n\nVerified on Xiaomi 11 Ultra M2102K1C (Android 14 / MIUI V816) with the\nSogou IME: the COUI-Kit IDm dialog now opens the upper-case English\nlayout and commits a, a, c as \"AAC\" without a composing span; before,\n\"a\" stayed composing with word suggestions.\n"
+    },
+    {
+      "hash": "\n909f08786093f5dc4e10711cbd797d1d74035102",
+      "title": "fix(ui): separate COUI-Kit Monet cards from the light page",
+      "body": "COUI-Kit's Material 3 mapping paints cards with surfaceBright and the\npage with background. Both are tone 98 in a light scheme, so in COUI-Kit\nMonet mode with a light theme the cards vanished into the page. Dark\nschemes already separate them (tone 6 vs 24).\n\n- In light Monet schemes, paint the page with surfaceContainer (tone 94)\n  and cards with surfaceContainerLowest (tone 100), as COUI's native light\n  scheme pairs a grey page with white cards\n\nVerified on Xiaomi 11 Ultra M2102K1C (Android 14 / MIUI V816): with\nCOUI-Kit Monet and the light theme, the Cards, Tools and Settings cards\nstand out from the tinted page; the dark theme is unchanged.\n"
+    },
+    {
+      "hash": "\nc53d660688960025a018b276ae0c4876407000ab",
+      "title": "fix(ui): place the COUI-Kit floating action button at the bottom end",
+      "body": "COUI's Scaffold gives the FAB slot its padded body area and leaves\nplacement to the host. DsScaffold placed nothing, so with the navigation\nrail the Cards add button sat in the content's top start corner, over\nthe status tabs. The Material You Scaffold puts it at the bottom end.\n\n- Wrap COUI FABs, including ones hosted from a nested DsScaffold, in a\n  slot that aligns them to the bottom end with a 16dp margin\n\nVerified on Xiaomi 11 Ultra M2102K1C (Android 14 / MIUI V816) with the\nnavigation layout set to rail: the COUI-Kit add button sits at the bottom\nend in the same place as Material You's and expands its search and add\nactions upward.\n"
+    },
+    {
+      "hash": "\n6f6e41dbc6d6a6aee81805d4939a2e64a71f0d31",
+      "title": "perf(ui): mask COUI group cards instead of path-clipping them",
+      "body": "COUI-Kit's Group clips its card to the smooth-corner CouiShape path.\nSkia rasterizes an anti-aliased path clip of the whole card on the CPU\nand uploads it again whenever the card is redrawn at a new size: every\nframe of a card's expand or collapse animation (1328x629 on the test\ndevice), and every frame the settings group under an open dropdown\nmenu is redrawn (1328x1481).\n\n- DsGroup lays out the COUI group itself, with the same spacing, title\n  row, card color and footer as COUI-Kit's Group.\n- The card renders into its own layer and erases the four areas outside\n  the shape with one small path per quadrant, so nothing rasterizes a\n  card-sized mask. Press feedback stays inside the rounded corners.\n\nXiaomi 11 Ultra M2102K1C (Android 14), COUI blur material, release\nbuilds without -> with this commit:\n- Card expand: card-sized mask uploads 47-49 -> 0, texture upload time\n  per expansion 35-39 -> 13.5 ms.\n- Settings dropdown open: 63 group-sized mask uploads (44.5 ms) -> 0,\n  texture upload time 53 -> 7.8 ms.\n- Janky frames barely move (card expand/collapse 45-55%, menu open\n  24-26%): those frames are bound by COUI-Kit's Scaffold body layer and\n  floating bar redrawing on every page frame.\n- Screenshots of the cards and settings pages match the build without it except for\n  anti-aliasing at the corners; a pressed single-item card keeps its\n  highlight inside the corners.\n"
+    },
+    {
+      "hash": "\n99af13fdd0a88895404aa155b26e30e9818b6484",
+      "title": "fix(ui): close the card search bar on back",
+      "body": "Back with the card search bar open finished the activity, because\nnothing in MainScreen handled it once the keyboard was hidden.\n\n- A BackHandler enabled while the search bar is shown clears the query\n  and closes the bar, as its cancel button does.\n\nXiaomi 11 Ultra M2102K1C (Android 14), COUI-Kit: open search, back hides\nthe keyboard, back closes the search bar and KonamikU stays in front.\n"
+    },
+    {
+      "hash": "\na856bede935c39b96ef3fc0df4a647c10d4cb105",
+      "title": "fix(ui): read all appearance settings before leaving the splash",
+      "body": "The splash waited only for the stored design system. The other appearance\nsettings (theme mode, color source, COUI-Kit color mode and material, ...)\nwere separate DataStore flows collected with defaults, and nothing\nguaranteed their first values landed in the same frame as the design\nsystem, so a cold start could draw one frame with a default theme mode or\nmaterial.\n\n- Add AppDataStore.themeConfig: every appearance setting from one read of\n  the store, parsed by the same helpers the single-setting flows now use.\n- MainActivity composes nothing until that one value arrives.\n"
+    },
+    {
+      "hash": "\nc28e3777534596d5fb7ec11c55be9adb6c747e0d",
+      "title": "fix(ui): give the outer COUI bars to the current screen",
+      "body": "The navigation scaffold hosted the top bar and FAB of the most recently\nentered nested scaffold. NavHost keeps a leaving screen composed until its\nexit transition ends, so returning to it before then (e.g. Cards -> Tools\n-> Cards quickly) reused its composition at its old place in the list:\nthe Tools bar stayed over the cards page until Tools finished leaving.\n\n- Add LocalDsScreenIsCurrent; MainLayout provides it per destination from\n  the current back stack entry.\n- The outer COUI scaffold hosts the most recently entered current screen,\n  falling back to the most recently entered one.\n"
+    },
+    {
+      "hash": "\n673497193fed2008333103b9c814ca4ed28aefe8",
+      "title": "perf(ui): parse the hex dialog input only while it is open",
+      "body": "Moving the COUI hex dialog to DsInputDialog(visible = ...) took the hex\nparse out of the open-dialog branch, so it ran on every recomposition of\nthe color wheel, including each frame of a drag.\n"
+    },
+    {
+      "hash": "\nfa65ab16606f917e2aa293da5ed6ded3a462a38b",
+      "title": "docs(ui): state the COUI limits of DsScaffold and DsInputDialog",
+      "body": "Both components behave differently under COUI-Kit in ways callers cannot\nsee from their signatures:\n\n- A nested COUI DsScaffold does not use its bottomBar or contentWindowInsets.\n- The COUI DsInputDialog field takes value only when it opens and reports\n  edits with the cursor at the end. Writing value back into the open field\n  is what let rejected characters slip in before, so it stays one-way.\n"
+    },
+    {
+      "hash": "\n582ccbdc79a93a8acf2b76d649fef4b5f73bae4e",
+      "title": "Merge pull request #14 from GoldBro233/bugfix/coui-material-you-fixes",
+      "body": "[AI-assisted]fix(ui): COUI-Kit and Material You fixes and COUI-Kit performance"
+    },
+    {
+      "hash": "\n039990c3218d089bc9095a1089276952932b9c13",
+      "title": "feat: add licenses screen, card icon set, and NFC/status polish",
+      "body": "- add in-app open source licenses screen\n- add lucide card activation icons with closed-region filled variants\n- drop background toggle and polish NFC/status handling\n"
+    },
+    {
+      "hash": "\n938e74b30d8d38f48224717706bdb9d7289894a6",
+      "title": "fix: harden xposed recovery and resolve compiler warnings",
+      "body": "- recover stale xposed module state and native paths after update\n- mark DsIcons.back as composable\n- resolve Kotlin 2.5 warnings for deprecations and unused results\n"
+    },
+    {
+      "hash": "\n7df38eebe24e924ec6fe29df51320a7caeb7757a",
+      "title": "refactor: modernize Android API usage and locale handling",
+      "body": "- use Locale.forLanguageTag and simplify locale tag read\n- use IntentCompat for parcelable extras\n- use versioned PackageInfo APIs in log export\n"
+    },
+    {
+      "hash": "\n98934e8d2823f41500a8c4df674e91a3e5cbb872",
+      "title": "chore: clean up build config, update Gradle wrapper, add OpenIDE settings",
+      "body": "- remove unused core-role dependency, catalog alias, and keep rule\n- update Gradle wrapper to 9.9.4\n- add OpenIDE project settings\n"
+    },
+    {
+      "hash": "\na62485191dd515d38b8642c8ba48496bf8e5bfa7",
+      "title": "fix(ui): migrate deprecated COUI and Material 3 APIs",
+      "body": ""
+    },
+    {
+      "hash": "\n38b17473df5e1bacf5bae753cd2e1c0586228f3b",
+      "title": "build: allow -P version overrides and env-based release signing",
+      "body": ""
+    },
+    {
+      "hash": "\nbd4bbcf1265a8933488c4940d232d832885af117",
+      "title": "ci: add manual signed release workflow",
+      "body": ""
+    },
+    {
+      "hash": "\ne0ac5a1d6dccfb489fe71fe683448da9e06b6e25",
+      "title": "ci: align JDK 26 and retry Gradle plugin resolution",
+      "body": ""
+    },
+    {
+      "hash": "\n512177a5f71dc9c0a14248505c0845b349d34abf",
+      "title": "build: remove unused foojay toolchain resolver plugin",
+      "body": ""
+    },
+    {
+      "hash": "\n8cde682401aefccd2594ae765d8bb9b20d9193ae",
+      "title": "ci: retry Gradle builds on transient network failures",
+      "body": ""
+    },
+    {
+      "hash": "\n282e42722345657229a5c0d12129421224c27231",
+      "title": "build: pin COUI-Kit to 17.0.3-alpha2",
+      "body": ""
+    }
+  ]
+}
