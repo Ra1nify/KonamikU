@@ -1,0 +1,250 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      major:
+        description: "konamiku.ver.major (single digit 0-9)"
+        required: true
+        type: choice
+        default: "0"
+        options:
+          - "0"
+          - "1"
+          - "2"
+          - "3"
+          - "4"
+          - "5"
+          - "6"
+          - "7"
+          - "8"
+          - "9"
+      minor:
+        description: "konamiku.ver.minor (single digit 0-9)"
+        required: true
+        type: choice
+        default: "0"
+        options:
+          - "0"
+          - "1"
+          - "2"
+          - "3"
+          - "4"
+          - "5"
+          - "6"
+          - "7"
+          - "8"
+          - "9"
+      publish_release:
+        description: "Publish a GitHub Release after a successful signed build"
+        required: false
+        default: false
+        type: boolean
+
+env:
+  TZ: Asia/Shanghai
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate release branch
+        if: ${{ inputs.publish_release }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "::error::Releases can only be published from main."
+            exit 1
+          fi
+
+      - name: Resolve version
+        id: version
+        env:
+          MAJOR: ${{ inputs.major }}
+          MINOR: ${{ inputs.minor }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$MAJOR" =~ ^[0-9]$ && "$MINOR" =~ ^[0-9]$ ]]; then
+            echo "::error::major and minor must each be a single digit 0-9"
+            exit 1
+          fi
+          date_tag="$(date +%y%m)"
+          date_dot_tag="$(date +%y.%m)"
+          version_code="${date_tag}${MAJOR}${MINOR}"
+          version_name="${date_dot_tag}.${MAJOR}.${MINOR}"
+          {
+            echo "version_code=${version_code}"
+            echo "version_name=${version_name}"
+          } >> "$GITHUB_OUTPUT"
+          echo "Version: ${version_name} (${version_code})"
+
+      - name: Check release tag does not exist
+        if: ${{ inputs.publish_release }}
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --tags origin "refs/tags/${VERSION_CODE}" >/dev/null 2>&1; then
+            echo "::error::Tag ${VERSION_CODE} already exists."
+            exit 1
+          fi
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
+          sdkmanager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            echo "::error::sdkmanager not found at $sdkmanager"
+            exit 1
+          fi
+          missing=()
+          [ -d "$sdk_root/platforms/android-37.2" ] || missing+=("platforms;android-37.2")
+          [ -d "$sdk_root/build-tools/37.0.0" ] || missing+=("build-tools;37.0.0")
+          [ -d "$sdk_root/ndk/30.0.16248370" ] || missing+=("ndk;30.0.16248370")
+          [ -d "$sdk_root/cmake/3.22.1" ] || missing+=("cmake;3.22.1")
+          if [ "${#missing[@]}" -gt 0 ]; then
+            yes | "$sdkmanager" --licenses >/dev/null || true
+            "$sdkmanager" --install "${missing[@]}"
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6.5.0
+
+      - name: Decode signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_BASE64:-}" ]; then
+            echo "::error::Missing required repository secret: KEYSTORE_BASE64"
+            exit 1
+          fi
+          if [ -z "${KEYSTORE_PASSWORD:-}" ]; then
+            echo "::error::Missing required repository secret: KEYSTORE_PASSWORD"
+            exit 1
+          fi
+          if [ -z "${KEY_ALIAS:-}" ]; then
+            echo "::error::Missing required repository secret: KEY_ALIAS"
+            exit 1
+          fi
+          if [ -z "${KEY_PASSWORD:-}" ]; then
+            echo "::error::Missing required repository secret: KEY_PASSWORD"
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/keystore.jks"
+          chmod 600 "$RUNNER_TEMP/keystore.jks"
+
+      - name: Build release APK
+        env:
+          MAJOR: ${{ inputs.major }}
+          MINOR: ${{ inputs.minor }}
+          KEYSTORE_FILE: ${{ runner.temp }}/keystore.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease \
+            -Pkonamiku.ver.major="$MAJOR" \
+            -Pkonamiku.ver.minor="$MINOR" \
+            --no-daemon --console=plain
+
+      - name: Verify and stage APK
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_HOME}"
+          apk_src="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$apk_src" ]; then
+            echo "::error::Signed release APK not found at $apk_src"
+            find app/build/outputs/apk -type f -name '*.apk' -print || true
+            exit 1
+          fi
+          mkdir -p dist
+          cp "$apk_src" dist/app-release.apk
+          badging="$("$sdk_root/build-tools/37.0.0/aapt2" dump badging dist/app-release.apk | head -n 1)"
+          echo "$badging"
+          if ! printf '%s\n' "$badging" | grep -Fq "versionCode='${VERSION_CODE}'"; then
+            echo "::error::APK versionCode does not match ${VERSION_CODE}"
+            exit 1
+          fi
+          if ! printf '%s\n' "$badging" | grep -Fq "versionName='${VERSION_NAME}'"; then
+            echo "::error::APK versionName does not match ${VERSION_NAME}"
+            exit 1
+          fi
+          "$sdk_root/build-tools/37.0.0/apksigner" verify --verbose --print-certs dist/app-release.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: KonamikU-${{ steps.version.outputs.version_name }}-${{ steps.version.outputs.version_code }}
+          path: dist/app-release.apk
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: ${{ inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$VERSION_CODE" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release ${VERSION_CODE} already exists."
+            exit 1
+          fi
+          gh release create "$VERSION_CODE" dist/app-release.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$VERSION_NAME" \
+            --generate-notes \
+            --latest
+
+      - name: Trigger release follow-up workflows
+        if: ${{ inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          gh workflow run update-changelog.yml \
+            --repo "$GITHUB_REPOSITORY" \
+            --ref main \
+            -f tag="$VERSION_CODE"
+          gh workflow run trigger-sync.yml \
+            --repo "$GITHUB_REPOSITORY" \
+            --ref main
+
+      - name: Remove signing keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/keystore.jks"
