@@ -331,4 +331,26 @@
     <string name="update_unknown_error">Unknown error</string>
     <string name="setting_licenses">Open Source Licenses</string>
     <string name="licenses_intro">KonamikU is licensed under GNU GPL v3.0. Third-party libraries and their license texts:</string>
+    <string name="update_install">Install</string>
+    <string name="update_install_root">Install via root</string>
+    <string name="update_save_saf">Save via SAF</string>
+    <string name="update_ready_title">Update downloaded</string>
+    <string name="update_ready_msg">KonamikU %1$s has been downloaded.</string>
+    <string name="update_ready_msg_generic">The update package has been downloaded.</string>
+    <string name="update_ready_notif">KonamikU %1$s downloaded. Open Settings &gt; Updates to install.</string>
+    <string name="update_ready_notif_generic">Update downloaded. Open Settings &gt; Updates to install.</string>
+    <string name="update_permission_title">Install permission required</string>
+    <string name="update_installing_root">Installing via root…</string>
+    <string name="update_retry_install">Retry install</string>
+    <string name="update_err_apk_missing">The downloaded update package is missing. Please download it again.</string>
+    <string name="update_err_root">Root installation failed.</string>
+    <string name="update_err_root_detail">Root installation failed: %1$s</string>
+    <string name="update_err_install_blocked">Installation was blocked by the system.</string>
+    <string name="update_err_install_aborted">Installation was cancelled.</string>
+    <string name="update_err_install_invalid">The update package is invalid.</string>
+    <string name="update_err_install_conflict">Signature mismatch: the installed KonamikU uses a different signing key. Uninstall it first, then install this package.</string>
+    <string name="update_err_install_storage">Not enough storage to install the update.</string>
+    <string name="update_err_install_incompatible">The update package is incompatible with this device.</string>
+    <string name="update_saved">Update package saved. You can install it from Files.</string>
+    <string name="update_save_failed">Failed to save the update package.</string>
 </resources>

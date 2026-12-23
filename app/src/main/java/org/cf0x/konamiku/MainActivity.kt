@@ -159,6 +159,9 @@ class MainActivity : ComponentActivity() {
         // Update failures prefer the in-app dialog; the notification is only
         // used as a fallback while no Activity is visible.
         UpdateDownloadService.setUiVisible(true)
+        // Returning from the unknown-sources permission screen: resume a
+        // pending normal install automatically once permission is granted.
+        UpdateDownloadService.onUiResumed(this)
 
         // Returning from the background: the platform disables the HCE-F
         // foreground service when the app leaves the foreground, even when

@@ -3,7 +3,10 @@ package org.cf0x.konamiku.ui.screens.settings
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import org.cf0x.konamiku.util.ignore
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -52,8 +55,10 @@ import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.Changelog
@@ -114,7 +119,30 @@ fun SettingsUpdateGroup(
     val errorMessages = updateErrorMessages()
     val unknownError = stringResource(R.string.update_unknown_error)
     val downloadState by UpdateDownloadService.state.collectAsState()
-    var lastDownload by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+    var pendingSavePath by remember { mutableStateOf<String?>(null) }
+    val saveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")
+    ) { uri ->
+        val source = pendingSavePath
+        pendingSavePath = null
+        if (uri == null || source == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val ok = UpdateInstaller.saveToUri(context, source, uri)
+            withContext(Dispatchers.Main) {
+                Toast.makeText(
+                    context,
+                    context.getString(if (ok) R.string.update_saved else R.string.update_save_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+    fun saveCurrentApkViaSaf() {
+        val path = downloadState.apkPath ?: return
+        pendingSavePath = path
+        val version = downloadState.version?.takeIf { it.isNotBlank() } ?: resultMsg
+        saveLauncher.launch(UpdateInstaller.suggestedFileName(version))
+    }
 
     val customBase by dataStore.updateCustomBase.collectAsState(initial = "")
     val githubBase by dataStore.updateGithubBase.collectAsState(
@@ -167,33 +195,106 @@ fun SettingsUpdateGroup(
         visible = downloadState.phase == UpdateDownloadService.Phase.INSTALLING,
         onDismissRequest = {},
         title = stringResource(R.string.update_title),
-        message = stringResource(R.string.update_installing),
-        confirmText = stringResource(R.string.update_cancel),
-        onConfirm = { UpdateDownloadService.cancel(context) }
+        message = downloadState.message ?: stringResource(
+            if (downloadState.installingViaRoot) R.string.update_installing_root
+            else R.string.update_installing
+        ),
+        confirmText = stringResource(
+            if (downloadState.installingViaRoot) R.string.update_installing_root
+            else R.string.update_installing
+        ),
+        confirmEnabled = false,
+        onConfirm = {}
     )
 
+    val readyMessage = when {
+        downloadState.kind == UpdateDownloadService.FailureKind.PERMISSION ->
+            downloadState.message ?: stringResource(R.string.update_err_permission)
+        !downloadState.version.isNullOrBlank() ->
+            stringResource(R.string.update_ready_msg, downloadState.version.orEmpty())
+        else -> stringResource(R.string.update_ready_msg_generic)
+    }
+    DsAlertDialog(
+        visible = downloadState.phase == UpdateDownloadService.Phase.READY,
+        onDismissRequest = { UpdateDownloadService.dismiss(context) },
+        title = stringResource(
+            if (downloadState.kind == UpdateDownloadService.FailureKind.PERMISSION)
+                R.string.update_permission_title
+            else R.string.update_ready_title
+        ),
+        message = readyMessage,
+        confirmText = stringResource(R.string.update_install),
+        onConfirm = { UpdateDownloadService.installNormal(context) },
+        dismissText = stringResource(R.string.setting_update_later),
+        onDismiss = { UpdateDownloadService.dismiss(context) }
+    ) {
+        if (downloadState.rootAvailable) {
+            DsButton(
+                text = stringResource(R.string.update_install_root),
+                style = DsButtonStyle.Secondary,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { UpdateDownloadService.installRoot(context) }
+            )
+        }
+        DsButton(
+            text = stringResource(R.string.update_save_saf),
+            style = DsButtonStyle.Secondary,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { saveCurrentApkViaSaf() }
+        )
+    }
+
+    val hasDownloadedApk = !downloadState.apkPath.isNullOrBlank()
     DsAlertDialog(
         visible = downloadState.phase == UpdateDownloadService.Phase.FAILED,
-        onDismissRequest = { UpdateDownloadService.consumeFailure() },
+        onDismissRequest = { UpdateDownloadService.dismiss(context) },
         title = stringResource(R.string.update_install_failed),
         message = downloadState.message ?: stringResource(R.string.update_install_failed_desc),
-        confirmText = stringResource(R.string.update_retry),
-        confirmEnabled = lastDownload != null,
+        confirmText = stringResource(
+            if (hasDownloadedApk) R.string.update_retry_install else R.string.update_retry
+        ),
+        confirmEnabled = hasDownloadedApk || !downloadState.sourceUrl.isNullOrBlank(),
         onConfirm = {
-            val req = lastDownload ?: return@DsAlertDialog
-            UpdateDownloadService.consumeFailure()
-            UpdateDownloadService.start(context, req.first, req.second, req.third)
+            if (hasDownloadedApk) {
+                UpdateDownloadService.installNormal(context)
+            } else {
+                val retryUrl = downloadState.sourceUrl ?: return@DsAlertDialog
+                UpdateDownloadService.start(
+                    context = context,
+                    url = retryUrl,
+                    fallbackUrl = downloadState.fallbackUrl.orEmpty(),
+                    version = downloadState.version.orEmpty()
+                )
+            }
         },
         dismissText = stringResource(R.string.update_dismiss),
-        onDismiss = { UpdateDownloadService.consumeFailure() }
+        onDismiss = { UpdateDownloadService.dismiss(context) }
     ) {
+        if (hasDownloadedApk) {
+            if (downloadState.rootAvailable &&
+                downloadState.kind != UpdateDownloadService.FailureKind.ROOT_INSTALL) {
+                DsButton(
+                    text = stringResource(R.string.update_install_root),
+                    style = DsButtonStyle.Secondary,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { UpdateDownloadService.installRoot(context) }
+                )
+            }
+            DsButton(
+                text = stringResource(R.string.update_save_saf),
+                style = DsButtonStyle.Secondary,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { saveCurrentApkViaSaf() }
+            )
+        }
         val url = downloadState.sourceUrl
         if (!url.isNullOrBlank()) {
             DsButton(
                 text = stringResource(R.string.update_open_browser),
                 style = DsButtonStyle.Text,
+                modifier = Modifier.fillMaxWidth(),
                 onClick = {
-                    UpdateDownloadService.consumeFailure()
+                    UpdateDownloadService.dismiss(context)
                     runCatching {
                         context.startActivity(
                             Intent(Intent.ACTION_VIEW, Uri.parse(url))
@@ -225,13 +326,8 @@ fun SettingsUpdateGroup(
         showResultDialog = false
         scope.launch {
             val endpoints = UpdateManager.resolveEndpoints(dataStore)
-            if (!UpdateInstaller.canInstall(context)) {
-                UpdateInstaller.requestInstallPermission(context)
-                return@launch
-            }
             val mirrored = endpoints.resolveDownloadUrl(resultUrl)
             val direct = endpoints.directDownloadUrl(resultUrl)
-            lastDownload = Triple(mirrored, direct, resultMsg)
             UpdateDownloadService.start(
                 context = context,
                 url = mirrored,
@@ -371,137 +467,116 @@ fun SettingsUpdateGroup(
                 }
             }
         }
-    } else if (showResultDialog) {
+    } else if (showResultDialog && checking) {
         AlertDialog(
-            onDismissRequest = { if (!checking && !loadingPage) showResultDialog = false },
+            onDismissRequest = {},
             shape = AppTokens.shapes.panel,
-            title = {
-                Text(
-                    when {
-                        checking -> stringResource(R.string.oobe_checking)
-                        resultIsError -> stringResource(R.string.oobe_check_failed)
-                        resultUrl.isNotBlank() -> stringResource(R.string.setting_update_new_title)
-                        else -> stringResource(R.string.setting_update_no_update)
-                    }
-                )
-            },
+            title = { Text(stringResource(R.string.oobe_checking)) },
             text = {
-                if (checking) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(stringResource(R.string.oobe_checking), style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.height(KonamikuSpacing.lg))
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-                } else if (resultIsError) {
-                    Text(resultMsg.ifBlank { unknownError })
-                } else {
-                    val maxH = LocalConfiguration.current.screenHeightDp * 0.65f
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = maxH.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        if (resultUrl.isNotBlank()) {
-                            Text(stringResource(R.string.setting_update_new_msg, resultMsg))
-                        }
-                        val changelog = currentChangelog
-                        if (changelog != null) {
-                            Spacer(Modifier.height(KonamikuSpacing.sm))
-                            DsDivider()
-                            Spacer(Modifier.height(KonamikuSpacing.xs))
-                            Text(
-                                "${changelog.version_name} · ${changelog.date}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(KonamikuSpacing.sm))
-                            changelog.commits.forEach { commit ->
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = KonamikuSpacing.sm),
-                                    shape = AppTokens.shapes.control,
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh
-                                ) {
-                                    Column(modifier = Modifier.padding(KonamikuSpacing.md)) {
-                                        val rawTitle = commit.title.trim('\n', ' ', '|')
-                                        val rawBody = commit.body.trim('\n', ' ', '|')
-                                        val commitTitle = rawTitle.ifBlank {
-                                            rawBody.lineSequence().firstOrNull()?.trim().orEmpty()
-                                        }
-                                        val body = if (rawTitle.isNotBlank()) rawBody
-                                        else rawBody.lineSequence().drop(1).joinToString("\n").trim()
-                                        if (commitTitle.isNotBlank()) {
-                                            Text(commitTitle, style = MaterialTheme.typography.bodyMedium)
-                                        }
-                                        if (body.isNotBlank()) {
-                                            Text(
-                                                body,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            },
+            confirmButton = {},
+            dismissButton = {}
+        )
+    } else if (showResultDialog) {
+        val dialogTitle = when {
+            resultIsError -> stringResource(R.string.oobe_check_failed)
+            resultUrl.isNotBlank() -> stringResource(R.string.setting_update_new_title)
+            else -> stringResource(R.string.setting_update_no_update)
+        }
+        val dialogMessage = when {
+            resultIsError -> resultMsg.ifBlank { unknownError }
+            resultUrl.isNotBlank() -> stringResource(R.string.setting_update_new_msg, resultMsg)
+            currentChangelog == null -> stringResource(R.string.setting_update_no_update)
+            else -> null
+        }
+        val changelog = currentChangelog
+        DsAlertDialog(
+            visible = true,
+            onDismissRequest = { if (!loadingPage) showResultDialog = false },
+            title = dialogTitle,
+            message = dialogMessage,
+            confirmText = stringResource(
+                if (resultUrl.isNotBlank()) R.string.setting_update_download
+                else R.string.card_add_confirm
+            ),
+            confirmEnabled = !loadingPage,
+            onConfirm = {
+                if (resultUrl.isNotBlank()) startUpdateDownload()
+                else showResultDialog = false
+            },
+            dismissText = if (resultUrl.isNotBlank()) {
+                stringResource(R.string.setting_update_later)
+            } else {
+                null
+            },
+            onDismiss = { showResultDialog = false }
+        ) {
+            if (!resultIsError && changelog != null) {
+                val maxH = LocalConfiguration.current.screenHeightDp * 0.45f
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = maxH.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        "${changelog.version_name} · ${changelog.date}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(KonamikuSpacing.sm))
+                    changelog.commits.forEach { commit ->
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = KonamikuSpacing.sm),
+                            shape = AppTokens.shapes.control,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Column(modifier = Modifier.padding(KonamikuSpacing.md)) {
+                                val rawTitle = commit.title.trim('\n', ' ', '|')
+                                val rawBody = commit.body.trim('\n', ' ', '|')
+                                val commitTitle = rawTitle.ifBlank {
+                                    rawBody.lineSequence().firstOrNull()?.trim().orEmpty()
+                                }
+                                val body = if (rawTitle.isNotBlank()) rawBody
+                                else rawBody.lineSequence().drop(1).joinToString("\n").trim()
+                                if (commitTitle.isNotBlank()) {
+                                    Text(commitTitle, style = MaterialTheme.typography.bodyMedium)
+                                }
+                                if (body.isNotBlank()) {
+                                    Text(
+                                        body,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
                         }
-                        if (resultUrl.isBlank() && currentChangelog == null) {
-                            Text(stringResource(R.string.setting_update_no_update))
-                        }
                     }
                 }
-            },
-            confirmButton = {
-                if (!checking && !loadingPage) {
+                if (changelog.previous_changelog != null || changelog.next_changelog != null) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)
                     ) {
-                        val changelog = currentChangelog
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            DsButton(
-                                text = stringResource(R.string.oobe_previous),
-                                enabled = changelog?.previous_changelog != null && !loadingPage,
-                                style = DsButtonStyle.Text,
-                                onClick = { changelog?.previous_changelog?.let { loadChangelogPage(it) } }
-                            )
-                            DsButton(
-                                text = stringResource(R.string.oobe_next),
-                                enabled = changelog?.next_changelog != null && !loadingPage,
-                                style = DsButtonStyle.Text,
-                                onClick = { changelog?.next_changelog?.let { loadChangelogPage(it) } }
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (resultUrl.isNotBlank()) {
-                                DsButton(
-                                    text = stringResource(R.string.setting_update_download),
-                                    style = DsButtonStyle.Primary,
-                                    onClick = { startUpdateDownload() }
-                                )
-                                DsButton(
-                                    text = stringResource(R.string.setting_update_later),
-                                    style = DsButtonStyle.Text,
-                                    onClick = { showResultDialog = false }
-                                )
-                            } else {
-                                DsButton(
-                                    text = stringResource(R.string.card_add_confirm),
-                                    style = DsButtonStyle.Primary,
-                                    onClick = { showResultDialog = false }
-                                )
-                            }
-                        }
+                        DsButton(
+                            text = stringResource(R.string.oobe_previous),
+                            enabled = changelog.previous_changelog != null && !loadingPage,
+                            style = DsButtonStyle.Text,
+                            onClick = { changelog.previous_changelog?.let { loadChangelogPage(it) } }
+                        )
+                        DsButton(
+                            text = stringResource(R.string.oobe_next),
+                            enabled = changelog.next_changelog != null && !loadingPage,
+                            style = DsButtonStyle.Text,
+                            onClick = { changelog.next_changelog?.let { loadChangelogPage(it) } }
+                        )
                     }
                 }
-            },
-            dismissButton = {}
-        )
+            }
+        }
     }
 
     SettingsGroup(

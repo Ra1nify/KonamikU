@@ -325,4 +325,26 @@
     <string name="update_unknown_error">Erreur inconnue</string>
     <string name="setting_licenses">Licences open source</string>
     <string name="licenses_intro">KonamikU est sous licence GNU GPL v3.0. Bibliothèques tierces et leurs licences :</string>
+    <string name="update_install">Installer</string>
+    <string name="update_install_root">Installer via root</string>
+    <string name="update_save_saf">Enregistrer via SAF</string>
+    <string name="update_ready_title">Mise à jour téléchargée</string>
+    <string name="update_ready_msg">KonamikU %1$s a été téléchargé.</string>
+    <string name="update_ready_msg_generic">Le paquet de mise à jour a été téléchargé.</string>
+    <string name="update_ready_notif">KonamikU %1$s téléchargé. Ouvrez Paramètres &gt; Mises à jour pour installer.</string>
+    <string name="update_ready_notif_generic">Mise à jour téléchargée. Ouvrez Paramètres &gt; Mises à jour pour installer.</string>
+    <string name="update_permission_title">Autorisation d\'installation requise</string>
+    <string name="update_installing_root">Installation via root…</string>
+    <string name="update_retry_install">Réessayer l\'installation</string>
+    <string name="update_err_apk_missing">Le paquet de mise à jour téléchargé est introuvable. Veuillez le télécharger à nouveau.</string>
+    <string name="update_err_root">Échec de l\'installation via root.</string>
+    <string name="update_err_root_detail">Échec de l\'installation via root : %1$s</string>
+    <string name="update_err_install_blocked">Installation bloquée par le système.</string>
+    <string name="update_err_install_aborted">Installation annulée.</string>
+    <string name="update_err_install_invalid">Le paquet de mise à jour est invalide.</string>
+    <string name="update_err_install_conflict">Signature différente : le KonamikU installé utilise une autre clé de signature. Désinstallez-le d\'abord, puis installez ce paquet.</string>
+    <string name="update_err_install_storage">Espace de stockage insuffisant pour installer la mise à jour.</string>
+    <string name="update_err_install_incompatible">Le paquet de mise à jour est incompatible avec cet appareil.</string>
+    <string name="update_saved">Paquet de mise à jour enregistré. Vous pouvez l\'installer depuis Fichiers.</string>
+    <string name="update_save_failed">Impossible d\'enregistrer le paquet de mise à jour.</string>
 </resources>

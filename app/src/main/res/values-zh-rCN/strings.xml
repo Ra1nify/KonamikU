@@ -330,4 +330,26 @@
     <string name="update_unknown_error">未知错误</string>
     <string name="setting_licenses">开源许可</string>
     <string name="licenses_intro">KonamikU 采用 GNU GPL v3.0 许可。以下为第三方库及其许可证文本：</string>
+    <string name="update_install">安装</string>
+    <string name="update_install_root">通过 Root 安装</string>
+    <string name="update_save_saf">通过 SAF 保存</string>
+    <string name="update_ready_title">更新已下载</string>
+    <string name="update_ready_msg">KonamikU %1$s 已下载。</string>
+    <string name="update_ready_msg_generic">更新包已下载。</string>
+    <string name="update_ready_notif">已下载 KonamikU %1$s，请打开 设置 &gt; 应用更新 进行安装。</string>
+    <string name="update_ready_notif_generic">更新已下载，请打开 设置 &gt; 应用更新 进行安装。</string>
+    <string name="update_permission_title">需要安装权限</string>
+    <string name="update_installing_root">正在通过 Root 安装…</string>
+    <string name="update_retry_install">重试安装</string>
+    <string name="update_err_apk_missing">已下载的更新包不存在，请重新下载。</string>
+    <string name="update_err_root">Root 安装失败。</string>
+    <string name="update_err_root_detail">Root 安装失败：%1$s</string>
+    <string name="update_err_install_blocked">安装被系统阻止。</string>
+    <string name="update_err_install_aborted">安装已取消。</string>
+    <string name="update_err_install_invalid">更新包无效。</string>
+    <string name="update_err_install_conflict">签名不一致：已安装的 KonamikU 使用了不同的签名密钥。请先卸载旧版本，再安装此更新包。</string>
+    <string name="update_err_install_storage">存储空间不足，无法安装更新。</string>
+    <string name="update_err_install_incompatible">更新包与此设备不兼容。</string>
+    <string name="update_saved">更新包已保存，可在文件管理器中安装。</string>
+    <string name="update_save_failed">保存更新包失败。</string>
 </resources>

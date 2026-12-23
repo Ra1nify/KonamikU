@@ -28,25 +28,29 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Downloads the update APK and hands it to [UpdateInstaller].
+ * Downloads the update APK, then lets the user pick how to install it.
  *
  * It runs as a foreground service because the download can take minutes on a
  * cold mirror and the app may be backgrounded meanwhile. Progress lives in the
- * notification rather than a dialog for the same reason — the Activity can be
- * destroyed while the transfer continues.
+ * notification as well as in [state] so the Activity can drive an in-app
+ * progress dialog. Once the download finishes, the service stops and publishes
+ * [Phase.READY]; the user then chooses normal install, root install (when
+ * available), or saving the APK through SAF.
  */
 class UpdateDownloadService : Service() {
 
-    /** Why a transfer stopped, so the UI can phrase the recovery correctly. */
-    enum class FailureKind { TIMEOUT, NOT_FOUND, NETWORK, HTTP, PERMISSION, INSTALL }
+    /** Why an operation stopped, so the UI can phrase the recovery correctly. */
+    enum class FailureKind { TIMEOUT, NOT_FOUND, NETWORK, HTTP, PERMISSION, INSTALL, ROOT_INSTALL }
 
-    enum class Phase { IDLE, DOWNLOADING, INSTALLING, FAILED }
+    enum class Phase { IDLE, DOWNLOADING, READY, INSTALLING, FAILED }
 
     /**
-     * Observable download state.
+     * Observable update state.
      *
-     * A notification alone cannot offer "retry / dismiss / open in browser",
-     * so the service publishes outcomes here and the Activity renders a dialog.
+     * A notification alone cannot offer "install / root / save / retry", so the
+     * service publishes outcomes here and the Activity renders the dialogs.
+     * [apkPath] is kept across READY and FAILED so install failures never force
+     * a re-download.
      */
     data class State(
         val phase: Phase = Phase.IDLE,
@@ -54,7 +58,15 @@ class UpdateDownloadService : Service() {
         val kind: FailureKind? = null,
         val message: String? = null,
         /** The URL that was attempted last — used by "open in browser". */
-        val sourceUrl: String? = null
+        val sourceUrl: String? = null,
+        /** Unmirrored download URL, kept so a failed download can be retried. */
+        val fallbackUrl: String? = null,
+        /** Downloaded APK in cacheDir; preserved for retry / root / SAF fallback. */
+        val apkPath: String? = null,
+        /** Version name reported by update.json, used for the SAF file name. */
+        val version: String? = null,
+        val rootAvailable: Boolean = false,
+        val installingViaRoot: Boolean = false
     )
 
     companion object {
@@ -63,9 +75,14 @@ class UpdateDownloadService : Service() {
         private const val CHANNEL_ID = "konamiku_update_download"
         private const val NOTIF_ID = 2002
         private const val NOTIF_ID_FAILED = 2003
+        private const val NOTIF_ID_READY = 2004
+
+        private const val APK_FILE_NAME = "update-package.apk"
 
         private const val ACTION_START = "org.cf0x.konamiku.action.START_DOWNLOAD"
         private const val ACTION_CANCEL = "org.cf0x.konamiku.action.CANCEL_DOWNLOAD"
+        private const val ACTION_INSTALL = "org.cf0x.konamiku.action.INSTALL_DOWNLOAD"
+        private const val ACTION_INSTALL_ROOT = "org.cf0x.konamiku.action.INSTALL_ROOT"
 
         const val EXTRA_URL = "url"
         const val EXTRA_FALLBACK_URL = "fallback_url"
@@ -78,7 +95,7 @@ class UpdateDownloadService : Service() {
         private const val TOTAL_TIMEOUT_MS = 10 * 60_000L
         private const val BUFFER_SIZE = 64 * 1024
 
-        /** Read by the settings screen to drive the progress and failure dialogs. */
+        /** Read by the settings screen to drive the progress, install and failure dialogs. */
         val state = MutableStateFlow(State())
 
         /**
@@ -93,23 +110,56 @@ class UpdateDownloadService : Service() {
 
         /**
          * True while an Activity is visible. Failures are surfaced by the
-         * in-app dialog when this is set, so the notification is only posted
+         * in-app dialog when this is set, so notifications are only posted
          * when the user is elsewhere and would otherwise miss them.
          */
         @Volatile
         private var uiVisible = false
 
+        /**
+         * Set when a normal install was requested without the unknown-sources
+         * permission. Returning from the permission screen automatically
+         * retries the install without making the user tap Install again.
+         */
+        @Volatile
+        private var pendingInstallAfterPermission = false
+
         fun setUiVisible(visible: Boolean) {
             uiVisible = visible
         }
 
-        /** Clears a terminal failure so the dialog does not reappear on recompose. */
-        fun consumeFailure() {
-            state.update { if (it.phase == Phase.FAILED) it.copy(phase = Phase.IDLE) else it }
+        /** Called from MainActivity.onResume after returning from system settings. */
+        fun onUiResumed(context: Context) {
+            if (!pendingInstallAfterPermission) return
+            val current = state.value
+            if (current.phase != Phase.READY && current.phase != Phase.FAILED) {
+                pendingInstallAfterPermission = false
+                return
+            }
+            val path = current.apkPath
+            if (path.isNullOrBlank() || !File(path).isFile) {
+                pendingInstallAfterPermission = false
+                return
+            }
+            if (!UpdateInstaller.canInstall(context)) return
+            pendingInstallAfterPermission = false
+            cancelNotifications(context)
+            context.startForegroundService(
+                Intent(context, UpdateDownloadService::class.java).setAction(ACTION_INSTALL)
+            )
         }
 
         /** Started by the UI with the resolved (possibly mirrored) URL. */
         fun start(context: Context, url: String, fallbackUrl: String, version: String) {
+            cancelNotifications(context)
+            pendingInstallAfterPermission = false
+            state.value = State(
+                phase = Phase.DOWNLOADING,
+                percent = 0,
+                sourceUrl = url,
+                fallbackUrl = fallbackUrl,
+                version = version
+            )
             val intent = Intent(context, UpdateDownloadService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_URL, url)
@@ -119,29 +169,135 @@ class UpdateDownloadService : Service() {
             context.startForegroundService(intent)
         }
 
+        /** User asked to install the already downloaded APK normally. */
+        fun installNormal(context: Context) {
+            val current = state.value
+            val path = current.apkPath
+            if (path.isNullOrBlank() || !File(path).isFile) {
+                val msg = context.getString(R.string.update_err_apk_missing)
+                state.update {
+                    it.copy(
+                        phase = Phase.FAILED,
+                        percent = 0,
+                        kind = FailureKind.INSTALL,
+                        message = msg,
+                        installingViaRoot = false
+                    )
+                }
+                notifyInstallFailure(context, msg)
+                return
+            }
+            if (!UpdateInstaller.canInstall(context)) {
+                pendingInstallAfterPermission = true
+                state.update {
+                    it.copy(
+                        phase = Phase.READY,
+                        percent = 100,
+                        kind = FailureKind.PERMISSION,
+                        message = context.getString(R.string.update_err_permission),
+                        installingViaRoot = false
+                    )
+                }
+                UpdateInstaller.requestInstallPermission(context)
+                return
+            }
+            pendingInstallAfterPermission = false
+            cancelNotifications(context)
+            context.startForegroundService(
+                Intent(context, UpdateDownloadService::class.java).setAction(ACTION_INSTALL)
+            )
+        }
+
+        /** User explicitly chose "Install via root" after the download completed. */
+        fun installRoot(context: Context) {
+            val current = state.value
+            val path = current.apkPath
+            if (path.isNullOrBlank() || !File(path).isFile) {
+                val msg = context.getString(R.string.update_err_apk_missing)
+                state.update {
+                    it.copy(
+                        phase = Phase.FAILED,
+                        percent = 0,
+                        kind = FailureKind.INSTALL,
+                        message = msg,
+                        installingViaRoot = false
+                    )
+                }
+                notifyInstallFailure(context, msg)
+                return
+            }
+            pendingInstallAfterPermission = false
+            cancelNotifications(context)
+            context.startForegroundService(
+                Intent(context, UpdateDownloadService::class.java).setAction(ACTION_INSTALL_ROOT)
+            )
+        }
+
+        /** Cancels an in-flight download and discards the partial file. */
         fun cancel(context: Context) {
             cancelRequested = true
-            // Reset immediately so the progress dialog cannot linger while the
-            // blocking read unwinds (or the service is already being destroyed).
-            state.update { State() }
+            pendingInstallAfterPermission = false
+            state.value = State()
+            cancelNotifications(context)
+            runCatching { File(context.cacheDir, APK_FILE_NAME).delete() }.ignore()
             context.stopService(Intent(context, UpdateDownloadService::class.java))
+        }
+
+        /** Dismisses READY/FAILED and deletes the cached APK. */
+        fun dismiss(context: Context) {
+            val path = state.value.apkPath
+            UpdateInstaller.cleanup(context, path)
+            pendingInstallAfterPermission = false
+            cancelNotifications(context)
+            state.value = State()
         }
 
         /**
          * PackageInstaller reports its result after the download service has
-         * already gone back to IDLE. Publish the terminal state first so the
-         * settings screen can show a dialog even while the app is in front;
+         * already stopped. Publish the terminal state first so the settings
+         * screen can show the fallback dialog even while the app is in front;
          * the notification is only the background fallback.
          */
-        fun publishInstallFailure(context: Context, message: String?) {
+        fun publishInstallFailure(
+            context: Context,
+            message: String?,
+            kind: FailureKind = FailureKind.INSTALL
+        ) {
+            pendingInstallAfterPermission = false
+            val fallback = context.getString(
+                if (kind == FailureKind.ROOT_INSTALL) R.string.update_err_root
+                else R.string.update_err_install
+            )
+            val resolved = message?.trim()?.takeIf { it.isNotEmpty() } ?: fallback
             state.update {
                 it.copy(
                     phase = Phase.FAILED,
-                    kind = FailureKind.INSTALL,
-                    message = message ?: context.getString(R.string.update_err_install)
+                    percent = 0,
+                    kind = kind,
+                    message = resolved,
+                    installingViaRoot = false
                 )
             }
-            notifyInstallFailure(context, message)
+            NotificationManagerCompat.from(context).cancel(NOTIF_ID)
+            notifyInstallFailure(context, resolved)
+        }
+
+        /** Called by [UpdateInstallReceiver] when PackageInstaller reports success. */
+        fun onInstallSucceeded(context: Context) {
+            val path = state.value.apkPath ?: File(context.cacheDir, APK_FILE_NAME).absolutePath
+            UpdateInstaller.cleanup(context, path)
+            pendingInstallAfterPermission = false
+            cancelNotifications(context)
+            state.value = State()
+        }
+
+        private fun cancelNotifications(context: Context) {
+            runCatching {
+                val nm = NotificationManagerCompat.from(context)
+                nm.cancel(NOTIF_ID)
+                nm.cancel(NOTIF_ID_FAILED)
+                nm.cancel(NOTIF_ID_READY)
+            }.ignore()
         }
 
         /** Posts a failure notification that survives the service being stopped. */
@@ -153,20 +309,56 @@ class UpdateDownloadService : Service() {
                 return
             }
             ensureChannel(context)
+            val content = message ?: context.getString(R.string.update_install_failed_desc)
             val builder = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.stat_sys_warning)
                 .setContentTitle(context.getString(R.string.update_install_failed))
-                .setContentText(message ?: context.getString(R.string.update_install_failed_desc))
-                .setStyle(
-                    NotificationCompat.BigTextStyle().bigText(
-                        message ?: context.getString(R.string.update_install_failed_desc)
-                    )
-                )
+                .setContentText(content)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(content))
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setContentIntent(
+                    PendingIntent.getActivity(
+                        context,
+                        3,
+                        Intent(context, MainActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                )
 
             runCatching {
                 NotificationManagerCompat.from(context).notify(NOTIF_ID_FAILED, builder.build())
+            }.ignore()
+        }
+
+        private fun notifyReady(context: Context, version: String) {
+            if (uiVisible) return
+            ensureChannel(context)
+            val content = if (version.isBlank()) {
+                context.getString(R.string.update_ready_notif_generic)
+            } else {
+                context.getString(R.string.update_ready_notif, version)
+            }
+            val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.mipmap.ic_launcher_round)
+                .setContentTitle(context.getString(R.string.update_ready_title))
+                .setContentText(content)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(content))
+                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setContentIntent(
+                    PendingIntent.getActivity(
+                        context,
+                        2,
+                        Intent(context, MainActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                )
+
+            runCatching {
+                NotificationManagerCompat.from(context).notify(NOTIF_ID_READY, builder.build())
             }.ignore()
         }
 
@@ -194,12 +386,14 @@ class UpdateDownloadService : Service() {
             ACTION_CANCEL -> {
                 Log.i(TAG, "Cancelled by user")
                 cancelRequested = true
+                pendingInstallAfterPermission = false
                 job?.cancel()
                 // Reset first: the settings screen renders its progress dialog
                 // from this state and cannot dismiss it itself, so a cancel that
                 // left the phase at DOWNLOADING kept the dialog on screen with
                 // no way out short of killing the process.
-                state.update { State() }
+                state.value = State()
+                finishForeground()
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -212,17 +406,40 @@ class UpdateDownloadService : Service() {
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                startForegroundCompat(getString(R.string.update_downloading, 0))
+                startForegroundCompat(getString(R.string.update_downloading, 0), showCancel = true)
                 cancelRequested = false
+                pendingInstallAfterPermission = false
+                state.value = State(
+                    phase = Phase.DOWNLOADING,
+                    percent = 0,
+                    sourceUrl = url,
+                    fallbackUrl = fallback,
+                    version = version
+                )
                 job?.cancel()
                 job = scope.launch { run(url, fallback, version) }
+            }
+            ACTION_INSTALL -> {
+                startForegroundCompat(getString(R.string.update_installing), showCancel = false)
+                cancelRequested = false
+                job?.cancel()
+                job = scope.launch { runNormalInstall() }
+            }
+            ACTION_INSTALL_ROOT -> {
+                startForegroundCompat(getString(R.string.update_installing_root), showCancel = false)
+                cancelRequested = false
+                job?.cancel()
+                job = scope.launch { runRootInstall() }
+            }
+            else -> {
+                stopSelf()
             }
         }
         return START_NOT_STICKY
     }
 
     private suspend fun run(url: String, fallbackUrl: String, version: String) {
-        val dest = File(cacheDir, "update-${version.ifBlank { "latest" }}.apk")
+        val dest = File(cacheDir, APK_FILE_NAME)
         runCatching { if (dest.exists()) dest.delete() }.ignore()
         if (cancelRequested) return
 
@@ -231,7 +448,7 @@ class UpdateDownloadService : Service() {
         // field would let the two clobber each other's result.
         var failure = download(url, dest)
         // A cancel may land while a blocking read is unwinding. Bail out before
-        // any fallback attempt or install can start.
+        // any fallback attempt can start.
         if (cancelRequested) {
             runCatching { dest.delete() }.ignore()
             return
@@ -240,68 +457,188 @@ class UpdateDownloadService : Service() {
             // Mirror unreachable (or truncated): retry once against the
             // direct GitHub link before surfacing the failure.
             Log.w(TAG, "Primary URL failed ($failure), retrying fallback: $fallbackUrl")
-            updateProgress(getString(R.string.update_downloading_retry, 0), 0, true)
+            updateProgress(
+                getString(R.string.update_downloading_retry, 0),
+                0,
+                true,
+                showCancel = true
+            )
             failure = download(fallbackUrl, dest)
         }
-
+        if (cancelRequested) {
+            runCatching { dest.delete() }.ignore()
+            return
+        }
         if (failure != null) {
             Log.e(TAG, "Download failed: $failure")
-            // Publish a failure the UI can act on (retry / dismiss / browser).
+            // Publish a failure the UI can act on (retry / browser).
             fail(failure, url, dest)
             return
         }
-
-        if (!UpdateInstaller.canInstall(this)) {
-            Log.w(TAG, "Install permission missing")
-            fail(FailureKind.PERMISSION, url, dest)
-            UpdateInstaller.requestInstallPermission(this)
-            return
-        }
-
-        // Publish INSTALLING before handing over: the settings screen shows a
-        // different dialog for this phase, and the notification alone was not
-        // enough to drive it.
-        if (cancelRequested) return
-        updateProgress(getString(R.string.update_installing), 0, true)
-        state.update { it.copy(phase = Phase.INSTALLING, percent = 100) }
-
-        val committed = UpdateInstaller.install(this, dest.absolutePath)
-        if (!committed) {
-            UpdateInstaller.cleanup(this, dest.absolutePath)
-            fail(FailureKind.INSTALL, url, dest)
-            return
-        }
-        // The process is normally replaced on success; stop regardless. Reset
-        // the state so a dialog left on INSTALLING cannot survive the handover.
-        state.update { State() }
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
-        stopSelf()
+        publishReady(dest, url, version)
     }
 
-    /** Publishes a terminal failure and drops the foreground notification. */
-    private fun fail(kind: FailureKind, url: String, dest: File) {
-        if (cancelRequested) return
-        runCatching { dest.delete() }.ignore()
+    /**
+     * Download finished: keep the APK and publish READY so the user chooses
+     * between normal install, root install (when available) and SAF export.
+     */
+    private suspend fun publishReady(dest: File, sourceUrl: String, version: String) {
+        if (cancelRequested) {
+            runCatching { dest.delete() }.ignore()
+            return
+        }
+        // Root availability decides whether "Install via root" is offered.
+        // detectRoot() is cached briefly and must not crash the update flow.
+        val rootAvailable = try {
+            StatusDetector.detectRoot().available
+        } catch (_: Exception) {
+            false
+        }
+        if (cancelRequested) {
+            runCatching { dest.delete() }.ignore()
+            return
+        }
         state.update {
             it.copy(
-                phase = Phase.FAILED,
-                kind = kind,
-                sourceUrl = url,
-                message = messageFor(kind)
+                phase = Phase.READY,
+                percent = 100,
+                kind = null,
+                message = null,
+                sourceUrl = sourceUrl,
+                apkPath = dest.absolutePath,
+                version = version,
+                rootAvailable = rootAvailable,
+                installingViaRoot = false
             )
         }
         NotificationManagerCompat.from(this).cancel(NOTIF_ID)
+        finishForeground()
+        notifyReady(this, version)
+        stopSelf()
+    }
+
+    private suspend fun runNormalInstall() {
+        val current = state.value
+        val path = current.apkPath
+        if (path.isNullOrBlank() || !File(path).isFile) {
+            finishInstallFailure(getString(R.string.update_err_apk_missing))
+            return
+        }
+        if (!UpdateInstaller.canInstall(this)) {
+            pendingInstallAfterPermission = true
+            state.update {
+                it.copy(
+                    phase = Phase.READY,
+                    percent = 100,
+                    kind = FailureKind.PERMISSION,
+                    message = getString(R.string.update_err_permission),
+                    installingViaRoot = false
+                )
+            }
+            UpdateInstaller.requestInstallPermission(this)
+            finishForeground()
+            stopSelf()
+            return
+        }
+        pendingInstallAfterPermission = false
+        state.update {
+            it.copy(
+                phase = Phase.INSTALLING,
+                percent = 100,
+                kind = null,
+                message = getString(R.string.update_installing),
+                installingViaRoot = false
+            )
+        }
+        updateProgress(getString(R.string.update_installing), 0, true, showCancel = false)
+        val result = UpdateInstaller.install(this, path)
+        if (!result.committed) {
+            finishInstallFailure(result.error ?: getString(R.string.update_err_install))
+            return
+        }
+        // PackageInstaller owns the session from here; UpdateInstallReceiver
+        // reports the final status. Keep phase INSTALLING until then.
+        finishForeground()
+        stopSelf()
+    }
+
+    private suspend fun runRootInstall() {
+        val path = state.value.apkPath
+        if (path.isNullOrBlank() || !File(path).isFile) {
+            finishInstallFailure(getString(R.string.update_err_apk_missing))
+            return
+        }
+        pendingInstallAfterPermission = false
+        state.update {
+            it.copy(
+                phase = Phase.INSTALLING,
+                percent = 100,
+                kind = null,
+                message = getString(R.string.update_installing_root),
+                installingViaRoot = true
+            )
+        }
+        updateProgress(getString(R.string.update_installing_root), 0, true, showCancel = false)
+        val result = UpdateInstaller.installViaRoot(path)
+        if (cancelRequested) return
+        if (result.success) {
+            Log.i(TAG, "Root install succeeded")
+            UpdateInstaller.cleanup(this, path)
+            pendingInstallAfterPermission = false
+            state.value = State()
+            cancelNotifications(this)
+            finishForeground()
+            stopSelf()
+        } else {
+            val error = result.error?.trim().orEmpty()
+            val message = if (error.isEmpty()) {
+                getString(R.string.update_err_root)
+            } else {
+                getString(R.string.update_err_root_detail, error)
+            }
+            finishInstallFailure(message, FailureKind.ROOT_INSTALL)
+        }
+    }
+
+    private fun finishInstallFailure(message: String, kind: FailureKind = FailureKind.INSTALL) {
+        publishInstallFailure(this, message, kind)
+        finishForeground()
+        stopSelf()
+    }
+
+    private fun finishForeground() {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+    }
+
+    /** Publishes a terminal download failure and drops the foreground notification. */
+    private fun fail(kind: FailureKind, url: String, dest: File) {
+        if (cancelRequested) return
+        runCatching { dest.delete() }.ignore()
+        pendingInstallAfterPermission = false
+        state.update {
+            it.copy(
+                phase = Phase.FAILED,
+                percent = 0,
+                kind = kind,
+                sourceUrl = url,
+                message = messageFor(kind),
+                apkPath = null,
+                installingViaRoot = false
+            )
+        }
+        NotificationManagerCompat.from(this).cancel(NOTIF_ID)
+        finishForeground()
         stopSelf()
     }
 
     private fun messageFor(kind: FailureKind): String = when (kind) {
-        FailureKind.TIMEOUT   -> getString(R.string.update_err_timeout)
-        FailureKind.NOT_FOUND -> getString(R.string.setting_update_err_not_found)
-        FailureKind.PERMISSION -> getString(R.string.update_err_permission)
-        FailureKind.INSTALL   -> getString(R.string.update_err_install)
-        FailureKind.HTTP      -> getString(R.string.update_err_download)
-        FailureKind.NETWORK   -> getString(R.string.update_err_download)
+        FailureKind.TIMEOUT     -> getString(R.string.update_err_timeout)
+        FailureKind.NOT_FOUND   -> getString(R.string.setting_update_err_not_found)
+        FailureKind.PERMISSION  -> getString(R.string.update_err_permission)
+        FailureKind.INSTALL     -> getString(R.string.update_err_install)
+        FailureKind.ROOT_INSTALL -> getString(R.string.update_err_root)
+        FailureKind.HTTP        -> getString(R.string.update_err_download)
+        FailureKind.NETWORK     -> getString(R.string.update_err_download)
     }
 
     /** @return null on success, or the reason the transfer was abandoned. */
@@ -376,7 +713,8 @@ class UpdateDownloadService : Service() {
                             updateProgress(
                                 getString(R.string.update_downloading, percent),
                                 percent,
-                                false
+                                false,
+                                showCancel = true
                             )
                             if (!cancelRequested) {
                                 state.update { it.copy(phase = Phase.DOWNLOADING, percent = percent) }
@@ -402,12 +740,12 @@ class UpdateDownloadService : Service() {
         }
     }
 
-    private fun startForegroundCompat(text: String) {
+    private fun startForegroundCompat(text: String, showCancel: Boolean) {
         // A foreground service notification cannot be posted to a channel that
         // does not exist yet; create it before startForeground on a fresh
         // install (previously only the failure path created the channel).
         ensureChannel(this)
-        val notification = buildNotification(text, 0, true)
+        val notification = buildNotification(text, 0, true, showCancel)
         ServiceCompat.startForeground(
             this,
             NOTIF_ID,
@@ -416,41 +754,57 @@ class UpdateDownloadService : Service() {
         )
     }
 
-    private fun updateProgress(text: String, percent: Int, indeterminate: Boolean) {
+    private fun updateProgress(
+        text: String,
+        percent: Int,
+        indeterminate: Boolean,
+        showCancel: Boolean = true
+    ) {
         if (cancelRequested) return
         val nm = NotificationManagerCompat.from(this)
-        runCatching { nm.notify(NOTIF_ID, buildNotification(text, percent, indeterminate)) }.ignore()
+        runCatching {
+            nm.notify(NOTIF_ID, buildNotification(text, percent, indeterminate, showCancel))
+        }.ignore()
     }
 
-    private fun buildNotification(text: String, percent: Int, indeterminate: Boolean) =
-        NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher_round)
-            .setContentTitle(getString(R.string.update_title))
-            .setContentText(text)
-            .setProgress(100, percent, indeterminate)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-            .setContentIntent(
-                PendingIntent.getActivity(
-                    this,
-                    0,
-                    Intent(this, MainActivity::class.java),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-            )
-            .addAction(
+    private fun buildNotification(
+        text: String,
+        percent: Int,
+        indeterminate: Boolean,
+        showCancel: Boolean
+    ) = NotificationCompat.Builder(this, CHANNEL_ID)
+        .setSmallIcon(R.mipmap.ic_launcher_round)
+        .setContentTitle(getString(R.string.update_title))
+        .setContentText(text)
+        .setProgress(100, percent, indeterminate)
+        .setOngoing(true)
+        .setOnlyAlertOnce(true)
+        .setPriority(NotificationCompat.PRIORITY_LOW)
+        .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+        .setContentIntent(
+            PendingIntent.getActivity(
+                this,
                 0,
-                getString(R.string.update_cancel),
-                PendingIntent.getService(
-                    this,
-                    1,
-                    Intent(this, UpdateDownloadService::class.java).setAction(ACTION_CANCEL),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
+                Intent(this, MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            .build()
+        )
+        .apply {
+            if (showCancel) {
+                addAction(
+                    0,
+                    getString(R.string.update_cancel),
+                    PendingIntent.getService(
+                        this@UpdateDownloadService,
+                        1,
+                        Intent(this@UpdateDownloadService, UpdateDownloadService::class.java)
+                            .setAction(ACTION_CANCEL),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                )
+            }
+        }
+        .build()
 
     override fun onDestroy() {
         job?.cancel()

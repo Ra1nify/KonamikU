@@ -325,4 +325,26 @@
     <string name="update_unknown_error">不明なエラー</string>
     <string name="setting_licenses">オープンソースライセンス</string>
     <string name="licenses_intro">KonamikU は GNU GPL v3.0 でライセンスされています。以下はサードパーティ ライブラリとそのライセンスです：</string>
+    <string name="update_install">インストール</string>
+    <string name="update_install_root">root 経由でインストール</string>
+    <string name="update_save_saf">SAF で保存</string>
+    <string name="update_ready_title">アップデートをダウンロードしました</string>
+    <string name="update_ready_msg">KonamikU %1$s をダウンロードしました。</string>
+    <string name="update_ready_msg_generic">アップデートパッケージをダウンロードしました。</string>
+    <string name="update_ready_notif">KonamikU %1$s をダウンロードしました。設定 &gt; アップデート からインストールしてください。</string>
+    <string name="update_ready_notif_generic">アップデートをダウンロードしました。設定 &gt; アップデート からインストールしてください。</string>
+    <string name="update_permission_title">インストール権限が必要です</string>
+    <string name="update_installing_root">root 経由でインストール中…</string>
+    <string name="update_retry_install">インストールを再試行</string>
+    <string name="update_err_apk_missing">ダウンロードしたアップデートパッケージが見つかりません。もう一度ダウンロードしてください。</string>
+    <string name="update_err_root">root 経由のインストールに失敗しました。</string>
+    <string name="update_err_root_detail">root 経由のインストールに失敗しました：%1$s</string>
+    <string name="update_err_install_blocked">インストールがシステムによってブロックされました。</string>
+    <string name="update_err_install_aborted">インストールがキャンセルされました。</string>
+    <string name="update_err_install_invalid">アップデートパッケージが無効です。</string>
+    <string name="update_err_install_conflict">署名が一致しません：インストール済みの KonamikU は別の署名キーを使用しています。先にアンインストールしてから、このパッケージをインストールしてください。</string>
+    <string name="update_err_install_storage">アップデートをインストールするためのストレージが不足しています。</string>
+    <string name="update_err_install_incompatible">アップデートパッケージはこのデバイスと互換性がありません。</string>
+    <string name="update_saved">アップデートパッケージを保存しました。ファイルアプリからインストールできます。</string>
+    <string name="update_save_failed">アップデートパッケージの保存に失敗しました。</string>
 </resources>
