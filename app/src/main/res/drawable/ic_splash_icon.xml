@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Splash icon for the pre-Android-12 compat path.
+  Splash icon used by Theme.Konamiku.Starting.
 
   The splash API masks `windowSplashScreenAnimatedIcon` into a 2/3-sized
   circle inscribed in the 108dp viewport, so the adaptive icon's foreground
   (which fills the full canvas) would be clipped. Insets are applied here
-  instead so the artwork keeps its intended margins on both paths.
+  instead so the artwork keeps its intended margins.
 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>

@@ -7,9 +7,9 @@ import org.lsposed.hiddenapibypass.HiddenApiBypass
  * Fallback NFC hidden-API checker that uses [HiddenApiBypass] to call
  * system-internal NFC methods **without** requiring Xposed.
  *
- * On Android 9+ the platform blocks reflection against hidden APIs
- * (methods annotated with `@hide`).  HiddenApiBypass works around this
- * by calling the methods through an unsupported internal path.
+ * The platform blocks reflection against hidden APIs (methods annotated
+ * with `@hide`). HiddenApiBypass works around this by calling the methods
+ * through an unsupported internal path.
  *
  * This lets the UI show whether the device would *natively* accept an
  * NFCID2 or system code — even before (or without) installing the

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-      Follows the system accent color (Monet) on Android 12+ (minSdk 31).
+      Follows the system accent color (Monet).
       Using a light tonal slot (accent1_100) keeps the black foreground
       glyph legible on both light and dark wallpapers while still tracking
       the user's chosen accent hue silently.

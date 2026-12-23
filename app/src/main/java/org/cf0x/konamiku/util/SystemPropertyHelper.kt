@@ -7,9 +7,9 @@ import org.cf0x.konamiku.util.KonamikuLog as Log
 /**
  * Read-only access to Android system properties via reflection.
  *
- * This calls `android.os.SystemProperties.get(String)` which is a hidden API
- * on Android 9+.  The reflection works because the method still exists in the
- * runtime even though it is not part of the public SDK.
+ * This calls `android.os.SystemProperties.get(String)`, a hidden API.
+ * Reflection works because the method still exists in the runtime even
+ * though it is not part of the public SDK.
  *
  * This is useful for diagnostics — for example reading NFC-related system
  * properties or identifying vendor-specific builds.

@@ -26,9 +26,10 @@ class UpdateInstallReceiver : BroadcastReceiver() {
 
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                // The installer wants confirmation from the user. On API 26+
-                // with REQUEST_INSTALL_PACKAGES granted this should not happen
-                // for a full install, but OEM builds do raise it.
+                // The installer wants confirmation from the user. This should
+                // not normally happen for a full install when
+                // REQUEST_INSTALL_PACKAGES is granted, but some OEM builds
+                // still raise it.
                 val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
                 Log.i(UpdateInstaller.TAG, "Install needs user action")
                 if (confirm == null) {

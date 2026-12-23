@@ -44,10 +44,7 @@ object UpdateInstaller {
         val error: String? = null
     )
 
-    /**
-     * Whether the user has granted this app permission to install packages.
-     * Always true below API 26, where the permission is not per-app.
-     */
+    /** Whether the user has granted this app permission to install packages. */
     fun canInstall(context: Context): Boolean =
         context.packageManager.canRequestPackageInstalls()
 
