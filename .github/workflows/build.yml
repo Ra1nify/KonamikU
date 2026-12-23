@@ -93,8 +93,40 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Version: ${version_name} (${version_code})"
 
-      - name: Check release tag does not exist
+      - name: Validate release tag against latest
+        id: release_gate
         if: ${{ inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          allowed=false
+          if ! [[ "$VERSION_CODE" =~ ^[0-9]+$ ]]; then
+            echo "::warning::New tag '${VERSION_CODE}' is not numeric; skipping release publish."
+          elif ! latest="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq '.tag_name' 2>/dev/null)"; then
+            echo "::warning::Could not query the latest release tag; skipping release publish."
+          elif [ -z "$latest" ]; then
+            echo "::warning::Latest release has no tag; skipping release publish."
+          elif ! [[ "$latest" =~ ^[0-9]+$ ]]; then
+            echo "::warning::Latest release tag '${latest}' is not numeric; skipping release publish."
+          elif [ "$VERSION_CODE" -le "$latest" ]; then
+            echo "::warning::New tag ${VERSION_CODE} is not greater than latest release tag ${latest}; skipping release publish."
+          else
+            allowed=true
+            echo "Release tag gate passed: ${VERSION_CODE} > ${latest}"
+          fi
+          echo "allowed=${allowed}" >> "$GITHUB_OUTPUT"
+          if [ "$allowed" != "true" ]; then
+            {
+              echo "### Release publish skipped"
+              echo ""
+              echo "New tag \`${VERSION_CODE}\` did not pass the numeric > latest release tag check."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Check release tag does not exist
+        if: ${{ inputs.publish_release && steps.release_gate.outputs.allowed == 'true' }}
         env:
           VERSION_CODE: ${{ steps.version.outputs.version_code }}
         run: |
@@ -243,7 +275,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish GitHub Release
-        if: ${{ inputs.publish_release }}
+        if: ${{ inputs.publish_release && steps.release_gate.outputs.allowed == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION_CODE: ${{ steps.version.outputs.version_code }}
@@ -262,7 +294,7 @@ jobs:
             --latest
 
       - name: Trigger release follow-up workflows
-        if: ${{ inputs.publish_release }}
+        if: ${{ inputs.publish_release && steps.release_gate.outputs.allowed == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION_CODE: ${{ steps.version.outputs.version_code }}
