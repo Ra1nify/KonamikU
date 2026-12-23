@@ -57,6 +57,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -64,7 +65,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -149,7 +150,7 @@ import com.itos.coui.navigation.CouiNavigationBarAction
 import com.itos.coui.navigation.CouiNavigationBarDefaults
 import com.itos.coui.navigation.CouiNavigationItem
 import com.itos.coui.navigation.NavigationBar as CouiNavigationBar
-import com.itos.coui.progressbar.ConicGlowProgressBar
+import com.itos.coui.progressbar.ProgressBar as CouiProgressBar
 import com.itos.coui.radiobutton.RadioButton as CouiRadioButton
 import com.itos.coui.scroll.couiVerticalScroll
 import com.itos.coui.search.SearchBar as CouiSearchBar
@@ -1018,10 +1019,12 @@ fun DsProgressIndicator(
             )
         }
         DesignSystem.COUI -> {
-            ConicGlowProgressBar(
+            CouiProgressBar(
                 modifier = modifier,
                 progress = progress,
-                playing = true
+                playing = true,
+                showConicLight = true,
+                dark = true
             )
         }
     }
@@ -1403,7 +1406,10 @@ fun DsBottomSheet(
     when (LocalDesignSystem.current) {
         DesignSystem.MATERIAL_YOU -> {
             if (!visible) return
-            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            val sheetState = rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+            )
             ModalBottomSheet(
                 onDismissRequest = onDismissRequest,
                 sheetState = sheetState,
@@ -1902,12 +1908,17 @@ fun DsButton(
             val minWidth = if (style == DsButtonStyle.Text) 56.dp else 80.dp
             CouiButton(
                 modifier = modifier.widthIn(min = minWidth),
-                text = text,
                 onClick = onClick,
                 enabled = enabled,
                 style = couiStyle,
                 colors = colors
-            )
+            ) {
+                CouiText(
+                    text = text,
+                    kind = CouiTextKind.Button,
+                    color = if (enabled) colors.content else colors.disabledContent
+                )
+            }
         }
     }
 }
