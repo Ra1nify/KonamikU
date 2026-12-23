@@ -16,7 +16,7 @@ fun Context.applyLocale(tag: String) {
         runCatching {
             val lm = getSystemService(android.app.LocaleManager::class.java) ?: return@runCatching
             lm.applicationLocales = android.os.LocaleList.forLanguageTags(tag)
-        }
+        }.ignore()
     } else {
         AppCompatDelegate.setApplicationLocales(
             LocaleListCompat.forLanguageTags(tag)

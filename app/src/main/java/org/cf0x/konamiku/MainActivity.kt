@@ -7,17 +7,18 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.nfc.NfcAdapter
 import android.nfc.Tag
+import android.content.res.Configuration
 import android.nfc.cardemulation.NfcFCardEmulation
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.core.content.IntentCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
@@ -31,6 +32,7 @@ import org.cf0x.konamiku.nfc.FelicaListenOnly
 import org.cf0x.konamiku.system.UpdateDownloadService
 import org.cf0x.konamiku.ui.layout.MainLayout
 import org.cf0x.konamiku.ui.theme.KonamikuTheme
+import org.cf0x.konamiku.util.ignore
 
 class MainActivity : ComponentActivity() {
 
@@ -40,6 +42,11 @@ class MainActivity : ComponentActivity() {
     private var nfcForegroundFilters: Array<IntentFilter>? = null
     /** Serializes resume emulation handling so an old stop cannot land after a new start. */
     private var lifecycleJob: Job? = null
+
+    // API 37 deprecated ACTION_TAG_DISCOVERED in favor of TECH/NDEF_DISCOVERED.
+    // Keep the legacy action for foreground wildcard dispatch and older platforms.
+    @Suppress("DEPRECATION")
+    private val tagDiscoveredAction: String = NfcAdapter.ACTION_TAG_DISCOVERED
 
     /** The PendingIntent used for foreground NFC dispatch. */
     fun resumeForegroundDispatch() {
@@ -51,7 +58,7 @@ class MainActivity : ComponentActivity() {
                     nfcForegroundFilters,
                     null
                 )
-            }
+            }.ignore()
         }
     }
 
@@ -60,7 +67,13 @@ class MainActivity : ComponentActivity() {
         // postSplashScreenTheme once the splash is dismissed.
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        WindowCompat.enableEdgeToEdge(window)
+        val lightSystemBars = (resources.configuration.uiMode and
+            Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = lightSystemBars
+            isAppearanceLightNavigationBars = lightSystemBars
+        }
 
         // Keep the splash until the window has laid out and the stored appearance settings
         // have been read, so a cold start never flashes a blank frame or a different theme
@@ -78,7 +91,7 @@ class MainActivity : ComponentActivity() {
             Intent(this, javaClass).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_MUTABLE
         )
-        nfcForegroundFilters = arrayOf(IntentFilter(NfcAdapter.ACTION_TAG_DISCOVERED))
+        nfcForegroundFilters = arrayOf(IntentFilter(tagDiscoveredAction))
 
         setContent {
             val theme = dataStore.themeConfig.collectAsState(initial = null).value
@@ -118,7 +131,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handleNfcIntent(intent: Intent?) {
         val action = intent?.action ?: return
-        if (action in listOf(NfcAdapter.ACTION_TAG_DISCOVERED, NfcAdapter.ACTION_TECH_DISCOVERED, NfcAdapter.ACTION_NDEF_DISCOVERED)) {
+        if (action in listOf(tagDiscoveredAction, NfcAdapter.ACTION_TECH_DISCOVERED, NfcAdapter.ACTION_NDEF_DISCOVERED)) {
             val tag = IntentCompat.getParcelableExtra(intent, NfcAdapter.EXTRA_TAG, Tag::class.java)
 
             tag?.let {
@@ -140,7 +153,7 @@ class MainActivity : ComponentActivity() {
                     nfcForegroundFilters,
                     null
                 )
-            }
+            }.ignore()
         }
 
         // Update failures prefer the in-app dialog; the notification is only
@@ -177,7 +190,7 @@ class MainActivity : ComponentActivity() {
                     // thread. Nothing here needs the result synchronously.
                     if (matched != null) lifecycleScope.launch { dataStore.saveAppLocale(matched) }
                 }
-            }
+            }.ignore()
         }
     }
 
@@ -185,8 +198,8 @@ class MainActivity : ComponentActivity() {
         super.onPause()
         UpdateDownloadService.setUiVisible(false)
 
-        runCatching { nfcAdapter?.disableForegroundDispatch(this) }
-        runCatching { nfcAdapter?.disableReaderMode(this) }
+        runCatching { nfcAdapter?.disableForegroundDispatch(this) }.ignore()
+        runCatching { nfcAdapter?.disableReaderMode(this) }.ignore()
     }
 
 }

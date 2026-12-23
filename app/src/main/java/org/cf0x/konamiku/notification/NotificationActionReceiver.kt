@@ -3,6 +3,7 @@ package org.cf0x.konamiku.notification
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import org.cf0x.konamiku.util.ignore
 
 /**
  * Notification actions with no direct HCE-F work are handled here. Actions
@@ -37,7 +38,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                             .setAction(NfcActionActivity.ACTION_DEACTIVATE_FROM_DISMISS)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     )
-                }
+                }.ignore()
             }
         }
     }

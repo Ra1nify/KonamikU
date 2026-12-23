@@ -360,7 +360,7 @@ private fun PanelRoot(
     val none = stringResource(R.string.status_none)
     Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)) {
         DetailRow(
-            active = available && !root?.version.isNullOrBlank(),
+            active = available && !root.version.isNullOrBlank(),
             label = stringResource(R.string.status_version),
             detail = root?.version ?: none
         )
@@ -392,7 +392,7 @@ private fun PanelXposed(
     onActionClick: () -> Unit
 ) {
     val xposedAvail = xposed?.active == true
-    val modeUnlocked = xposedAvail && xposed?.pmmActive == true
+    val modeUnlocked = xposedAvail && xposed.pmmActive
     val versionDetail = when {
         xposed == null || (!xposed.active && !xposed.needsRestart) ->
             stringResource(R.string.status_unavailable)
@@ -414,7 +414,7 @@ private fun PanelXposed(
             label = stringResource(R.string.status_mode_unlock),
             detail = unlockDetail
         )
-        if (xposedAvail && pmmEnabled && xposed != null) {
+        if (xposedAvail && pmmEnabled) {
             PmmRow(xposed.pmmState)
         } else {
             DetailRow(
@@ -622,7 +622,7 @@ private fun CouiStatusDetailItems(
             StatusPanel.XPOSED -> {
                 val xposed = allStatus?.xposed
                 val xposedAvail = xposed?.active == true
-                val modeUnlocked = xposedAvail && xposed?.pmmActive == true
+                val modeUnlocked = xposedAvail && xposed.pmmActive
                 val versionDetail = when {
                     xposed == null || (!xposed.active && !xposed.needsRestart) -> unavailable
                     else -> xposed.version.ifBlank { unavailable }
@@ -632,7 +632,7 @@ private fun CouiStatusDetailItems(
                     modeUnlocked -> stringResource(R.string.status_on)
                     else -> stringResource(R.string.status_off)
                 }
-                val pmmDetail = if (xposedAvail && pmmEnabled && xposed != null) {
+                val pmmDetail = if (xposedAvail && pmmEnabled) {
                     val labelRes = when (xposed.pmmState) {
                         KonamikuModule.PmmState.INSTALLED -> R.string.status_pmm_installed
                         KonamikuModule.PmmState.WAITING_NCI -> R.string.status_pmm_waiting

@@ -24,6 +24,7 @@ import org.cf0x.konamiku.nfc.EmuCard
 import org.cf0x.konamiku.notification.LiveUpdateManager
 import org.cf0x.konamiku.system.StatusDetector
 import org.cf0x.konamiku.util.LogExporter
+import org.cf0x.konamiku.util.ignore
 import org.cf0x.konamiku.util.NfcRestart
 import org.cf0x.konamiku.util.restartApp
 import org.cf0x.konamiku.xposed.XposedActivationState
@@ -175,7 +176,7 @@ class StatusViewModel(application: Application) : AndroidViewModel(application) 
             _toastEvent.emit(str(R.string.toast_nfc_enabling))
             runCatching {
                 Runtime.getRuntime().exec(arrayOf("su", "-c", "svc nfc disable; sleep 0.3; svc nfc enable")).waitFor()
-            }
+            }.ignore()
             refreshNfc()
             val enabled = NfcAdapter.getDefaultAdapter(context)?.isEnabled == true
             _toastEvent.emit(
@@ -211,7 +212,7 @@ class StatusViewModel(application: Application) : AndroidViewModel(application) 
                                 context,
                                 ComponentName(context, org.cf0x.konamiku.system.KonamikuTileService::class.java)
                             )
-                        }
+                        }.ignore()
                     }
                     else -> { /* CAPTURE_PID, DISABLE_NFC, NFC_READY, CHECK_PID — no toast needed */ }
                 }

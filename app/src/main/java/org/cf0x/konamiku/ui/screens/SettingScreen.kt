@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
+import org.cf0x.konamiku.util.ignore
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -246,7 +247,7 @@ fun SettingScreen(dataStore: AppDataStore) {
                                         Intent(Settings.ACTION_NFC_PAYMENT_SETTINGS)
                                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                     )
-                                }
+                                }.ignore()
                             }
                         )
                     },
@@ -416,8 +417,7 @@ private fun AboutCard(context: Context, title: String) {
                 Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Ra1nify/KonamikU"))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
-        }
-        Unit
+        }.ignore()
     }
 
     if (LocalDesignSystem.current == DesignSystem.COUI) {

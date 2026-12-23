@@ -18,6 +18,7 @@ import io.github.libxposed.api.XposedModuleInterface.ModuleLoadedParam
 import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
 import org.cf0x.konamiku.util.KonamikuLog as Log
 import org.cf0x.konamiku.util.LogLevel
+import org.cf0x.konamiku.util.ignore
 import org.luckypray.dexkit.DexKitBridge
 import java.io.File
 import java.lang.reflect.Method
@@ -228,7 +229,7 @@ class KonamikuModule : XposedModule() {
                     }
                 }
                 Log.i("KonamikU", "Foreground hook installed: ${method.declaringClass.name}.${method.name}")
-            }
+            }.ignore()
         }
     }
 
@@ -249,7 +250,7 @@ class KonamikuModule : XposedModule() {
                     sendHookedBroadcast(ctx, pmmState == PmmState.INSTALLED)
                     res
                 }
-            }
+            }.ignore()
         }
     }
 
@@ -481,7 +482,7 @@ class KonamikuModule : XposedModule() {
             Log.critical("KonamikU", "nativePmmHooked unavailable: ${e.message}")
             return false
         }
-        runCatching { nativeSetLogLevel(Log.current().code) }
+        runCatching { nativeSetLogLevel(Log.current().code) }.ignore()
         return true
     }
 

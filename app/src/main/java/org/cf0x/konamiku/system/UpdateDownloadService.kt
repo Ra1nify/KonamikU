@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import org.cf0x.konamiku.util.KonamikuLog as Log
+import org.cf0x.konamiku.util.ignore
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
@@ -166,7 +167,7 @@ class UpdateDownloadService : Service() {
 
             runCatching {
                 NotificationManagerCompat.from(context).notify(NOTIF_ID_FAILED, builder.build())
-            }
+            }.ignore()
         }
 
         private fun ensureChannel(context: Context) {
@@ -222,7 +223,7 @@ class UpdateDownloadService : Service() {
 
     private suspend fun run(url: String, fallbackUrl: String, version: String) {
         val dest = File(cacheDir, "update-${version.ifBlank { "latest" }}.apk")
-        runCatching { if (dest.exists()) dest.delete() }
+        runCatching { if (dest.exists()) dest.delete() }.ignore()
         if (cancelRequested) return
 
         // Failure reasons stay on the stack: a second tap on "retry" starts a
@@ -232,7 +233,7 @@ class UpdateDownloadService : Service() {
         // A cancel may land while a blocking read is unwinding. Bail out before
         // any fallback attempt or install can start.
         if (cancelRequested) {
-            runCatching { dest.delete() }
+            runCatching { dest.delete() }.ignore()
             return
         }
         if (failure != null && fallbackUrl.isNotBlank() && fallbackUrl != url) {
@@ -280,7 +281,7 @@ class UpdateDownloadService : Service() {
     /** Publishes a terminal failure and drops the foreground notification. */
     private fun fail(kind: FailureKind, url: String, dest: File) {
         if (cancelRequested) return
-        runCatching { dest.delete() }
+        runCatching { dest.delete() }.ignore()
         state.update {
             it.copy(
                 phase = Phase.FAILED,
@@ -340,7 +341,7 @@ class UpdateDownloadService : Service() {
                         // chunk instead of finishing and being installed.
                         if (cancelRequested) {
                             Log.i(TAG, "Download cancelled mid-transfer")
-                            runCatching { dest.delete() }
+                            runCatching { dest.delete() }.ignore()
                             break
                         }
                         val now = System.currentTimeMillis()
@@ -350,12 +351,12 @@ class UpdateDownloadService : Service() {
                                 "Progress stalled: ${now - lastProgressAt}ms since ${lastPercent}% " +
                                     "($written bytes)"
                             )
-                            runCatching { dest.delete() }
+                            runCatching { dest.delete() }.ignore()
                             return FailureKind.TIMEOUT
                         }
                         if (now - startedAt > TOTAL_TIMEOUT_MS) {
                             Log.e(TAG, "Overall timeout after ${TOTAL_TIMEOUT_MS}ms")
-                            runCatching { dest.delete() }
+                            runCatching { dest.delete() }.ignore()
                             return FailureKind.TIMEOUT
                         }
 
@@ -387,14 +388,14 @@ class UpdateDownloadService : Service() {
 
             if (total != null && written != total) {
                 Log.e(TAG, "Truncated: $written of $total bytes")
-                runCatching { dest.delete() }
+                runCatching { dest.delete() }.ignore()
                 return FailureKind.TIMEOUT
             }
             Log.i(TAG, "Downloaded $written bytes to ${dest.name}")
             null
         } catch (e: Exception) {
             Log.e(TAG, "Download error: ${e.javaClass.simpleName}: ${e.message}")
-            runCatching { dest.delete() }
+            runCatching { dest.delete() }.ignore()
             FailureKind.NETWORK
         } finally {
             conn?.disconnect()
@@ -418,7 +419,7 @@ class UpdateDownloadService : Service() {
     private fun updateProgress(text: String, percent: Int, indeterminate: Boolean) {
         if (cancelRequested) return
         val nm = NotificationManagerCompat.from(this)
-        runCatching { nm.notify(NOTIF_ID, buildNotification(text, percent, indeterminate)) }
+        runCatching { nm.notify(NOTIF_ID, buildNotification(text, percent, indeterminate)) }.ignore()
     }
 
     private fun buildNotification(text: String, percent: Int, indeterminate: Boolean) =

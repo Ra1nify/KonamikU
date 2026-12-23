@@ -137,7 +137,7 @@ object LogExporter {
             appendLine("hiddenApiSystemCodeValid(88B4): ${hidden?.systemCodeValid}")
             appendLine("hiddenApiNfcid2Valid(012E): ${hidden?.nfcid2Valid}")
             if (!hidden?.error.isNullOrBlank()) {
-                appendLine("hiddenApiError: ${hidden?.error}")
+                appendLine("hiddenApiError: ${hidden.error}")
             }
             appendLine("registeredServiceSystemCode: ${regSysCode ?: "null"}")
             appendLine("registeredServiceNfcid2: ${KonamikuLog.redactIdm(regNfcid2)}")

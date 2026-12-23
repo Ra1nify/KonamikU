@@ -10,6 +10,7 @@ import com.materialkolor.PaletteStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.cf0x.konamiku.R
+import org.cf0x.konamiku.util.ignore
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
@@ -126,6 +127,7 @@ class AppDataStore(private val context: Context) {
     val activeCardId: Flow<String?> = context.dataStore.data.map { it[Keys.ACTIVE_CARD_ID] }
 
     @Deprecated("Use per-card CardEmuConfig atomic flags instead")
+    @Suppress("DEPRECATION")
     val emuMode: Flow<EmuMode> = context.dataStore.data.map { p ->
         runCatching { EmuMode.valueOf(p[Keys.EMU_MODE] ?: "") }
             .getOrDefault(EmuMode.NORMAL)
@@ -240,6 +242,7 @@ class AppDataStore(private val context: Context) {
     }
 
     @Deprecated("Use per-card CardEmuConfig atomic flags instead")
+    @Suppress("DEPRECATION")
     suspend fun saveEmuMode(m: EmuMode) = context.dataStore.edit { it[Keys.EMU_MODE] = m.name }
     suspend fun saveAppLocale(l: AppLocale) = context.dataStore.edit { it[Keys.APP_LOCALE] = l.tag }
 
@@ -261,7 +264,7 @@ class AppDataStore(private val context: Context) {
                     .setPackage("com.android.nfc")
                     .putExtra("level", level.code)
             )
-        }
+        }.ignore()
     }
 
     val pmmEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.PMM_ENABLED] ?: true }
@@ -283,7 +286,7 @@ class AppDataStore(private val context: Context) {
                 android.content.Intent("org.cf0x.konamiku.ACTION_PMM_CONFIG_CHANGED")
                     .setPackage("com.android.nfc")
             )
-        }
+        }.ignore()
     }
 
     @Deprecated("Auto-detected via HiddenApiNfcChecker")

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.net.Uri
 import org.cf0x.konamiku.util.KonamikuLog as Log
+import org.cf0x.konamiku.util.ignore
 import java.io.File
 
 /**
@@ -90,10 +91,10 @@ object UpdateInstaller {
             true
         } catch (e: Exception) {
             Log.e(TAG, "Install failed: ${e.javaClass.simpleName}: ${e.message}")
-            runCatching { session?.abandon() }
+            runCatching { session?.abandon() }.ignore()
             false
         } finally {
-            runCatching { session?.close() }
+            runCatching { session?.close() }.ignore()
         }
     }
 

@@ -3,6 +3,7 @@ package org.cf0x.konamiku.ui.screens.settings
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import org.cf0x.konamiku.util.ignore
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -198,7 +199,7 @@ fun SettingsUpdateGroup(
                             Intent(Intent.ACTION_VIEW, Uri.parse(url))
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
-                    }
+                    }.ignore()
                 }
             )
         }

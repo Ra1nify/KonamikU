@@ -4,6 +4,7 @@ import android.content.Intent
 import android.nfc.cardemulation.HostNfcFService
 import android.os.Bundle
 import org.cf0x.konamiku.util.KonamikuLog as Log
+import org.cf0x.konamiku.util.ignore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -211,7 +212,7 @@ class EmuCard : HostNfcFService() {
     private fun fireScanBroadcast() {
         runCatching {
             sendBroadcast(Intent(ScanReceiver.ACTION_SCAN).setPackage(packageName))
-        }
+        }.ignore()
     }
 
     override fun onDeactivated(reason: Int) {

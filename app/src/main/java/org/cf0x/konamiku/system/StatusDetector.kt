@@ -13,6 +13,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.cf0x.konamiku.xposed.KonamikuModule
 import org.cf0x.konamiku.xposed.XposedActivationState
+import org.cf0x.konamiku.util.ignore
 import org.cf0x.konamiku.xposed.XposedState
 import java.util.concurrent.TimeUnit
 
@@ -173,7 +174,7 @@ object StatusDetector {
         val reader = Thread {
             runCatching {
                 proc.inputStream.bufferedReader().use { outputBuf.append(it.readText()) }
-            }
+            }.ignore()
         }.apply { isDaemon = true; start() }
 
         val finished = proc.waitFor(4000, TimeUnit.MILLISECONDS)

@@ -221,7 +221,7 @@ object UpdateManager {
         if (state.hasUpdate) {
             Log.i(TAG, "Update found: ${state.latestVersion}")
             if (showNotification) {
-                showUpdateNotification(context, state.latestVersion ?: "")
+                showUpdateNotification(context, state.latestVersion)
             }
             dataStore.saveUpdateLastCheck(System.currentTimeMillis())
         } else if (state.errorKind != null || state.error != null) {

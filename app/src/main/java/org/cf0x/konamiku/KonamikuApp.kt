@@ -19,6 +19,7 @@ import org.cf0x.konamiku.data.AppLocale
 import org.cf0x.konamiku.system.PmmConfigProvider
 import org.cf0x.konamiku.system.UpdateManager
 import org.cf0x.konamiku.util.applyLocale
+import org.cf0x.konamiku.util.ignore
 import org.cf0x.konamiku.xposed.KonamikuModule
 import org.cf0x.konamiku.xposed.NfcHookReceiver
 import org.cf0x.konamiku.xposed.XposedActivationState
@@ -95,7 +96,7 @@ class KonamikuApp : Application(), XposedServiceHelper.OnServiceListener {
                     PmmConfigProvider.writeLogLevel(this@KonamikuApp, stored.code)
                 }
             }
-        }
+        }.ignore()
 
         // Runtime snapshots reset here; the persisted active card does NOT.
         // HCE-F routing lives in com.android.nfc and survives our process being
@@ -120,7 +121,7 @@ class KonamikuApp : Application(), XposedServiceHelper.OnServiceListener {
                     PmmConfigProvider.writePersisted(this@KonamikuApp, stored)
                 }
             }
-        }
+        }.ignore()
 
         // Sync with system per-app language (API 33+). If the user changed it via
         // system Settings → Apps → Language, our DataStore should follow.

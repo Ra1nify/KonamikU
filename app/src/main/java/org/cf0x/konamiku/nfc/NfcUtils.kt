@@ -6,6 +6,7 @@ import android.content.Context
 import android.nfc.NfcAdapter
 import android.nfc.cardemulation.NfcFCardEmulation
 import org.cf0x.konamiku.util.KonamikuLog as Log
+import org.cf0x.konamiku.util.ignore
 import org.cf0x.konamiku.data.CardEmuConfig
 import org.cf0x.konamiku.data.EmuMode
 
@@ -64,7 +65,7 @@ fun updateHceRegistration(context: Context, idm: String, config: CardEmuConfig, 
         val activeIdm = resolveActiveIdm(idm, config)
 
         // Re-registering while enabled can be rejected, so cycle the service.
-        runCatching { host?.let { emulation.disableService(it) } }
+        runCatching { host?.let { emulation.disableService(it) } }.ignore()
 
         Log.i(
             TAG,

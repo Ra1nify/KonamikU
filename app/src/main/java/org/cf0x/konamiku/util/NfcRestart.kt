@@ -117,21 +117,21 @@ object NfcRestart {
         // 2. Kill the NFC process
         runCatching {
             Runtime.getRuntime().exec(arrayOf("su", "-c", "pkill -f com.android.nfc")).waitFor()
-        }
+        }.ignore()
         onStep(Step.KILL_PROCESS, oldPid, null)
         delay(500)
 
         // 3. Disable NFC
         runCatching {
             Runtime.getRuntime().exec(arrayOf("su", "-c", "svc nfc disable")).waitFor()
-        }
+        }.ignore()
         onStep(Step.DISABLE_NFC, oldPid, null)
         delay(500)
 
         // 4. Enable NFC
         runCatching {
             Runtime.getRuntime().exec(arrayOf("su", "-c", "svc nfc enable")).waitFor()
-        }
+        }.ignore()
         onStep(Step.ENABLE_NFC, oldPid, null)
         delay(500)
 
