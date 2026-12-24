@@ -22,10 +22,15 @@
 
 ## Screenshots
 
-<p align="center">
-  <img src="./misc/couikit_main.png" width="32%" alt="COUI-Kit main" />
-  <img src="./misc/m3_tools.png" width="32%" alt="Material 3 tools" />
-  <img src="./misc/couikit-monet_settings.png" width="32%" alt="COUI-Kit Monet Settings" />
+<p align="center" title="COUI-Kit">
+  <img src="https://github.com/user-attachments/assets/4209f453-242b-4824-9c1f-44ef37b0fcd4" width="32%" alt="cards" />
+  <img src="https://github.com/user-attachments/assets/a516f134-9792-4c39-b86a-a48435d5a16a" width="32%" alt="tools" />
+  <img src="https://github.com/user-attachments/assets/27026914-c8c3-421b-81ea-aa2a7bbc7895" width="32%" alt="Settings" />
+</p>
+<p align="center" title="M3E">
+  <img src="https://github.com/user-attachments/assets/c9eece9e-e4cd-49f1-8a6e-f869ec0daec1" width="32%" alt="cards" />
+  <img src="https://github.com/user-attachments/assets/c7b59c88-e594-4bab-aebd-8e2b2e06cb27" width="32%" alt="tools" />
+  <img src="https://github.com/user-attachments/assets/7232cac0-06f5-4fb5-978d-f15610a30da3" width="32%" alt="Settings" />
 </p>
 
 ## Features
