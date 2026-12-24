@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.net.Uri
-import android.os.UserHandle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.cf0x.konamiku.util.KonamikuLog as Log
@@ -133,7 +132,8 @@ object UpdateInstaller {
         // Quote the path for the root shell even though our cache file name is
         // fixed — the value is still interpolated into a shell command.
         val quotedPath = "'" + apk.absolutePath.replace("'", "'\\''") + "'"
-        val command = "pm install -r --user ${UserHandle.myUserId()} $quotedPath"
+        val userId = android.os.Process.myUid() / 100000
+        val command = "pm install -r --user $userId $quotedPath"
         var proc: Process? = null
         try {
             val process = ProcessBuilder("su", "-c", command)
