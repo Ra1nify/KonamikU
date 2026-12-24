@@ -45,9 +45,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FloatingActionButtonMenu
+import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -57,6 +59,10 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleFloatingActionButton
+import androidx.compose.material3.ToggleFloatingActionButtonDefaults.animateIcon
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -116,6 +122,7 @@ import org.cf0x.konamiku.ui.components.DsHexKeyboardOptions
 import org.cf0x.konamiku.ui.components.DsInputDialog
 import org.cf0x.konamiku.ui.components.DsItem
 import org.cf0x.konamiku.ui.components.DsItemPosition
+import org.cf0x.konamiku.ui.components.DsLoadingIndicator
 import org.cf0x.konamiku.ui.components.DsProgressIndicator
 import org.cf0x.konamiku.ui.components.DsScaffold
 import org.cf0x.konamiku.ui.components.DsSearchBar
@@ -139,7 +146,7 @@ import org.cf0x.konamiku.xposed.XposedState
 import java.util.UUID
 import org.cf0x.konamiku.util.KonamikuLog as Log
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MainScreen(
     dataStore: AppDataStore,
@@ -360,60 +367,107 @@ fun MainScreen(
         }
     }
 
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     DsScaffold(
+        modifier = if (!isCoui) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbarState) },
         topBar = {
             DsTopAppBar(
-                title = stringResource(R.string.app_name)
+                title = stringResource(R.string.app_name),
+                scrollBehavior = if (!isCoui) scrollBehavior else null
             )
         },
         floatingActionButton = if (showFloatingFab) {
             {
-                Column(
-                    modifier = Modifier.padding(bottom = outerBottomPadding),
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)
-                ) {
-                    AnimatedVisibility(
-                        visible = fabExpanded,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically()
+                if (!isCoui) {
+                    FloatingActionButtonMenu(
+                        modifier = Modifier.padding(bottom = outerBottomPadding),
+                        expanded = fabExpanded,
+                        button = {
+                            ToggleFloatingActionButton(
+                                checked = fabExpanded,
+                                onCheckedChange = { fabExpanded = it }
+                            ) {
+                                val icon = if (checkedProgress > 0.5f) DsIcons.close() else DsIcons.add()
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = stringResource(
+                                        if (fabExpanded) R.string.card_add_cancel else R.string.card_add_title
+                                    ),
+                                    modifier = Modifier.animateIcon({ checkedProgress })
+                                )
+                            }
+                        }
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)
+                        FloatingActionButtonMenuItem(
+                            onClick = {
+                                fabExpanded = false
+                                if (showSearchBar) {
+                                    searchQuery = ""
+                                    showSearchBar = false
+                                } else {
+                                    showSearchBar = true
+                                }
+                            },
+                            icon = { Icon(DsIcons.search(), contentDescription = null) },
+                            text = { Text(stringResource(R.string.card_search_title)) }
+                        )
+                        FloatingActionButtonMenuItem(
+                            onClick = {
+                                fabExpanded = false
+                                showDialog = true
+                            },
+                            icon = { Icon(DsIcons.add(), contentDescription = null) },
+                            text = { Text(stringResource(R.string.card_add_title)) }
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.padding(bottom = outerBottomPadding),
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)
+                    ) {
+                        AnimatedVisibility(
+                            visible = fabExpanded,
+                            enter = fadeIn() + expandVertically(),
+                            exit = fadeOut() + shrinkVertically()
                         ) {
-                            FabSecondaryAction(
-                                label = stringResource(R.string.card_search_title),
-                                icon = DsIcons.search(),
-                                onClick = {
-                                    fabExpanded = false
-                                    if (showSearchBar) {
-                                        searchQuery = ""
-                                        showSearchBar = false
-                                    } else {
-                                        showSearchBar = true
+                            Column(
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)
+                            ) {
+                                FabSecondaryAction(
+                                    label = stringResource(R.string.card_search_title),
+                                    icon = DsIcons.search(),
+                                    onClick = {
+                                        fabExpanded = false
+                                        if (showSearchBar) {
+                                            searchQuery = ""
+                                            showSearchBar = false
+                                        } else {
+                                            showSearchBar = true
+                                        }
                                     }
-                                }
-                            )
-                            FabSecondaryAction(
-                                label = stringResource(R.string.card_add_title),
-                                icon = DsIcons.add(),
-                                onClick = {
-                                    fabExpanded = false
-                                    showDialog = true
-                                }
+                                )
+                                FabSecondaryAction(
+                                    label = stringResource(R.string.card_add_title),
+                                    icon = DsIcons.add(),
+                                    onClick = {
+                                        fabExpanded = false
+                                        showDialog = true
+                                    }
+                                )
+                            }
+                        }
+                        DsFloatingActionButton(onClick = { fabExpanded = !fabExpanded }) {
+                            Icon(
+                                imageVector = if (fabExpanded) DsIcons.close() else DsIcons.add(),
+                                contentDescription = stringResource(
+                                    if (fabExpanded) R.string.card_add_cancel else R.string.card_add_title
+                                )
                             )
                         }
-                    }
-                    DsFloatingActionButton(onClick = { fabExpanded = !fabExpanded }) {
-                        Icon(
-                            imageVector = if (fabExpanded) DsIcons.close() else DsIcons.add(),
-                            contentDescription = stringResource(
-                                if (fabExpanded) R.string.card_add_cancel else R.string.card_add_title
-                            )
-                        )
                     }
                 }
             }
@@ -452,11 +506,7 @@ fun MainScreen(
                 when {
                     isLoading -> {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            if (LocalDesignSystem.current == DesignSystem.COUI) {
-                                DsProgressIndicator(progress = 0.7f)
-                            } else {
-                                CircularProgressIndicator()
-                            }
+                            DsLoadingIndicator()
                         }
                     }
                     cards.isEmpty() -> {
@@ -661,7 +711,7 @@ private fun FabSecondaryAction(
     ) {
         Surface(
             onClick = onClick,
-            shape = AppTokens.shapes.control,
+            shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 2.dp,
             shadowElevation = 2.dp
@@ -1028,7 +1078,7 @@ private fun AddCardDialog(
             label = { Text(stringResource(R.string.card_add_name_label)) },
             placeholder = { Text(stringResource(R.string.card_add_name_placeholder)) },
             lineLimits = TextFieldLineLimits.SingleLine,
-            shape = AppTokens.shapes.control,
+            shape = MaterialTheme.shapes.medium,
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -1046,7 +1096,7 @@ private fun AddCardDialog(
             inputTransformation = idmInputTransformation,
             keyboardOptions = DsHexKeyboardOptions,
             enabled = !isScanning,
-            shape = AppTokens.shapes.control,
+            shape = MaterialTheme.shapes.medium,
             isError = !isScanning && idm.isNotEmpty() && !isIdmValid,
             supportingText = {
                 when {
@@ -1088,7 +1138,7 @@ private fun AddCardDialog(
         if (isScanning) {
             FilledTonalButton(
                 onClick = scanClick,
-                shape = AppTokens.shapes.button,
+                shape = MaterialTheme.shapes.full,
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(motion.contentSize())
@@ -1106,7 +1156,7 @@ private fun AddCardDialog(
         } else {
             OutlinedButton(
                 onClick = scanClick,
-                shape = AppTokens.shapes.button,
+                shape = MaterialTheme.shapes.full,
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(motion.contentSize())
@@ -1185,7 +1235,7 @@ private fun AddCardDialog(
                     inputTransformation = spad0InputTransformation,
                     keyboardOptions = DsHexKeyboardOptions,
                     isError = !isSpad0Valid,
-                    shape = AppTokens.shapes.control,
+                    shape = MaterialTheme.shapes.medium,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = KonamikuSpacing.lg, vertical = KonamikuSpacing.sm)

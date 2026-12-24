@@ -102,7 +102,6 @@ class MainActivity : ComponentActivity() {
                 themeMode     = theme.themeMode,
                 colorSource   = theme.colorSource,
                 seedColor     = theme.presetColor,
-                isExpressive  = theme.themeExpressive,
                 paletteStyle  = theme.paletteStyle,
                 designSystem  = theme.designSystem,
                 couiColorMode = theme.couiColorMode,

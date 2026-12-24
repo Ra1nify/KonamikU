@@ -35,37 +35,46 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.CheckableDropdownMenuItem
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -166,14 +175,15 @@ import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 import com.itos.coui.topappbar.CouiTopAppBarDefaults
 import com.itos.coui.topappbar.TopAppBar as CouiTopAppBar
+import org.cf0x.konamiku.data.CouiColorMode
 import org.cf0x.konamiku.data.CouiMaterialStyle
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.ui.theme.AppTokens
 import org.cf0x.konamiku.ui.theme.DsIcons
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
+import org.cf0x.konamiku.ui.theme.LocalCouiColorMode
 import org.cf0x.konamiku.ui.theme.LocalCouiMaterialStyle
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
-import org.cf0x.konamiku.ui.theme.LocalExpressiveMode
 import kotlin.math.roundToInt
 
 val LocalOuterBottomPadding = compositionLocalOf { 0.dp }
@@ -225,7 +235,7 @@ fun DsScaffold(
     content: @Composable (PaddingValues) -> Unit
 ) {
     when (LocalDesignSystem.current) {
-        DesignSystem.MATERIAL_YOU -> {
+        DesignSystem.MATERIAL_YOU_EXPRESSIVE -> {
             Scaffold(
                 modifier = modifier,
                 topBar = topBar,
@@ -422,26 +432,27 @@ private fun CouiScaffoldBody(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DsTopAppBar(
     title: String,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
-    windowInsets: WindowInsets? = null
+    windowInsets: WindowInsets? = null,
+    scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
     when (LocalDesignSystem.current) {
-        DesignSystem.MATERIAL_YOU -> {
-            TopAppBar(
+        DesignSystem.MATERIAL_YOU_EXPRESSIVE -> {
+            LargeFlexibleTopAppBar(
                 modifier = modifier,
                 title = { Text(text = title) },
+                subtitle = subtitle?.let { sub -> { Text(text = sub) } },
                 navigationIcon = navigationIcon,
                 actions = actions,
                 windowInsets = windowInsets ?: TopAppBarDefaults.windowInsets,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+                scrollBehavior = scrollBehavior
             )
         }
         DesignSystem.COUI -> {
@@ -474,13 +485,12 @@ fun DsNavigationBar(
     leftAction: DsNavAction? = null
 ) {
     when (LocalDesignSystem.current) {
-        DesignSystem.MATERIAL_YOU -> {
-            NavigationBar(
-                modifier = modifier,
-                containerColor = MaterialTheme.colorScheme.surfaceContainer
+        DesignSystem.MATERIAL_YOU_EXPRESSIVE -> {
+            ShortNavigationBar(
+                modifier = modifier
             ) {
                 items.forEach { item ->
-                    NavigationBarItem(
+                    ShortNavigationBarItem(
                         selected = item.selected,
                         onClick = item.onClick,
                         icon = {
@@ -490,7 +500,7 @@ fun DsNavigationBar(
                             )
                         },
                         label = {
-                            Text(text = item.label, style = MaterialTheme.typography.labelMedium)
+                            Text(text = item.label)
                         }
                     )
                 }
@@ -532,6 +542,11 @@ fun DsNavigationBar(
                 },
                 selectedIndex = selectedIndex,
                 material = navMaterial,
+                selectedColor = if (LocalCouiColorMode.current == CouiColorMode.ACCENT) {
+                    CouiTheme.colorScheme.accent
+                } else {
+                    Color.Unspecified
+                },
                 leftAction = leftAction?.let { act ->
                     CouiNavigationBarAction(
                         icon = act.icon,
@@ -565,7 +580,7 @@ fun DsSwitch(
     onDragCheckedChange: ((Boolean) -> Unit)? = onCheckedChange
 ) {
     when (LocalDesignSystem.current) {
-        DesignSystem.MATERIAL_YOU -> {
+        DesignSystem.MATERIAL_YOU_EXPRESSIVE -> {
             Switch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
@@ -592,13 +607,10 @@ fun DsFloatingActionButton(
     content: @Composable () -> Unit
 ) {
     when (LocalDesignSystem.current) {
-        DesignSystem.MATERIAL_YOU -> {
+        DesignSystem.MATERIAL_YOU_EXPRESSIVE -> {
             FloatingActionButton(
                 onClick = onClick,
                 modifier = modifier,
-                shape = AppTokens.shapes.iconBadge,
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 content = content
             )
         }
@@ -645,7 +657,7 @@ fun DsText(
     maxLines: Int = Int.MAX_VALUE
 ) {
     when (LocalDesignSystem.current) {
-        DesignSystem.MATERIAL_YOU -> {
+        DesignSystem.MATERIAL_YOU_EXPRESSIVE -> {
             val style = when (kind) {
                 DsTextKind.Title -> MaterialTheme.typography.titleMedium
                 DsTextKind.Body -> MaterialTheme.typography.bodyMedium
@@ -696,7 +708,7 @@ fun DsGroup(
     content: @Composable ColumnScope.() -> Unit
 ) {
     when (LocalDesignSystem.current) {
-        DesignSystem.MATERIAL_YOU -> {
+        DesignSystem.MATERIAL_YOU_EXPRESSIVE -> {
             Column(modifier = modifier.fillMaxWidth()) {
                 if (title != null) {
                     Text(
@@ -710,11 +722,7 @@ fun DsGroup(
                     )
                 }
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = AppTokens.shapes.card,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    )
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.fillMaxWidth(), content = content)
                 }
@@ -784,56 +792,39 @@ fun DsItem(
     onClick: (() -> Unit)? = null
 ) {
     when (LocalDesignSystem.current) {
-        DesignSystem.MATERIAL_YOU -> {
-            Row(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 56.dp)
-                    .then(
-                        if (onClick != null) {
-                            Modifier.clickable(enabled = enabled, onClick = onClick)
-                        } else {
-                            Modifier
+        DesignSystem.MATERIAL_YOU_EXPRESSIVE -> {
+            val rowModifier = modifier
+                .fillMaxWidth()
+                .then(
+                    if (onClick != null) {
+                        Modifier.clickable(enabled = enabled, onClick = onClick)
+                    } else {
+                        Modifier
+                    }
+                )
+                .graphicsLayer { alpha = if (enabled) 1f else 0.38f }
+            ListItem(
+                modifier = rowModifier,
+                supportingContent = summary?.let { text -> { Text(text = text) } },
+                leadingContent = icon,
+                trailingContent = if (trailing != null || showArrow) {
+                    {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            trailing?.invoke()
+                            if (showArrow) {
+                                if (trailing != null) {
+                                    Spacer(modifier = Modifier.width(KonamikuSpacing.xs))
+                                }
+                                Icon(
+                                    imageVector = DsIcons.chevronRight(),
+                                    contentDescription = null
+                                )
+                            }
                         }
-                    )
-                    .graphicsLayer { alpha = if (enabled) 1f else 0.38f }
-                    .padding(horizontal = KonamikuSpacing.lg, vertical = KonamikuSpacing.md),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (icon != null) {
-                    Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                        icon()
                     }
-                    Spacer(modifier = Modifier.width(KonamikuSpacing.md))
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    if (summary != null) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = summary,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                if (trailing != null) {
-                    Spacer(modifier = Modifier.width(KonamikuSpacing.sm))
-                    trailing()
-                }
-                if (showArrow) {
-                    Spacer(modifier = Modifier.width(KonamikuSpacing.xs))
-                    Icon(
-                        imageVector = DsIcons.chevronRight(),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+                } else null,
+                content = { Text(text = title) }
+            )
         }
         DesignSystem.COUI -> {
             val pos = LocalDsItemPosition.current
@@ -918,7 +909,7 @@ fun DsDivider(
     startIndent: Dp = Dp.Unspecified
 ) {
     when (LocalDesignSystem.current) {
-        DesignSystem.MATERIAL_YOU -> {
+        DesignSystem.MATERIAL_YOU_EXPRESSIVE -> {
             val resolvedIndent = if (startIndent != Dp.Unspecified) {
                 startIndent
             } else if (hasLeadingIcon) {
@@ -955,7 +946,7 @@ fun DsRadioButton(
     enabled: Boolean = true
 ) {
     when (LocalDesignSystem.current) {
-        DesignSystem.MATERIAL_YOU -> {
+        DesignSystem.MATERIAL_YOU_EXPRESSIVE -> {
             RadioButton(
                 selected = selected,
                 onClick = null,
@@ -973,6 +964,7 @@ fun DsRadioButton(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DsSegmentedControl(
     items: List<String>,
@@ -982,16 +974,32 @@ fun DsSegmentedControl(
 ) {
     if (items.isEmpty()) return
     when (LocalDesignSystem.current) {
-        DesignSystem.MATERIAL_YOU -> {
-            SingleChoiceSegmentedButtonRow(modifier = modifier) {
+        DesignSystem.MATERIAL_YOU_EXPRESSIVE -> {
+            ButtonGroup(
+                overflowIndicator = {},
+                modifier = modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+            ) {
                 items.forEachIndexed { index, label ->
-                    SegmentedButton(
-                        selected = index == selectedIndex,
-                        onClick = { onSelectionChanged(index) },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = items.size)
-                    ) {
-                        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                    customItem(
+                        buttonGroupContent = {
+                            val shapes = when {
+                                items.size == 1 -> ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.MinHeight)
+                                index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                index == items.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                            }
+                            ToggleButton(
+                                checked = index == selectedIndex,
+                                onCheckedChange = { onSelectionChanged(index) },
+                                modifier = Modifier.weight(1f),
+                                shapes = shapes
+                            ) {
+                                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        },
+                        menuContent = {}
+                    )
                 }
             }
         }
@@ -1006,14 +1014,15 @@ fun DsSegmentedControl(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DsProgressIndicator(
     progress: Float,
     modifier: Modifier = Modifier
 ) {
     when (LocalDesignSystem.current) {
-        DesignSystem.MATERIAL_YOU -> {
-            CircularProgressIndicator(
+        DesignSystem.MATERIAL_YOU_EXPRESSIVE -> {
+            CircularWavyProgressIndicator(
                 progress = { progress },
                 modifier = modifier
             )
@@ -1027,6 +1036,15 @@ fun DsProgressIndicator(
                 dark = true
             )
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun DsLoadingIndicator(modifier: Modifier = Modifier) {
+    when (LocalDesignSystem.current) {
+        DesignSystem.MATERIAL_YOU_EXPRESSIVE -> LoadingIndicator(modifier = modifier)
+        DesignSystem.COUI -> DsProgressIndicator(progress = 0.7f, modifier = modifier)
     }
 }
 
@@ -1071,11 +1089,10 @@ fun DsAlertDialog(
 ) {
     if (!visible) return
     when (LocalDesignSystem.current) {
-        DesignSystem.MATERIAL_YOU -> {
+        DesignSystem.MATERIAL_YOU_EXPRESSIVE -> {
             AlertDialog(
                 onDismissRequest = onDismissRequest,
                 modifier = modifier,
-                shape = AppTokens.shapes.panel,
                 title = title?.let { { Text(it) } },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)) {
@@ -1197,11 +1214,10 @@ fun DsInputDialog(
     val state = rememberDsInputState(visible, value, onValueChange)
     val inputTransformation = rememberDsInputTransformation(inputFilter, keyboardOptions)
     when (LocalDesignSystem.current) {
-        DesignSystem.MATERIAL_YOU -> {
+        DesignSystem.MATERIAL_YOU_EXPRESSIVE -> {
             AlertDialog(
                 onDismissRequest = onDismissRequest,
                 modifier = modifier,
-                shape = AppTokens.shapes.panel,
                 title = { Text(title) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)) {
@@ -1214,7 +1230,6 @@ fun DsInputDialog(
                             lineLimits = TextFieldLineLimits.SingleLine,
                             inputTransformation = inputTransformation,
                             keyboardOptions = keyboardOptions,
-                            shape = AppTokens.shapes.control,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -1329,26 +1344,7 @@ fun DsMorphCard(
 ) {
     val motion = AppTokens.motion
     val isCoui = LocalDesignSystem.current == DesignSystem.COUI
-    val isExpressive = !isCoui && LocalExpressiveMode.current
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    val targetCorner = when {
-        isExpressive && isPressed -> (baseCorner - 8.dp).coerceAtLeast(12.dp)
-        isExpressive && isActive -> activeCorner
-        isExpressive -> baseCorner
-        else -> 12.dp
-    }
-    val cornerRadius by animateDpAsState(
-        targetValue = targetCorner,
-        animationSpec = motion.fast(),
-        label = "morph_corner"
-    )
-    val scale by animateFloatAsState(
-        targetValue = if (isExpressive && isPressed && !motion.reduceMotion) 0.98f else 1f,
-        animationSpec = motion.fast(),
-        label = "morph_scale"
-    )
     val resolvedColor = containerColor ?: if (isCoui) {
         CouiTheme.colorScheme.card
     } else {
@@ -1363,28 +1359,34 @@ fun DsMorphCard(
         animationSpec = motion.medium(),
         label = "morph_color"
     )
-    val resolvedBorder = border ?: when {
-        isCoui && isActive -> BorderStroke(1.dp, CouiTheme.colorScheme.accent.copy(alpha = 0.55f))
-        isCoui -> BorderStroke(0.5.dp, CouiTheme.colorScheme.outlineVariant)
-        isExpressive && isActive -> BorderStroke(1.25.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
-        else -> null
+    val resolvedBorder = border ?: if (isCoui) {
+        if (isActive) {
+            BorderStroke(1.dp, CouiTheme.colorScheme.accent.copy(alpha = 0.55f))
+        } else {
+            BorderStroke(0.5.dp, CouiTheme.colorScheme.outlineVariant)
+        }
+    } else {
+        null
     }
 
-    val shape = if (isCoui) CouiShape(cornerRadius) else RoundedCornerShape(cornerRadius)
+    val shape = if (isCoui) {
+        val cornerRadius by animateDpAsState(
+            targetValue = 12.dp,
+            animationSpec = motion.fast(),
+            label = "morph_corner"
+        )
+        CouiShape(cornerRadius)
+    } else {
+        MaterialTheme.shapes.large
+    }
 
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            },
+        modifier = modifier.fillMaxWidth(),
         onClick = onClick,
         interactionSource = interactionSource,
         shape = shape,
         color = animatedColor,
-        border = resolvedBorder,
-        tonalElevation = if (isActive && !isCoui && !isExpressive) 2.dp else 0.dp
+        border = resolvedBorder
     ) {
         Column(modifier = Modifier.fillMaxWidth(), content = content)
     }
@@ -1404,7 +1406,7 @@ fun DsBottomSheet(
     content: @Composable ColumnScope.() -> Unit
 ) {
     when (LocalDesignSystem.current) {
-        DesignSystem.MATERIAL_YOU -> {
+        DesignSystem.MATERIAL_YOU_EXPRESSIVE -> {
             if (!visible) return
             val sheetState = rememberBottomSheetState(
                 initialValue = SheetValue.Hidden,
@@ -1413,9 +1415,7 @@ fun DsBottomSheet(
             ModalBottomSheet(
                 onDismissRequest = onDismissRequest,
                 sheetState = sheetState,
-                modifier = modifier,
-                shape = AppTokens.shapes.panel,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                modifier = modifier
             ) {
                 Column(
                     modifier = Modifier
@@ -1503,6 +1503,7 @@ fun DsBottomSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DsChipTabRow(
     items: List<DsChipTab>,
@@ -1512,60 +1513,40 @@ fun DsChipTabRow(
 ) {
     if (items.isEmpty()) return
     when (LocalDesignSystem.current) {
-        DesignSystem.MATERIAL_YOU -> {
-            val motion = AppTokens.motion
-            val isExpressive = LocalExpressiveMode.current
-            Row(
+        DesignSystem.MATERIAL_YOU_EXPRESSIVE -> {
+            ButtonGroup(
+                overflowIndicator = {},
                 modifier = modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.xs),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
             ) {
-                items.forEach { item ->
-                    val selected = item.key == selectedKey
-                    val bgColor by animateColorAsState(
-                        targetValue = if (selected) {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                        animationSpec = motion.fast(),
-                        label = "chip_bg"
-                    )
-                    val corner by animateDpAsState(
-                        targetValue = when {
-                            isExpressive && selected -> 20.dp
-                            isExpressive -> 12.dp
-                            else -> 8.dp
-                        },
-                        animationSpec = motion.fast(),
-                        label = "chip_corner"
-                    )
-                    Surface(
-                        modifier = Modifier.weight(if (isExpressive && selected) 1.15f else 1f),
-                        onClick = { onSelected(item.key) },
-                        shape = RoundedCornerShape(corner),
-                        color = bgColor
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(
-                                horizontal = KonamikuSpacing.sm,
-                                vertical = KonamikuSpacing.sm
-                            ),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            item.icon?.let {
-                                it()
-                                Spacer(Modifier.width(6.dp))
+                items.forEachIndexed { index, item ->
+                    customItem(
+                        buttonGroupContent = {
+                            val shapes = when {
+                                items.size == 1 -> ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.MinHeight)
+                                index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                index == items.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                             }
-                            Text(
-                                text = item.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+                            ToggleButton(
+                                checked = item.key == selectedKey,
+                                onCheckedChange = { onSelected(item.key) },
+                                modifier = Modifier.weight(1f),
+                                shapes = shapes
+                            ) {
+                                item.icon?.let {
+                                    it()
+                                    Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
+                                }
+                                Text(
+                                    text = item.label,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        },
+                        menuContent = {}
+                    )
                 }
             }
         }
@@ -1643,7 +1624,7 @@ fun Modifier.couiCardLayer(): Modifier = this then CouiCardLayer
 @Composable
 fun Modifier.dsClickable(
     enabled: Boolean = true,
-    shape: Shape = AppTokens.shapes.control,
+    shape: Shape = MaterialTheme.shapes.medium,
     spotlightPreset: SpotlightPreset = SpotlightPreset.OpaqueMedium1,
     onClick: () -> Unit
 ): Modifier {
@@ -1674,6 +1655,7 @@ fun Modifier.dsClickable(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DsDropdownButton(
     options: List<String>,
@@ -1687,12 +1669,11 @@ fun DsDropdownButton(
     var expanded by remember { mutableStateOf(false) }
 
     when (LocalDesignSystem.current) {
-        DesignSystem.MATERIAL_YOU -> {
+        DesignSystem.MATERIAL_YOU_EXPRESSIVE -> {
             Box(modifier = modifier) {
                 OutlinedButton(
                     onClick = { expanded = true },
-                    enabled = enabled,
-                    shape = AppTokens.shapes.control
+                    enabled = enabled
                 ) {
                     Text(currentLabel)
                     Spacer(Modifier.width(4.dp))
@@ -1702,18 +1683,31 @@ fun DsDropdownButton(
                         modifier = Modifier.size(18.dp)
                     )
                 }
-                DropdownMenu(
+                DropdownMenuPopup(
                     expanded = expanded,
                     onDismissRequest = { expanded = false }
                 ) {
-                    options.forEachIndexed { index, label ->
-                        DropdownMenuItem(
-                            text = { Text(label) },
-                            onClick = {
-                                expanded = false
-                                onOptionSelected(index)
-                            }
-                        )
+                    DropdownMenuGroup(
+                        shapes = MenuDefaults.groupShape(index = 0, count = 1)
+                    ) {
+                        options.forEachIndexed { index, label ->
+                            val isSelected = index == selectedIndex
+                            CheckableDropdownMenuItem(
+                                checked = isSelected,
+                                onCheckedChange = {
+                                    expanded = false
+                                    onOptionSelected(index)
+                                },
+                                text = { Text(label) },
+                                shapes = MenuDefaults.itemShape(index = index, count = options.size),
+                                checkedLeadingIcon = {
+                                    Icon(
+                                        imageVector = DsIcons.check(),
+                                        contentDescription = null
+                                    )
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -1768,6 +1762,7 @@ fun DsDropdownButton(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DsSearchBar(
     query: String,
@@ -1778,10 +1773,13 @@ fun DsSearchBar(
     modifier: Modifier = Modifier
 ) {
     when (LocalDesignSystem.current) {
-        DesignSystem.MATERIAL_YOU -> {
+        DesignSystem.MATERIAL_YOU_EXPRESSIVE -> {
             val state = rememberSyncedTextFieldState(query, onQueryChange)
-            OutlinedTextField(
-                state = state,
+            val searchBarState = rememberSearchBarState()
+            SearchBarDefaults.InputField(
+                textFieldState = state,
+                searchBarState = searchBarState,
+                onSearch = {},
                 modifier = modifier.fillMaxWidth(),
                 placeholder = { Text(placeholder) },
                 leadingIcon = {
@@ -1805,9 +1803,7 @@ fun DsSearchBar(
                             contentDescription = cancelText
                         )
                     }
-                },
-                lineLimits = TextFieldLineLimits.SingleLine,
-                shape = AppTokens.shapes.card
+                }
             )
         }
         DesignSystem.COUI -> {
@@ -1846,7 +1842,7 @@ fun DsButton(
     accentColor: Color? = null
 ) {
     when (LocalDesignSystem.current) {
-        DesignSystem.MATERIAL_YOU -> {
+        DesignSystem.MATERIAL_YOU_EXPRESSIVE -> {
             val content: @Composable RowScope.() -> Unit = {
                 if (icon != null) {
                     Icon(
@@ -1863,21 +1859,18 @@ fun DsButton(
                     onClick = onClick,
                     modifier = modifier,
                     enabled = enabled,
-                    shape = AppTokens.shapes.button,
                     content = content
                 )
                 DsButtonStyle.Secondary -> FilledTonalButton(
                     onClick = onClick,
                     modifier = modifier,
                     enabled = enabled,
-                    shape = AppTokens.shapes.button,
                     content = content
                 )
                 DsButtonStyle.Text -> TextButton(
                     onClick = onClick,
                     modifier = modifier,
                     enabled = enabled,
-                    shape = AppTokens.shapes.button,
                     content = content
                 )
             }

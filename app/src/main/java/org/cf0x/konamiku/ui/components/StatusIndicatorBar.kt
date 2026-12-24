@@ -21,11 +21,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -59,7 +64,6 @@ import org.cf0x.konamiku.ui.theme.AppTokens
 import org.cf0x.konamiku.ui.theme.DsIcons
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
-import org.cf0x.konamiku.ui.theme.LocalExpressiveMode
 import org.cf0x.konamiku.ui.viewmodels.PendingAction
 import org.cf0x.konamiku.ui.viewmodels.StatusViewModel
 import org.cf0x.konamiku.xposed.KonamikuModule
@@ -68,6 +72,7 @@ import org.cf0x.konamiku.xposed.XposedState
 
 private enum class StatusPanel { HCEF, ROOT, XPOSED }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun StatusIndicatorBar(
     viewModel: StatusViewModel,
@@ -143,41 +148,53 @@ fun StatusIndicatorBar(
             modifier = modifier
                 .fillMaxWidth()
                 .padding(horizontal = KonamikuSpacing.lg, vertical = KonamikuSpacing.sm),
-            shape = AppTokens.shapes.card,
+            shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
             Column {
-                Row(
+                val entries = listOf(
+                    Triple(StatusPanel.HCEF, hcefLabel, DsIcons.hcef(true) to DsIcons.hcef(false)),
+                    Triple(StatusPanel.ROOT, rootSlotLabel, DsIcons.root(true) to DsIcons.root(false)),
+                    Triple(StatusPanel.XPOSED, xposedSlotLabel, DsIcons.xposed(true) to DsIcons.xposed(false))
+                )
+                ButtonGroup(
+                    overflowIndicator = {},
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(KonamikuSpacing.xs),
-                    horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.xs),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(KonamikuSpacing.sm),
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
                 ) {
-                    StatusSegmentSlot(
-                        label = hcefLabel,
-                        selected = expanded == StatusPanel.HCEF,
-                        activeIcon = DsIcons.hcef(true),
-                        idleIcon = DsIcons.hcef(false),
-                        onClick = { onPanelToggle(StatusPanel.HCEF) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    StatusSegmentSlot(
-                        label = rootSlotLabel,
-                        selected = expanded == StatusPanel.ROOT,
-                        activeIcon = DsIcons.root(true),
-                        idleIcon = DsIcons.root(false),
-                        onClick = { onPanelToggle(StatusPanel.ROOT) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    StatusSegmentSlot(
-                        label = xposedSlotLabel,
-                        selected = expanded == StatusPanel.XPOSED,
-                        activeIcon = DsIcons.xposed(true),
-                        idleIcon = DsIcons.xposed(false),
-                        onClick = { onPanelToggle(StatusPanel.XPOSED) },
-                        modifier = Modifier.weight(1f)
-                    )
+                    entries.forEachIndexed { index, (panel, label, icons) ->
+                        val selected = expanded == panel
+                        customItem(
+                            buttonGroupContent = {
+                                val shapes = when (index) {
+                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                }
+                                ToggleButton(
+                                    checked = selected,
+                                    onCheckedChange = { onPanelToggle(panel) },
+                                    modifier = Modifier.weight(1f),
+                                    shapes = shapes
+                                ) {
+                                    Icon(
+                                        imageVector = if (selected) icons.first else icons.second,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
+                                    Text(
+                                        text = label,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            },
+                            menuContent = {}
+                        )
+                    }
                 }
 
                 HorizontalDivider(
@@ -242,73 +259,6 @@ fun StatusIndicatorBar(
 
     val showRestartDialog by viewModel.showRestartDialog.collectAsState()
     RestartAppDialog(visible = showRestartDialog, onConfirm = { viewModel.restartApp() })
-}
-
-@Composable
-private fun StatusSegmentSlot(
-    label: String,
-    selected: Boolean,
-    activeIcon: ImageVector,
-    idleIcon: ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val motion = AppTokens.motion
-    val isExpressive = LocalExpressiveMode.current
-    val slotShape = if (isExpressive) CircleShape else RoundedCornerShape(8.dp)
-    val bgColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
-        } else {
-            Color.Transparent
-        },
-        animationSpec = motion.fast(),
-        label = "status_bg"
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.onSecondaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = motion.fast(),
-        label = "status_fg"
-    )
-    val dotColor = MaterialTheme.colorScheme.onSurfaceVariant
-
-    Row(
-        modifier = modifier
-            .height(48.dp)
-            .clip(slotShape)
-            .background(bgColor)
-            .semantics { this.selected = selected }
-            .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = KonamikuSpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = if (selected) activeIcon else idleIcon,
-            contentDescription = null,
-            tint = contentColor,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = contentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(Modifier.width(6.dp))
-        Box(
-            modifier = Modifier
-                .size(6.dp)
-                .clip(CircleShape)
-                .background(dotColor)
-        )
-    }
 }
 
 @Composable

@@ -310,7 +310,7 @@ fun ColorPickerWheel(
             ) {
                 Surface(
                     modifier        = Modifier.size(48.dp),
-                    shape           = org.cf0x.konamiku.ui.theme.AppTokens.shapes.control,
+                    shape           = MaterialTheme.shapes.medium,
                     color           = currentColor,
                     border          = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {}
@@ -321,7 +321,6 @@ fun ColorPickerWheel(
                     placeholder    = { Text("#6750A4") },
                     lineLimits     = TextFieldLineLimits.SingleLine,
                     inputTransformation = hexInputTransformation,
-                    shape          = org.cf0x.konamiku.ui.theme.AppTokens.shapes.control,
                     isError        = hexError,
                     supportingText = if (hexError) {{ Text("Invalid hex, format: #RRGGBB") }} else null,
                     textStyle      = MaterialTheme.typography.bodyLarge.merge(

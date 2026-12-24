@@ -17,7 +17,7 @@ val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "se
 enum class NavigationMode { AUTO, BOTTOM, RAIL }
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class ColorSource { MONET, PRESET, CUSTOM }
-enum class DesignSystem { MATERIAL_YOU, COUI }
+enum class DesignSystem { MATERIAL_YOU_EXPRESSIVE, COUI }
 enum class CouiColorMode { NATIVE, ACCENT }
 enum class CouiMaterialStyle { SOLID, BLUR, GLASS }
 @Deprecated("Use per-card CardEmuConfig atomic flags instead")
@@ -77,7 +77,6 @@ data class ThemeConfig(
     val themeMode: ThemeMode,
     val colorSource: ColorSource,
     val presetColor: Color,
-    val themeExpressive: Boolean,
     val paletteStyle: PaletteStyle,
     val designSystem: DesignSystem,
     val couiColorMode: CouiColorMode,
@@ -98,7 +97,6 @@ class AppDataStore(private val context: Context) {
         val DEV_OVERRIDE_012E_AVAILABLE = booleanPreferencesKey("dev_mode_override_012e_available")
         val PMM_ENABLED        = booleanPreferencesKey("pmm_enabled")
         val LOG_LEVEL          = intPreferencesKey("log_level")
-        val THEME_EXPRESSIVE   = booleanPreferencesKey("theme_expressive")
         val PALETTE_STYLE      = stringPreferencesKey("palette_style")
         val DESIGN_SYSTEM      = stringPreferencesKey("design_system")
         val COUI_COLOR_MODE    = stringPreferencesKey("coui_color_mode")
@@ -154,7 +152,6 @@ class AppDataStore(private val context: Context) {
     @Deprecated("Auto-detected via HiddenApiNfcChecker")
     val devModeForceEmu: Flow<Boolean> = context.dataStore.data.map { it[Keys.DEV_FORCE_EMU] ?: false }
     val devModeOverride012eAvailable: Flow<Boolean> = context.dataStore.data.map { it[Keys.DEV_OVERRIDE_012E_AVAILABLE] ?: false }
-    val themeExpressive: Flow<Boolean> = context.dataStore.data.map { it.themeExpressive() }
 
     val designSystem: Flow<DesignSystem> = context.dataStore.data.map { it.designSystem() }
 
@@ -173,7 +170,6 @@ class AppDataStore(private val context: Context) {
             themeMode = p.themeMode(),
             colorSource = p.colorSource(),
             presetColor = p.presetColor(),
-            themeExpressive = p.themeExpressive(),
             paletteStyle = p.paletteStyle(),
             designSystem = p.designSystem(),
             couiColorMode = p.couiColorMode(),
@@ -193,11 +189,16 @@ class AppDataStore(private val context: Context) {
 
     private fun Preferences.presetColor(): Color = Color(this[Keys.PRESET_COLOR] ?: 0xFF6750A4.toInt())
 
-    private fun Preferences.themeExpressive(): Boolean = this[Keys.THEME_EXPRESSIVE] ?: true
-
-    private fun Preferences.designSystem(): DesignSystem =
-        runCatching { DesignSystem.valueOf(this[Keys.DESIGN_SYSTEM] ?: "") }
-            .getOrDefault(DesignSystem.MATERIAL_YOU)
+    private fun Preferences.designSystem(): DesignSystem {
+        val raw = this[Keys.DESIGN_SYSTEM]
+        return runCatching { DesignSystem.valueOf(raw ?: "") }
+            .getOrElse {
+                if (raw != null) {
+                    Log.w("AppDataStore", "Unknown DESIGN_SYSTEM: $raw, falling back to MATERIAL_YOU_EXPRESSIVE")
+                }
+                DesignSystem.MATERIAL_YOU_EXPRESSIVE
+            }
+    }
 
     private fun Preferences.couiColorMode(): CouiColorMode =
         runCatching { CouiColorMode.valueOf(this[Keys.COUI_COLOR_MODE] ?: "") }
@@ -210,7 +211,7 @@ class AppDataStore(private val context: Context) {
     private fun Preferences.paletteStyle(): PaletteStyle {
         val raw = this[Keys.PALETTE_STYLE]
         val parsed = parsePaletteStyle(raw)
-        if (parsed == PaletteStyle.TonalSpot && raw != null && raw != "TonalSpot") {
+        if (parsed == PaletteStyle.Expressive && raw != null && raw != "Expressive") {
             Log.w("AppDataStore", "Unknown PALETTE_STYLE: $raw")
         }
         return parsed
@@ -296,7 +297,6 @@ class AppDataStore(private val context: Context) {
     suspend fun saveDevModeOverride012eAvailable(v: Boolean) =
         context.dataStore.edit { it[Keys.DEV_OVERRIDE_012E_AVAILABLE] = v }
 
-    suspend fun saveThemeExpressive(v: Boolean) = context.dataStore.edit { it[Keys.THEME_EXPRESSIVE] = v }
     suspend fun saveDesignSystem(d: DesignSystem) = context.dataStore.edit { it[Keys.DESIGN_SYSTEM] = d.name }
     suspend fun saveCouiColorMode(m: CouiColorMode) = context.dataStore.edit { it[Keys.COUI_COLOR_MODE] = m.name }
     suspend fun saveCouiMaterialStyle(m: CouiMaterialStyle) = context.dataStore.edit { it[Keys.COUI_MATERIAL_STYLE] = m.name }
@@ -313,7 +313,7 @@ class AppDataStore(private val context: Context) {
         "Rainbow" -> PaletteStyle.Rainbow
         "FruitSalad" -> PaletteStyle.FruitSalad
         "Content" -> PaletteStyle.Content
-        else -> PaletteStyle.TonalSpot
+        else -> PaletteStyle.Expressive
     }
 
     private fun paletteStyleKey(style: PaletteStyle): String = when (style) {
@@ -326,7 +326,7 @@ class AppDataStore(private val context: Context) {
         PaletteStyle.Rainbow -> "Rainbow"
         PaletteStyle.FruitSalad -> "FruitSalad"
         PaletteStyle.Content -> "Content"
-        else -> "TonalSpot"
+        else -> "Expressive"
     }
     suspend fun saveSetupVersion(v: Long) = context.dataStore.edit { it[Keys.SETUP_VERSION] = v }
     suspend fun saveUpdateGithubBase(v: String) = context.dataStore.edit { it[Keys.UPDATE_GITHUB_BASE] = v }

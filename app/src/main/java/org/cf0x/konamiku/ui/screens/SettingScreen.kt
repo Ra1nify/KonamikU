@@ -23,6 +23,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -110,9 +112,8 @@ fun SettingScreen(dataStore: AppDataStore) {
     var showPmmRestartDialog by remember { mutableStateOf(false) }
     var pendingPmmValue by remember { mutableStateOf(false) }
     var showNfcRestartCompleteDialog by remember { mutableStateOf(false) }
-    var isExpressive by remember { mutableStateOf(true) }
-    var paletteStyle by remember { mutableStateOf<PaletteStyle>(PaletteStyle.TonalSpot) }
-    var designSystem by remember { mutableStateOf(DesignSystem.MATERIAL_YOU) }
+    var paletteStyle by remember { mutableStateOf<PaletteStyle>(PaletteStyle.Expressive) }
+    var designSystem by remember { mutableStateOf(DesignSystem.MATERIAL_YOU_EXPRESSIVE) }
     var couiColorMode by remember { mutableStateOf(CouiColorMode.NATIVE) }
     var couiMaterialStyle by remember { mutableStateOf(CouiMaterialStyle.BLUR) }
     var showLicenses by remember { mutableStateOf(false) }
@@ -123,7 +124,6 @@ fun SettingScreen(dataStore: AppDataStore) {
         colorSource = dataStore.colorSource.first()
         savedColor = dataStore.presetColor.first()
         pmmEnabled = dataStore.pmmEnabled.first()
-        isExpressive = dataStore.themeExpressive.first()
         paletteStyle = dataStore.paletteStyle.first()
         designSystem = dataStore.designSystem.first()
         couiColorMode = dataStore.couiColorMode.first()
@@ -140,12 +140,16 @@ fun SettingScreen(dataStore: AppDataStore) {
 
     val isCoui = LocalDesignSystem.current == DesignSystem.COUI
     val outerBottomPadding = LocalOuterBottomPadding.current
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     DsScaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .then(if (!isCoui) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier),
         contentWindowInsets = WindowInsets(0),
         topBar = {
             DsTopAppBar(
-                title = stringResource(R.string.nav_settings)
+                title = stringResource(R.string.nav_settings),
+                scrollBehavior = if (!isCoui) scrollBehavior else null
             )
         }
     ) { innerPadding ->
@@ -218,11 +222,6 @@ fun SettingScreen(dataStore: AppDataStore) {
                 onPaletteStyleChange = {
                     paletteStyle = it
                     scope.launch { dataStore.savePaletteStyle(it) }
-                },
-                isExpressive = isExpressive,
-                onExpressiveChange = {
-                    isExpressive = it
-                    scope.launch { dataStore.saveThemeExpressive(it) }
                 },
                 languageItem = {
                     SettingsLanguageItem(
@@ -480,7 +479,7 @@ private fun AboutCard(context: Context, title: String) {
         SettingsSectionHeader(title)
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = AppTokens.shapes.card,
+            shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
             Row(
@@ -493,7 +492,7 @@ private fun AboutCard(context: Context, title: String) {
             ) {
                 Surface(
                     modifier = Modifier.size(60.dp),
-                    shape = AppTokens.shapes.iconBadge,
+                    shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Icon(

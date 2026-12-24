@@ -72,7 +72,7 @@
     <string name="setting_color_custom">自訂</string>
     <string name="setting_personalization">個人化</string>
     <string name="setting_design_system">設計語言</string>
-    <string name="setting_design_material_you">Material You</string>
+    <string name="setting_design_material_you">Material You Expressive</string>
     <string name="setting_design_coui">COUI-Kit</string>
     <string name="setting_coui_color_mode">COUI-Kit 模式</string>
     <string name="setting_coui_color_native">原生</string>
@@ -81,8 +81,6 @@
     <string name="setting_theme_system">跟隨系統</string>
     <string name="setting_theme_light">淺色</string>
     <string name="setting_theme_dark">深色</string>
-    <string name="setting_theme_expressive">Material You 靈動設計</string>
-    <string name="setting_theme_expressive_desc">啟用大圓角與粗體字型設計。</string>
     <string name="setting_palette_style">調色盤風格</string>
     <string name="setting_palette_style_tonalspot">Tonal Spot</string>
     <string name="setting_palette_style_neutral">Neutral</string>

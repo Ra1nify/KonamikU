@@ -63,7 +63,7 @@
     <string name="setting_color_custom">カスタム</string>
     <string name="setting_personalization">パーソナライズ</string>
     <string name="setting_design_system">デザイン言語</string>
-    <string name="setting_design_material_you">Material You</string>
+    <string name="setting_design_material_you">Material You Expressive</string>
     <string name="setting_design_coui">COUI-Kit</string>
     <string name="setting_coui_color_mode">COUI-Kit モード</string>
     <string name="setting_coui_color_native">標準</string>
@@ -72,8 +72,6 @@
     <string name="setting_theme_system">システムに従う</string>
     <string name="setting_theme_light">ライト</string>
     <string name="setting_theme_dark">ダーク</string>
-    <string name="setting_theme_expressive">Material You エクスプレッシブ</string>
-    <string name="setting_theme_expressive_desc">大きな角丸と太字のタイポグラフィを有効にします。</string>
     <string name="setting_palette_style">カラーパレットスタイル</string>
     <string name="setting_palette_style_tonalspot">Tonal Spot</string>
     <string name="setting_palette_style_neutral">Neutral</string>

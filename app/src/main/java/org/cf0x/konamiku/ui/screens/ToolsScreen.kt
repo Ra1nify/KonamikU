@@ -21,6 +21,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -64,12 +66,16 @@ private val KONAMI_ALPHA = "0123456789ABCDEFGHJKLMNPRSTUWXYZ".toSet()
 fun ToolsScreen() {
     val isCoui = LocalDesignSystem.current == DesignSystem.COUI
     val outerBottomPadding = LocalOuterBottomPadding.current
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     DsScaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .then(if (!isCoui) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier),
         contentWindowInsets = WindowInsets(0),
         topBar = {
             DsTopAppBar(
-                title = stringResource(R.string.nav_tools)
+                title = stringResource(R.string.nav_tools),
+                scrollBehavior = if (!isCoui) scrollBehavior else null
             )
         }
     ) { innerPadding ->
@@ -112,7 +118,7 @@ fun ToolsScreen() {
                 Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.sm)) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = AppTokens.shapes.card,
+                        shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.surfaceContainerLow
                     ) {
                         Column(
@@ -127,7 +133,7 @@ fun ToolsScreen() {
                             ) {
                                 Surface(
                                     modifier = Modifier.size(40.dp),
-                                    shape = AppTokens.shapes.iconBadge,
+                                    shape = MaterialTheme.shapes.medium,
                                     color = MaterialTheme.colorScheme.secondaryContainer
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -151,7 +157,7 @@ fun ToolsScreen() {
 
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = AppTokens.shapes.card,
+                        shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
                     ) {
                         Row(
@@ -251,7 +257,7 @@ private fun ToolsDiagnosticsPanel(isCoui: Boolean) {
     } else {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = AppTokens.shapes.card,
+            shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
             Column(

@@ -78,7 +78,6 @@ fun NfcCardItem(
 ) {
     var showDeleteDialog by remember { mutableStateOf(false) }
     val motion = AppTokens.motion
-    val shapes = AppTokens.shapes
 
     val containerColor by animateColorAsState(
         targetValue = if (isActive) {
@@ -275,7 +274,7 @@ fun NfcCardItem(
             ) {
                 Surface(
                     modifier = Modifier.size(44.dp),
-                    shape = shapes.iconBadge,
+                    shape = MaterialTheme.shapes.medium,
                     color = badgeColor
                 ) {
                     Box(contentAlignment = Alignment.Center) {

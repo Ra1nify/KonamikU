@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,7 +48,6 @@ import org.cf0x.konamiku.ui.theme.AppTokens
 import org.cf0x.konamiku.ui.theme.DsIcons
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
-import org.cf0x.konamiku.ui.theme.LocalExpressiveMode
 
 @Composable
 fun SettingsSectionHeader(title: String, modifier: Modifier = Modifier) {
@@ -65,6 +67,7 @@ fun SettingsSectionHeader(title: String, modifier: Modifier = Modifier) {
  * Grouped settings container adapting across COUI (native Group/Divider/Footer),
  * Material 3 Expressive (connected segmented surfaces), and Material 3 Standard (single unified card).
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsGroup(
     items: List<@Composable () -> Unit>,
@@ -101,40 +104,22 @@ fun SettingsGroup(
         return
     }
 
-    val shapes = AppTokens.shapes
-    val isExpressive = LocalExpressiveMode.current
     Column(modifier = modifier.fillMaxWidth()) {
         if (!title.isNullOrEmpty()) {
             SettingsSectionHeader(title = title)
         }
-        if (isExpressive) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.groupItemGap)
-            ) {
-                items.forEachIndexed { index, itemContent ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = shapes.groupItem(index, items.size),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow
-                    ) {
-                        itemContent()
-                    }
-                }
-            }
-        } else {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = shapes.card,
-                color = MaterialTheme.colorScheme.surfaceContainerLow
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    items.forEachIndexed { index, itemContent ->
-                        itemContent()
-                        if (index < items.lastIndex) {
-                            DsDivider(hasLeadingIcon = true)
-                        }
-                    }
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
+        ) {
+            items.forEachIndexed { index, itemContent ->
+                val shapes = ListItemDefaults.segmentedShapes(index = index, count = items.size)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = shapes.shape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
+                    itemContent()
                 }
             }
         }
@@ -209,50 +194,36 @@ fun SettingsActionRow(
         )
         return
     }
-    Row(
+    ListItem(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 56.dp)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.38f }
-            .padding(horizontal = KonamikuSpacing.lg, vertical = KonamikuSpacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(22.dp)
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge)
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            .graphicsLayer { alpha = if (enabled) 1f else 0.38f },
+        supportingContent = subtitle?.takeIf { it.isNotBlank() }?.let { { Text(text = it) } },
+        leadingContent = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
+        trailingContent = {
+            if (expanded != null) {
+                Icon(
+                    imageVector = DsIcons.chevronDown(),
+                    contentDescription = null,
+                    modifier = Modifier.graphicsLayer { rotationZ = arrowRotation }
+                )
+            } else {
+                Icon(
+                    imageVector = DsIcons.chevronRight(),
+                    contentDescription = null
                 )
             }
-        }
-        if (expanded != null) {
-            Icon(
-                imageVector = DsIcons.chevronDown(),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .size(20.dp)
-                    .graphicsLayer { rotationZ = arrowRotation }
-            )
-        } else {
-            Icon(
-                imageVector = DsIcons.chevronRight(),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-    }
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        content = { Text(text = title) }
+    )
 }
 
 @Composable
@@ -287,38 +258,28 @@ fun SettingsSwitchRow(
         )
         return
     }
-    Row(
+    ListItem(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 56.dp)
             .toggleable(
                 value = checked,
                 role = Role.Switch,
                 onValueChange = onCheckedChange
+            ),
+        supportingContent = subtitle?.takeIf { it.isNotBlank() }?.let { { Text(text = it) } },
+        leadingContent = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
             )
-            .padding(horizontal = KonamikuSpacing.lg, vertical = KonamikuSpacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(22.dp)
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge)
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        Spacer(Modifier.width(KonamikuSpacing.sm))
-        DsSwitch(checked = checked, onCheckedChange = null)
-    }
+        },
+        trailingContent = {
+            DsSwitch(checked = checked, onCheckedChange = null)
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        content = { Text(text = title) }
+    )
 }
 
 @Composable
@@ -353,34 +314,24 @@ fun SettingsDropdownRow(
         )
         return
     }
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 56.dp)
-            .padding(horizontal = KonamikuSpacing.lg, vertical = KonamikuSpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(22.dp)
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge)
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        DsDropdownButton(
-            options = options,
-            selectedIndex = selectedIndex,
-            onOptionSelected = onSelect
-        )
-    }
+    ListItem(
+        modifier = modifier.fillMaxWidth(),
+        supportingContent = subtitle?.takeIf { it.isNotBlank() }?.let { { Text(text = it) } },
+        leadingContent = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
+        trailingContent = {
+            DsDropdownButton(
+                options = options,
+                selectedIndex = selectedIndex,
+                onOptionSelected = onSelect
+            )
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        content = { Text(text = title) }
+    )
 }

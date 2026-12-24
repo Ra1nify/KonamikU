@@ -470,7 +470,7 @@ fun SettingsUpdateGroup(
     } else if (showResultDialog && checking) {
         AlertDialog(
             onDismissRequest = {},
-            shape = AppTokens.shapes.panel,
+            shape = MaterialTheme.shapes.extraLarge,
             title = { Text(stringResource(R.string.oobe_checking)) },
             text = {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -531,7 +531,7 @@ fun SettingsUpdateGroup(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = KonamikuSpacing.sm),
-                            shape = AppTokens.shapes.control,
+                            shape = MaterialTheme.shapes.medium,
                             color = MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {
                             Column(modifier = Modifier.padding(KonamikuSpacing.md)) {

@@ -74,8 +74,6 @@ fun SettingsAppearanceSection(
     onSaveColor: (Color) -> Unit,
     paletteStyle: PaletteStyle,
     onPaletteStyleChange: (PaletteStyle) -> Unit,
-    isExpressive: Boolean,
-    onExpressiveChange: (Boolean) -> Unit,
     languageItem: @Composable () -> Unit
 ) {
     val isCoui = designSystem == DesignSystem.COUI
@@ -175,15 +173,6 @@ fun SettingsAppearanceSection(
                 PaletteStyleItem(
                     current = paletteStyle,
                     onSelect = onPaletteStyleChange
-                )
-            }
-            add {
-                SettingsSwitchRow(
-                    icon = DsIcons.expressive(),
-                    title = stringResource(R.string.setting_theme_expressive),
-                    subtitle = stringResource(R.string.setting_theme_expressive_desc),
-                    checked = isExpressive,
-                    onCheckedChange = onExpressiveChange
                 )
             }
         }
@@ -300,7 +289,7 @@ private fun ColorSourceItem(
             ) {
                 Surface(
                     modifier = Modifier.size(28.dp),
-                    shape = AppTokens.shapes.control,
+                    shape = MaterialTheme.shapes.small,
                     color = savedColor
                 ) {}
                 Text(

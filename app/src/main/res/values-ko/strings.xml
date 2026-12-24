@@ -63,7 +63,7 @@
     <string name="setting_color_custom">사용자 지정</string>
     <string name="setting_personalization">개인 설정</string>
     <string name="setting_design_system">디자인 언어</string>
-    <string name="setting_design_material_you">Material You</string>
+    <string name="setting_design_material_you">Material You Expressive</string>
     <string name="setting_design_coui">COUI-Kit</string>
     <string name="setting_coui_color_mode">COUI-Kit 모드</string>
     <string name="setting_coui_color_native">기본</string>
@@ -72,8 +72,6 @@
     <string name="setting_theme_system">시스템 따르기</string>
     <string name="setting_theme_light">라이트</string>
     <string name="setting_theme_dark">다크</string>
-    <string name="setting_theme_expressive">Material You 익스프레시브</string>
-    <string name="setting_theme_expressive_desc">큰 모서리와 굵은 글꼴을 활성화합니다.</string>
     <string name="setting_palette_style">컬러 팔레트 스타일</string>
     <string name="setting_palette_style_tonalspot">Tonal Spot</string>
     <string name="setting_palette_style_neutral">Neutral</string>

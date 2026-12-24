@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.*
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -73,7 +74,6 @@ import org.cf0x.konamiku.ui.theme.DsIcons
 import org.cf0x.konamiku.ui.theme.DsSemanticColors
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
-import org.cf0x.konamiku.ui.theme.LocalExpressiveMode
 import org.cf0x.konamiku.ui.theme.LocalReducedMotion
 import org.cf0x.konamiku.util.applyLocale
 import org.cf0x.konamiku.xposed.NfcHookProber
@@ -215,7 +215,6 @@ fun SetupScreen(dataStore: AppDataStore) {
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val isExpressive = !isCoui && LocalExpressiveMode.current
                             val motion = AppTokens.motion
                             val activeDot = if (isCoui) CouiTheme.colorScheme.accent else MaterialTheme.colorScheme.primary
                             val idleDot = if (isCoui) CouiTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.outlineVariant
@@ -224,14 +223,13 @@ fun SetupScreen(dataStore: AppDataStore) {
                                 val dotWidth by animateDpAsState(
                                     targetValue = when {
                                         isCurrent && isCoui -> 18.dp
-                                        isCurrent && isExpressive -> 22.dp
-                                        isCurrent -> 10.dp
+                                        isCurrent -> 22.dp
                                         else -> 8.dp
                                     },
                                     animationSpec = motion.fast(),
                                     label = "oobe_dot_w"
                                 )
-                                val dotHeight = if (!isCoui && !isExpressive && isCurrent) 10.dp else 8.dp
+                                val dotHeight = 8.dp
                                 val dotColor by animateColorAsState(
                                     targetValue = if (isCurrent) activeDot else idleDot,
                                     animationSpec = motion.fast(),
@@ -402,7 +400,7 @@ private fun WelcomePage(greetings: List<Pair<AppLocale, String>>) {
         // --- App Icon ---
         Surface(
             modifier = Modifier.size(100.dp),
-            shape = if (isCoui) CouiShape(28.dp) else AppTokens.shapes.panel,
+            shape = if (isCoui) CouiShape(28.dp) else MaterialTheme.shapes.extraLarge,
             color = if (isCoui) CouiTheme.colorScheme.accent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.primaryContainer
         ) {
             Icon(
@@ -488,6 +486,7 @@ private fun WelcomePage(greetings: List<Pair<AppLocale, String>>) {
 
 // --- Page 2: Language Selection ---
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LanguagePage(
     systemLocked: Boolean,
@@ -497,7 +496,6 @@ private fun LanguagePage(
     effectiveLocale: AppLocale?
 ) {
     val isCoui = LocalDesignSystem.current == DesignSystem.COUI
-    val isExpressive = !isCoui && LocalExpressiveMode.current
     val currentAppLocale by dataStore.appLocale.collectAsState(initial = AppLocale.EN_US)
     val selected = currentSelection ?: currentAppLocale
 
@@ -522,7 +520,7 @@ private fun LanguagePage(
             } else {
                 Surface(
                     color = MaterialTheme.colorScheme.tertiaryContainer,
-                    shape = AppTokens.shapes.card,
+                    shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -554,15 +552,15 @@ private fun LanguagePage(
                     }
                 }
             }
-        } else if (isExpressive) {
+        } else {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.groupItemGap)
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
             ) {
                 options.forEachIndexed { index, (label, value) ->
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = AppTokens.shapes.groupItem(index, options.size),
+                        shape = ListItemDefaults.segmentedShapes(index = index, count = options.size).shape,
                         color = if (selected == value) {
                             MaterialTheme.colorScheme.primaryContainer
                         } else {
@@ -586,34 +584,6 @@ private fun LanguagePage(
                     }
                 }
             }
-        } else {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = AppTokens.shapes.card,
-                color = MaterialTheme.colorScheme.surfaceContainerLow
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    options.forEachIndexed { index, (label, value) ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(role = Role.RadioButton) { onSelect(value) }
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            DsRadioButton(selected = selected == value)
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                        }
-                        if (index < options.lastIndex) {
-                            DsDivider()
-                        }
-                    }
-                }
-            }
         }
     }
 }
@@ -626,8 +596,7 @@ private fun PersonalizationPage(
     effectiveLocale: AppLocale?
 ) {
     val scope = rememberCoroutineScope()
-    val designSystem by dataStore.designSystem.collectAsState(initial = DesignSystem.MATERIAL_YOU)
-    val isExpressive by dataStore.themeExpressive.collectAsState(initial = true)
+    val designSystem by dataStore.designSystem.collectAsState(initial = DesignSystem.MATERIAL_YOU_EXPRESSIVE)
     val colorSource by dataStore.colorSource.collectAsState(initial = ColorSource.MONET)
     val savedColor by dataStore.presetColor.collectAsState(initial = Color(0xFF6750A4))
     val couiColorMode by dataStore.couiColorMode.collectAsState(initial = CouiColorMode.NATIVE)
@@ -649,7 +618,7 @@ private fun PersonalizationPage(
 
         DsGroup(title = localizedString(effectiveLocale, R.string.setting_design_system)) {
             val designOptions = listOf(
-                localizedString(effectiveLocale, R.string.setting_design_material_you) to DesignSystem.MATERIAL_YOU,
+                localizedString(effectiveLocale, R.string.setting_design_material_you) to DesignSystem.MATERIAL_YOU_EXPRESSIVE,
                 localizedString(effectiveLocale, R.string.setting_design_coui) to DesignSystem.COUI
             )
             designOptions.forEachIndexed { idx, (label, value) ->
@@ -774,27 +743,6 @@ private fun PersonalizationPage(
                 }
             }
         } else {
-            DsGroup {
-                DsItem(
-                    title = localizedString(effectiveLocale, R.string.setting_theme_expressive),
-                    summary = localizedString(effectiveLocale, R.string.setting_theme_expressive_desc),
-                    icon = {
-                        Icon(
-                            imageVector = DsIcons.expressive(),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    },
-                    trailing = {
-                        DsSwitch(
-                            checked = isExpressive,
-                            onCheckedChange = null
-                        )
-                    },
-                    onClick = { scope.launch { dataStore.saveThemeExpressive(!isExpressive) } }
-                )
-            }
-
             DsGroup(title = localizedString(effectiveLocale, R.string.setting_color_source)) {
                 val sources = listOf(
                     localizedString(effectiveLocale, R.string.setting_color_system) to ColorSource.MONET,
@@ -864,11 +812,11 @@ private fun PersonalizationPage(
 
 // --- Page 4: Status Check ---
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun StatusPage(effectiveLocale: AppLocale?) {
     val context = LocalContext.current
     val isCoui = LocalDesignSystem.current == DesignSystem.COUI
-    val isExpressive = !isCoui && LocalExpressiveMode.current
 
     // Hardware status: synchronous fetch
     val hardware = remember { StatusDetector.detectHardware(context) }
@@ -993,13 +941,13 @@ private fun StatusPage(effectiveLocale: AppLocale?) {
                     }
                 }
             }
-        } else if (isExpressive) {
-            Column(verticalArrangement = Arrangement.spacedBy(KonamikuSpacing.groupItemGap)) {
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                 items.forEachIndexed { index, (icon, label, statusPair) ->
                     val (ok, detail) = statusPair
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = AppTokens.shapes.groupItem(index, items.size),
+                        shape = ListItemDefaults.segmentedShapes(index = index, count = items.size).shape,
                         color = MaterialTheme.colorScheme.surfaceContainerLow
                     ) {
                         StatusCheckRowContent(
@@ -1008,27 +956,6 @@ private fun StatusPage(effectiveLocale: AppLocale?) {
                             ok = ok,
                             detail = detail
                         )
-                    }
-                }
-            }
-        } else {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = AppTokens.shapes.card,
-                color = MaterialTheme.colorScheme.surfaceContainerLow
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    items.forEachIndexed { index, (icon, label, statusPair) ->
-                        val (ok, detail) = statusPair
-                        StatusCheckRowContent(
-                            icon = icon,
-                            label = label,
-                            ok = ok,
-                            detail = detail
-                        )
-                        if (index < items.lastIndex) {
-                            DsDivider(hasLeadingIcon = true)
-                        }
                     }
                 }
             }
@@ -1093,7 +1020,7 @@ private fun FinishPage(visible: Boolean, effectiveLocale: AppLocale?) {
     ) {
         Surface(
             modifier = Modifier.size(120.dp),
-            shape = if (isCoui) CouiShape(32.dp) else AppTokens.shapes.panel,
+            shape = if (isCoui) CouiShape(32.dp) else MaterialTheme.shapes.extraLarge,
             color = if (isCoui) CouiTheme.colorScheme.controlAccent else MaterialTheme.colorScheme.primary
         ) {
             Icon(

@@ -412,7 +412,6 @@ private fun FieldItem(
         state = state,
         readOnly = !isSource,
         label = { Text(field.label) },
-        shape = AppTokens.shapes.control,
         placeholder = {
             Text(
                 text = field.placeholder,

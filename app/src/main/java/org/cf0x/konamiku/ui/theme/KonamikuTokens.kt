@@ -99,7 +99,6 @@ val LocalKonamikuTokens = staticCompositionLocalOf<KonamikuTokens> {
     error("KonamikuTokens not provided")
 }
 
-val LocalExpressiveMode = staticCompositionLocalOf { true }
 val LocalReducedMotion = staticCompositionLocalOf { false }
 
 /** Convenience accessor for active theme tokens. */

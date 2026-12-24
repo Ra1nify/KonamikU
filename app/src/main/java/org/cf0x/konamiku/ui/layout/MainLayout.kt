@@ -26,11 +26,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.WideNavigationRail
+import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -89,6 +90,7 @@ import org.cf0x.konamiku.ui.theme.KonamikuSpacing
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import org.cf0x.konamiku.ui.viewmodels.StatusViewModel
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @SuppressLint("ConfigurationScreenWidthHeight")
 @Composable
 fun MainLayout(
@@ -207,8 +209,7 @@ fun MainLayout(
                         }
                     )
                 } else {
-                    NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    WideNavigationRail(
                         header = { Spacer(Modifier.height(KonamikuSpacing.sm)) }
                     ) {
                         navDestinations.forEach { screen ->
@@ -221,7 +222,8 @@ fun MainLayout(
                                 Screen.Settings -> DsIcons.navSettings(isSelected)
                                 else -> if (isSelected) screen.selectedIcon else screen.unselectedIcon
                             }
-                            NavigationRailItem(
+                            WideNavigationRailItem(
+                                railExpanded = false,
                                 selected = isSelected,
                                 onClick = { navigate(screen) },
                                 icon = {
