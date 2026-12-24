@@ -25,8 +25,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -102,6 +103,7 @@ private fun updateErrorMessages(): Map<UpdateFailure?, String> = mapOf(
     null to stringResource(R.string.setting_update_err_network)
 )
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsUpdateGroup(
     dataStore: AppDataStore,
@@ -185,7 +187,7 @@ fun SettingsUpdateGroup(
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             )
         } else {
-            LinearProgressIndicator(
+            LinearWavyProgressIndicator(
                 progress = { downloadState.percent / 100f },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -473,7 +475,7 @@ fun SettingsUpdateGroup(
             shape = MaterialTheme.shapes.extraLarge,
             title = { Text(stringResource(R.string.oobe_checking)) },
             text = {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
             },
             confirmButton = {},
             dismissButton = {}

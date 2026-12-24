@@ -154,7 +154,7 @@ fun MainLayout(
             Screen.Main -> DsIcons.navCards(true) to DsIcons.navCards(false)
             Screen.Tools -> DsIcons.navTools(true) to DsIcons.navTools(false)
             Screen.Settings -> DsIcons.navSettings(true) to DsIcons.navSettings(false)
-            else -> screen.selectedIcon to screen.unselectedIcon
+            else -> DsIcons.navCards(true) to DsIcons.navCards(false)
         }
         DsNavItem(
             label = label,
@@ -220,7 +220,7 @@ fun MainLayout(
                                 Screen.Main -> DsIcons.navCards(isSelected)
                                 Screen.Tools -> DsIcons.navTools(isSelected)
                                 Screen.Settings -> DsIcons.navSettings(isSelected)
-                                else -> if (isSelected) screen.selectedIcon else screen.unselectedIcon
+                                else -> DsIcons.navCards(isSelected)
                             }
                             WideNavigationRailItem(
                                 railExpanded = false,
