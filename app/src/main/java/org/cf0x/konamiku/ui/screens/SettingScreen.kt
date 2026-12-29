@@ -48,6 +48,7 @@ import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamiccolor.ColorSpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -61,6 +62,7 @@ import org.cf0x.konamiku.data.CouiMaterialStyle
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.data.NavigationMode
 import org.cf0x.konamiku.data.ThemeMode
+import org.cf0x.konamiku.data.validatedPalettePair
 import org.cf0x.konamiku.system.StatusDetector
 import org.cf0x.konamiku.ui.components.DsAlertDialog
 import org.cf0x.konamiku.ui.components.DsGroup
@@ -113,6 +115,7 @@ fun SettingScreen(dataStore: AppDataStore) {
     var pendingPmmValue by remember { mutableStateOf(false) }
     var showNfcRestartCompleteDialog by remember { mutableStateOf(false) }
     var paletteStyle by remember { mutableStateOf<PaletteStyle>(PaletteStyle.Expressive) }
+    var paletteSpecVersion by remember { mutableStateOf(ColorSpec.SpecVersion.SPEC_2025) }
     var designSystem by remember { mutableStateOf(DesignSystem.MATERIAL_YOU_EXPRESSIVE) }
     var couiColorMode by remember { mutableStateOf(CouiColorMode.NATIVE) }
     var couiMaterialStyle by remember { mutableStateOf(CouiMaterialStyle.BLUR) }
@@ -125,6 +128,7 @@ fun SettingScreen(dataStore: AppDataStore) {
         savedColor = dataStore.presetColor.first()
         pmmEnabled = dataStore.pmmEnabled.first()
         paletteStyle = dataStore.paletteStyle.first()
+        paletteSpecVersion = dataStore.paletteSpecVersion.first()
         designSystem = dataStore.designSystem.first()
         couiColorMode = dataStore.couiColorMode.first()
         couiMaterialStyle = dataStore.couiMaterialStyle.first()
@@ -221,7 +225,16 @@ fun SettingScreen(dataStore: AppDataStore) {
                 paletteStyle = paletteStyle,
                 onPaletteStyleChange = {
                     paletteStyle = it
-                    scope.launch { dataStore.savePaletteStyle(it) }
+                    scope.launch { dataStore.savePaletteSelection(it, paletteSpecVersion) }
+                },
+                paletteSpecVersion = paletteSpecVersion,
+                onPaletteSpecChange = { spec ->
+                    val adjustedStyle = validatedPalettePair(paletteStyle, spec).first
+                    paletteSpecVersion = spec
+                    paletteStyle = adjustedStyle
+                    scope.launch {
+                        dataStore.savePaletteSelection(adjustedStyle, spec)
+                    }
                 },
                 languageItem = {
                     SettingsLanguageItem(

@@ -37,9 +37,11 @@ import com.itos.coui.theme.CouiTheme
 import com.itos.coui.theme.CouiTypography
 import com.itos.coui.theme.LocalCouiDarkTheme
 import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.material3.DynamicMaterialExpressiveTheme
 import com.materialkolor.material3.DynamicMaterialTheme
 import org.cf0x.konamiku.data.ColorSource
+import org.cf0x.konamiku.data.validatedPalettePair
 import org.cf0x.konamiku.data.CouiColorMode
 import org.cf0x.konamiku.data.CouiMaterialStyle
 import org.cf0x.konamiku.data.DesignSystem
@@ -98,6 +100,7 @@ fun KonamikuTheme(
     colorSource: ColorSource = ColorSource.PRESET,
     seedColor: Color = Color(0xFF6750A4),
     paletteStyle: PaletteStyle = PaletteStyle.Expressive,
+    paletteSpecVersion: ColorSpec.SpecVersion = ColorSpec.SpecVersion.SPEC_2025,
     designSystem: DesignSystem = DesignSystem.MATERIAL_YOU_EXPRESSIVE,
     couiColorMode: CouiColorMode = CouiColorMode.NATIVE,
     couiMaterialStyle: CouiMaterialStyle = CouiMaterialStyle.BLUR,
@@ -138,6 +141,12 @@ fun KonamikuTheme(
         }
     }
 
+    val effectivePalette = remember(paletteStyle, paletteSpecVersion) {
+        validatedPalettePair(paletteStyle, paletteSpecVersion)
+    }
+    val effectivePaletteStyle = effectivePalette.first
+    val effectivePaletteSpecVersion = effectivePalette.second
+
     val isCoui = designSystem == DesignSystem.COUI
     val tokens = remember(isCoui, reduceMotion) {
         buildKonamikuTokens(isExpressive = !isCoui, reduceMotion = reduceMotion)
@@ -166,7 +175,8 @@ fun KonamikuTheme(
                     motionScheme = motionScheme,
                     isDark = isDark,
                     animate = !reduceMotion,
-                    style = paletteStyle
+                    style = effectivePaletteStyle,
+                    specVersion = effectivePaletteSpecVersion
                 ) {
                     Surface(color = MaterialTheme.colorScheme.surface) {
                         movableContent()
@@ -214,7 +224,8 @@ fun KonamikuTheme(
                             seedColor = effectiveSeed,
                             isDark = isDark,
                             animate = !reduceMotion,
-                            style = paletteStyle,
+                            style = effectivePaletteStyle,
+                            specVersion = effectivePaletteSpecVersion,
                             typography = typography,
                             shapes = tokens.shapes.materialShapes
                         ) {

@@ -80,6 +80,13 @@
     <string name="setting_palette_style_monochrome">Monochrome</string>
     <string name="setting_palette_style_fidelity">Fidélité</string>
     <string name="setting_palette_style_rainbow">Arc-en-ciel</string>
+    <string name="setting_palette_style_cmf" translatable="false">CMF (2026)</string>
+    <string name="setting_palette_spec">Spécification des couleurs</string>
+    <string name="setting_palette_spec_2021" translatable="false">SPEC_2021</string>
+    <string name="setting_palette_spec_2025" translatable="false">SPEC_2025</string>
+    <string name="setting_palette_spec_2026" translatable="false">SPEC_2026</string>
+    <string name="setting_palette_style_fruitsalad" translatable="false">Fruit Salad</string>
+    <string name="setting_palette_style_content" translatable="false">Content</string>
     <string name="setting_nfc_default">Appli de paiement par défaut</string>
     <string name="setting_nfc_default_desc">Gérer l\'application qui gère les paiements NFC standard.</string>
     <string name="status_xposed_needs_restart">Module actif — redémarrez le processus NFC pour appliquer.</string>

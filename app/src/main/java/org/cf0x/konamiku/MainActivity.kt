@@ -103,6 +103,7 @@ class MainActivity : ComponentActivity() {
                 colorSource   = theme.colorSource,
                 seedColor     = theme.presetColor,
                 paletteStyle  = theme.paletteStyle,
+                paletteSpecVersion = theme.paletteSpecVersion,
                 designSystem  = theme.designSystem,
                 couiColorMode = theme.couiColorMode,
                 couiMaterialStyle = theme.couiMaterialStyle,

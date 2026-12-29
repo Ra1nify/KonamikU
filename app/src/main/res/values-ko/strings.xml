@@ -80,6 +80,13 @@
     <string name="setting_palette_style_monochrome">Monochrome</string>
     <string name="setting_palette_style_fidelity">Fidelity</string>
     <string name="setting_palette_style_rainbow">Rainbow</string>
+    <string name="setting_palette_style_cmf" translatable="false">CMF (2026)</string>
+    <string name="setting_palette_spec">컬러 스펙</string>
+    <string name="setting_palette_spec_2021" translatable="false">SPEC_2021</string>
+    <string name="setting_palette_spec_2025" translatable="false">SPEC_2025</string>
+    <string name="setting_palette_spec_2026" translatable="false">SPEC_2026</string>
+    <string name="setting_palette_style_fruitsalad" translatable="false">Fruit Salad</string>
+    <string name="setting_palette_style_content" translatable="false">Content</string>
     <string name="setting_nfc_default">기본 결제 앱</string>
     <string name="setting_nfc_default_desc">표준 NFC 결제를 처리할 앱을 관리합니다.</string>
     <string name="status_xposed_needs_restart">모듈 활성화 — NFC 프로세스를 재시작하세요.</string>

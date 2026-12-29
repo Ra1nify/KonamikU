@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamiccolor.ColorSpec
 import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.ColorSource
 import org.cf0x.konamiku.data.CouiColorMode
@@ -41,6 +42,8 @@ import org.cf0x.konamiku.data.CouiMaterialStyle
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.data.NavigationMode
 import org.cf0x.konamiku.data.ThemeMode
+import org.cf0x.konamiku.data.paletteStylesForSpec
+import org.cf0x.konamiku.data.validatedPalettePair
 import org.cf0x.konamiku.ui.components.ColorPickerWheel
 import org.cf0x.konamiku.ui.components.DsBottomSheet
 import org.cf0x.konamiku.ui.components.DsButton
@@ -74,6 +77,8 @@ fun SettingsAppearanceSection(
     onSaveColor: (Color) -> Unit,
     paletteStyle: PaletteStyle,
     onPaletteStyleChange: (PaletteStyle) -> Unit,
+    paletteSpecVersion: ColorSpec.SpecVersion,
+    onPaletteSpecChange: (ColorSpec.SpecVersion) -> Unit,
     languageItem: @Composable () -> Unit
 ) {
     val isCoui = designSystem == DesignSystem.COUI
@@ -153,8 +158,15 @@ fun SettingsAppearanceSection(
             }
             if (couiColorMode == CouiColorMode.ACCENT) {
                 add {
+                    PaletteSpecItem(
+                        current = paletteSpecVersion,
+                        onSelect = onPaletteSpecChange
+                    )
+                }
+                add {
                     PaletteStyleItem(
                         current = paletteStyle,
+                        specVersion = paletteSpecVersion,
                         onSelect = onPaletteStyleChange
                     )
                 }
@@ -170,8 +182,15 @@ fun SettingsAppearanceSection(
                 )
             }
             add {
+                PaletteSpecItem(
+                    current = paletteSpecVersion,
+                    onSelect = onPaletteSpecChange
+                )
+            }
+            add {
                 PaletteStyleItem(
                     current = paletteStyle,
+                    specVersion = paletteSpecVersion,
                     onSelect = onPaletteStyleChange
                 )
             }
@@ -334,22 +353,61 @@ private fun ColorSourceItem(
 }
 
 @Composable
-private fun PaletteStyleItem(current: PaletteStyle, onSelect: (PaletteStyle) -> Unit) {
+private fun PaletteSpecItem(
+    current: ColorSpec.SpecVersion,
+    onSelect: (ColorSpec.SpecVersion) -> Unit
+) {
+    val options = listOf(
+        ColorSpec.SpecVersion.SPEC_2021 to stringResource(R.string.setting_palette_spec_2021),
+        ColorSpec.SpecVersion.SPEC_2025 to stringResource(R.string.setting_palette_spec_2025),
+        ColorSpec.SpecVersion.SPEC_2026 to stringResource(R.string.setting_palette_spec_2026)
+    )
+    val selectedIndex = options.indexOfFirst { it.first == current }.coerceAtLeast(0)
+    SettingsDropdownRow(
+        icon = DsIcons.colorize(),
+        title = stringResource(R.string.setting_palette_spec),
+        options = options.map { it.second },
+        selectedIndex = selectedIndex,
+        onSelect = { idx -> options.getOrNull(idx)?.first?.let(onSelect) }
+    )
+}
+
+@Composable
+private fun paletteStyleLabel(style: PaletteStyle): String = when (style) {
+    PaletteStyle.TonalSpot -> stringResource(R.string.setting_palette_style_tonalspot)
+    PaletteStyle.Neutral -> stringResource(R.string.setting_palette_style_neutral)
+    PaletteStyle.Vibrant -> stringResource(R.string.setting_palette_style_vibrant)
+    PaletteStyle.Expressive -> stringResource(R.string.setting_palette_style_expressive)
+    PaletteStyle.Rainbow -> stringResource(R.string.setting_palette_style_rainbow)
+    PaletteStyle.FruitSalad -> stringResource(R.string.setting_palette_style_fruitsalad)
+    PaletteStyle.Monochrome -> stringResource(R.string.setting_palette_style_monochrome)
+    PaletteStyle.Fidelity -> stringResource(R.string.setting_palette_style_fidelity)
+    PaletteStyle.Content -> stringResource(R.string.setting_palette_style_content)
+    is PaletteStyle.Cmf -> stringResource(R.string.setting_palette_style_cmf)
+    else -> style.name
+}
+
+@Composable
+private fun PaletteStyleItem(
+    current: PaletteStyle,
+    specVersion: ColorSpec.SpecVersion,
+    onSelect: (PaletteStyle) -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
     val motion = AppTokens.motion
 
-    val options = listOf(
-        PaletteStyle.TonalSpot to stringResource(R.string.setting_palette_style_tonalspot),
-        PaletteStyle.Neutral to stringResource(R.string.setting_palette_style_neutral),
-        PaletteStyle.Vibrant to stringResource(R.string.setting_palette_style_vibrant),
-        PaletteStyle.Expressive to stringResource(R.string.setting_palette_style_expressive),
-        PaletteStyle.Monochrome to stringResource(R.string.setting_palette_style_monochrome),
-        PaletteStyle.Fidelity to stringResource(R.string.setting_palette_style_fidelity),
-        PaletteStyle.Rainbow to stringResource(R.string.setting_palette_style_rainbow)
-    )
+    val options = paletteStylesForSpec(specVersion).map { style ->
+        style to paletteStyleLabel(style)
+    }
+    val validatedCurrent = validatedPalettePair(current, specVersion).first
+    val selectedStyle = if (validatedCurrent is PaletteStyle.Cmf) {
+        PaletteStyle.Cmf()
+    } else {
+        validatedCurrent
+    }
 
     if (LocalDesignSystem.current == DesignSystem.COUI) {
-        val selectedIndex = options.indexOfFirst { it.first == current }.coerceAtLeast(0)
+        val selectedIndex = options.indexOfFirst { it.first == selectedStyle }.coerceAtLeast(0)
         SettingsDropdownRow(
             icon = DsIcons.colorize(),
             title = stringResource(R.string.setting_palette_style),
@@ -364,7 +422,7 @@ private fun PaletteStyleItem(current: PaletteStyle, onSelect: (PaletteStyle) -> 
         SettingsActionRow(
             icon = DsIcons.colorize(),
             title = stringResource(R.string.setting_palette_style),
-            subtitle = if (expanded) null else options.firstOrNull { it.first == current }?.second ?: "",
+            subtitle = if (expanded) null else options.firstOrNull { it.first == selectedStyle }?.second ?: "",
             expanded = expanded,
             onClick = { expanded = !expanded }
         )
@@ -391,7 +449,7 @@ private fun PaletteStyleItem(current: PaletteStyle, onSelect: (PaletteStyle) -> 
                         horizontalArrangement = Arrangement.spacedBy(KonamikuSpacing.md)
                     ) {
                         DsRadioButton(
-                            selected = current == style
+                            selected = selectedStyle == style
                         )
                         Text(text = label, style = MaterialTheme.typography.bodyMedium)
                     }

@@ -7,6 +7,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamiccolor.ColorSpec
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.cf0x.konamiku.R
@@ -78,10 +79,42 @@ data class ThemeConfig(
     val colorSource: ColorSource,
     val presetColor: Color,
     val paletteStyle: PaletteStyle,
+    val paletteSpecVersion: ColorSpec.SpecVersion,
     val designSystem: DesignSystem,
     val couiColorMode: CouiColorMode,
     val couiMaterialStyle: CouiMaterialStyle,
 )
+
+/**
+ * Monet palette selection exposed by KonamikU: a spec version plus a style
+ * that is valid for that spec. CMF only exists under SPEC_2026, so it is the
+ * sole style offered there; the other specs offer every non-CMF style in
+ * MaterialKolor's picker order ([PaletteStyle.KnownStyles]).
+ */
+internal fun canonicalPaletteStyleForSpec(spec: ColorSpec.SpecVersion): PaletteStyle = when (spec) {
+    ColorSpec.SpecVersion.SPEC_2021 -> PaletteStyle.TonalSpot
+    ColorSpec.SpecVersion.SPEC_2025 -> PaletteStyle.Expressive
+    ColorSpec.SpecVersion.SPEC_2026 -> PaletteStyle.Cmf()
+}
+
+internal fun paletteStylesForSpec(spec: ColorSpec.SpecVersion): List<PaletteStyle> =
+    if (spec == ColorSpec.SpecVersion.SPEC_2026) {
+        listOf(PaletteStyle.Cmf())
+    } else {
+        PaletteStyle.KnownStyles.filterNot { it is PaletteStyle.Cmf }
+    }
+
+internal fun validatedPalettePair(
+    style: PaletteStyle,
+    spec: ColorSpec.SpecVersion
+): Pair<PaletteStyle, ColorSpec.SpecVersion> = when {
+    spec == ColorSpec.SpecVersion.SPEC_2026 ->
+        PaletteStyle.Cmf((style as? PaletteStyle.Cmf)?.tertiarySeedColor) to spec
+    style is PaletteStyle.Cmf ->
+        canonicalPaletteStyleForSpec(spec) to spec
+    else ->
+        style to spec
+}
 
 class AppDataStore(private val context: Context) {
 
@@ -98,6 +131,7 @@ class AppDataStore(private val context: Context) {
         val PMM_ENABLED        = booleanPreferencesKey("pmm_enabled")
         val LOG_LEVEL          = intPreferencesKey("log_level")
         val PALETTE_STYLE      = stringPreferencesKey("palette_style")
+        val PALETTE_SPEC_VERSION = stringPreferencesKey("palette_spec_version")
         val DESIGN_SYSTEM      = stringPreferencesKey("design_system")
         val COUI_COLOR_MODE    = stringPreferencesKey("coui_color_mode")
         val COUI_MATERIAL_STYLE = stringPreferencesKey("coui_material_style")
@@ -159,18 +193,23 @@ class AppDataStore(private val context: Context) {
 
     val couiMaterialStyle: Flow<CouiMaterialStyle> = context.dataStore.data.map { it.couiMaterialStyle() }
 
-    val paletteStyle: Flow<PaletteStyle> = context.dataStore.data.map { it.paletteStyle() }
+    val paletteStyle: Flow<PaletteStyle> = context.dataStore.data.map { it.palettePair().first }
+
+    val paletteSpecVersion: Flow<ColorSpec.SpecVersion> =
+        context.dataStore.data.map { it.palettePair().second }
 
     /**
      * All appearance settings from one read of the store, so the first value already holds
      * every stored setting; separate flows can deliver their first values in different frames.
      */
     val themeConfig: Flow<ThemeConfig> = context.dataStore.data.map { p ->
+        val palette = p.palettePair()
         ThemeConfig(
             themeMode = p.themeMode(),
             colorSource = p.colorSource(),
             presetColor = p.presetColor(),
-            paletteStyle = p.paletteStyle(),
+            paletteStyle = palette.first,
+            paletteSpecVersion = palette.second,
             designSystem = p.designSystem(),
             couiColorMode = p.couiColorMode(),
             couiMaterialStyle = p.couiMaterialStyle(),
@@ -208,13 +247,36 @@ class AppDataStore(private val context: Context) {
         runCatching { CouiMaterialStyle.valueOf(this[Keys.COUI_MATERIAL_STYLE] ?: "") }
             .getOrDefault(CouiMaterialStyle.BLUR)
 
-    private fun Preferences.paletteStyle(): PaletteStyle {
-        val raw = this[Keys.PALETTE_STYLE]
-        val parsed = parsePaletteStyle(raw)
-        if (parsed == PaletteStyle.Expressive && raw != null && raw != "Expressive") {
-            Log.w("AppDataStore", "Unknown PALETTE_STYLE: $raw")
+    private fun Preferences.palettePair(): Pair<PaletteStyle, ColorSpec.SpecVersion> {
+        val parsedStyle = this[Keys.PALETTE_STYLE]?.let { PaletteStyle.parseOrNull(it) }
+        val parsedSpec = this[Keys.PALETTE_SPEC_VERSION]?.let { raw ->
+            runCatching { ColorSpec.SpecVersion.valueOf(raw) }.getOrNull()
         }
-        return parsed
+        if (this[Keys.PALETTE_STYLE] != null && parsedStyle == null) {
+            Log.w("AppDataStore", "Unknown PALETTE_STYLE: ${this[Keys.PALETTE_STYLE]}")
+        }
+        if (this[Keys.PALETTE_SPEC_VERSION] != null && parsedSpec == null) {
+            Log.w("AppDataStore", "Unknown PALETTE_SPEC_VERSION: ${this[Keys.PALETTE_SPEC_VERSION]}")
+        }
+        return when {
+            parsedStyle != null && parsedSpec != null ->
+                validatedPalettePair(parsedStyle, parsedSpec)
+            parsedStyle != null ->
+                // Legacy stores only carried a style. Infer its canonical spec:
+                // TonalSpot was paired with 2021, CMF with 2026, and everything
+                // else (including the former Expressive restriction) with 2025.
+                validatedPalettePair(parsedStyle, canonicalSpecForStyle(parsedStyle))
+            parsedSpec != null ->
+                validatedPalettePair(canonicalPaletteStyleForSpec(parsedSpec), parsedSpec)
+            else ->
+                PaletteStyle.Expressive to ColorSpec.SpecVersion.SPEC_2025
+        }
+    }
+
+    private fun canonicalSpecForStyle(style: PaletteStyle): ColorSpec.SpecVersion = when (style) {
+        PaletteStyle.TonalSpot -> ColorSpec.SpecVersion.SPEC_2021
+        is PaletteStyle.Cmf -> ColorSpec.SpecVersion.SPEC_2026
+        else -> ColorSpec.SpecVersion.SPEC_2025
     }
 
     val setupVersion: Flow<Long> = context.dataStore.data.map { it[Keys.SETUP_VERSION] ?: -1L }
@@ -301,33 +363,16 @@ class AppDataStore(private val context: Context) {
     suspend fun saveCouiColorMode(m: CouiColorMode) = context.dataStore.edit { it[Keys.COUI_COLOR_MODE] = m.name }
     suspend fun saveCouiMaterialStyle(m: CouiMaterialStyle) = context.dataStore.edit { it[Keys.COUI_MATERIAL_STYLE] = m.name }
 
-    suspend fun savePaletteStyle(s: PaletteStyle) = context.dataStore.edit { it[Keys.PALETTE_STYLE] = paletteStyleKey(s) }
-
-    private fun parsePaletteStyle(raw: String?): PaletteStyle = when (raw) {
-        "TonalSpot" -> PaletteStyle.TonalSpot
-        "Neutral" -> PaletteStyle.Neutral
-        "Vibrant" -> PaletteStyle.Vibrant
-        "Expressive" -> PaletteStyle.Expressive
-        "Monochrome" -> PaletteStyle.Monochrome
-        "Fidelity" -> PaletteStyle.Fidelity
-        "Rainbow" -> PaletteStyle.Rainbow
-        "FruitSalad" -> PaletteStyle.FruitSalad
-        "Content" -> PaletteStyle.Content
-        else -> PaletteStyle.Expressive
+    suspend fun savePaletteSelection(style: PaletteStyle, spec: ColorSpec.SpecVersion) {
+        val validated = validatedPalettePair(style, spec)
+        context.dataStore.edit { prefs ->
+            prefs[Keys.PALETTE_STYLE] = paletteStyleKey(validated.first)
+            prefs[Keys.PALETTE_SPEC_VERSION] = validated.second.name
+        }
     }
 
-    private fun paletteStyleKey(style: PaletteStyle): String = when (style) {
-        PaletteStyle.TonalSpot -> "TonalSpot"
-        PaletteStyle.Neutral -> "Neutral"
-        PaletteStyle.Vibrant -> "Vibrant"
-        PaletteStyle.Expressive -> "Expressive"
-        PaletteStyle.Monochrome -> "Monochrome"
-        PaletteStyle.Fidelity -> "Fidelity"
-        PaletteStyle.Rainbow -> "Rainbow"
-        PaletteStyle.FruitSalad -> "FruitSalad"
-        PaletteStyle.Content -> "Content"
-        else -> "Expressive"
-    }
+    private fun paletteStyleKey(style: PaletteStyle): String =
+        if (style is PaletteStyle.Cmf) style.toString() else style.name
     suspend fun saveSetupVersion(v: Long) = context.dataStore.edit { it[Keys.SETUP_VERSION] = v }
     suspend fun saveUpdateGithubBase(v: String) = context.dataStore.edit { it[Keys.UPDATE_GITHUB_BASE] = v }
     suspend fun saveUpdateMirrorBase(v: String) = context.dataStore.edit { it[Keys.UPDATE_MIRROR_BASE] = v }
