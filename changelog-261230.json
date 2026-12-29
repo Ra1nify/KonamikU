@@ -1,0 +1,58 @@
+{
+  "version_name": "261230",
+  "date": "2026-12-29",
+  "previous_changelog": "https://raw.githubusercontent.com/Ra1nify/KonamikU/info/changelog-261223.json",
+  "next_changelog": null,
+  "commits": [
+    {
+      "hash": "1f7b6b17075c0d13b65d5d733f14d3dff0bd5978",
+      "title": "fix(build): clear remaining Kotlin compiler warnings",
+      "body": ""
+    },
+    {
+      "hash": "\nb1c54820c278939dd6603ef77b21d745d1ac34fd",
+      "title": "ci: require new release tag above latest release",
+      "body": ""
+    },
+    {
+      "hash": "\n43ae441623ee81f621dbd2084f0dc3ee648bfb87",
+      "title": "feat(update): add install choices, root install and SAF export",
+      "body": ""
+    },
+    {
+      "hash": "\n383d305a08b803074aaf00840e825692aaea9d34",
+      "title": "chore: drop obsolete pre-API31 compatibility notes",
+      "body": ""
+    },
+    {
+      "hash": "\nef27d995a39bda2d0e9b5d648431c62b13862517",
+      "title": "build: raise Java compatibility to 21",
+      "body": ""
+    },
+    {
+      "hash": "\nec80f424e41a511573ee112b35f1b1c46441e07c",
+      "title": "fix(update): replace hidden UserHandle.myUserId() with Process.myUid()",
+      "body": ""
+    },
+    {
+      "hash": "\n76629f715c8cbbbfad77d5097052fd4b5066e373",
+      "title": "feat(ui): migrate Material You to M3 Expressive and tint COUI Monet nav bar",
+      "body": ""
+    },
+    {
+      "hash": "\n21040f70e843fe550b284032e146642f225c9c72",
+      "title": "feat(ui): switch M3E icons to Material Symbols Rounded and drop material-icons-extended",
+      "body": ""
+    },
+    {
+      "hash": "\n4be7fe721c33d096f1133fe9fc6879fed5ca31fa",
+      "title": "Replace local images with GitHub-hosted images",
+      "body": "Updated screenshots section with new images hosted on GitHub."
+    },
+    {
+      "hash": "\n3585e21c1980b9104bc07bdd9ba9f8bfead1e85d",
+      "title": "feat(theme): add Monet color spec selection",
+      "body": ""
+    }
+  ]
+}

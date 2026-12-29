@@ -1,0 +1,43 @@
+{
+  "version_name": "260743",
+  "date": "2026-07-24",
+  "previous_changelog": "https://raw.githubusercontent.com/Ra1nify/KonamikU/info/changelog-260730.json",
+  "next_changelog": "https://raw.githubusercontent.com/Ra1nify/KonamikU/info/changelog-261212.json",
+  "commits": [
+    {
+      "hash": "1accdec5f6f6d83dc022de12d85e6762ed3a3291",
+      "title": "better logic for status bar long press",
+      "body": ""
+    },
+    {
+      "hash": "\n6946f20e7376a348e218149c810e4914723d34a6",
+      "title": "rename the hidden api",
+      "body": "hidden api is just Native_Support_Felica, e.g device sold in japan\n"
+    },
+    {
+      "hash": "\ncdf8836d2eb600f4e8b1db831661514ff5cbb8ca",
+      "title": "decoupling pmm tools to xposed long press alert",
+      "body": ""
+    },
+    {
+      "hash": "\n6750bdcb970bc6bd2fa9c981d8c8977a841c047c",
+      "title": "better pmm config",
+      "body": ""
+    },
+    {
+      "hash": "\n69a5cc0f16c9cdf5d80c12ad90c9a1a34288bbc1",
+      "title": "better language choose logic and l10n",
+      "body": ""
+    },
+    {
+      "hash": "\ne808a1b50fa4a21642cae223c97aa4e32c363b2b",
+      "title": "fix i18n",
+      "body": ""
+    },
+    {
+      "hash": "\n8d7c4cf3ce50162f90ad07f8ec94cfee1ccc06b9",
+      "title": "new icon, and add extra emulate logic",
+      "body": ""
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "version_name": "260722",
+  "date": "2026-07-03",
+  "previous_changelog": "https://raw.githubusercontent.com/Ra1nify/KonamikU/info/changelog-260710.json",
+  "next_changelog": "https://raw.githubusercontent.com/Ra1nify/KonamikU/info/changelog-260730.json",
+  "commits": [
+    {
+      "hash": "6f9eeda27639f0f172905c34eec39cbfe884f245",
+      "title": "FIX",
+      "body": ""
+    }
+  ]
+}
