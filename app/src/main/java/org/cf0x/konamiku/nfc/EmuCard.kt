@@ -94,8 +94,9 @@ class EmuCard : HostNfcFService() {
             val cmdHex = if (commandPacket.size > 1) "0x%02X".format(commandPacket[1].toInt() and 0xFF) else "?"
             NfcDiagStore.recordFrame(
                 command = cmdHex,
-                blocks = emptyList(),
-                responded = false
+                responded = false,
+                rxHex = bytesToHex(commandPacket),
+                note = "Pass-through"
             )
             Log.i("KonamikU-Event", "KM_EVENT:HCEF_RX cmd=$cmdHex responded=false")
             return null
@@ -104,18 +105,40 @@ class EmuCard : HostNfcFService() {
         // Validate packet length per FeliCa spec before indexing byte 0.
         if (commandPacket.size < 1 + 1 + 8) {
             Log.w(TAG, "Packet too short: size=${commandPacket.size}")
+            NfcDiagStore.recordFrame(
+                command = "Malformed",
+                responded = false,
+                rxHex = bytesToHex(commandPacket),
+                note = "Too short (${commandPacket.size}B)"
+            )
             return null
         }
         val declared = commandPacket[0].toInt() and 0xFF
         if (commandPacket.size != declared) {
             Log.w(TAG, "Invalid packet length: size=${commandPacket.size} declared=$declared")
+            NfcDiagStore.recordFrame(
+                command = "Malformed",
+                responded = false,
+                rxHex = bytesToHex(commandPacket),
+                note = "Len mismatch (${commandPacket.size}!=$declared)"
+            )
             return null
         }
 
-        return when (commandPacket[1].toInt() and 0xFF) {
+        return when (val cmdCode = commandPacket[1].toInt() and 0xFF) {
             0x06 -> handleRead(commandPacket)
             0x08 -> handleWrite(commandPacket)
-            else -> null
+            else -> {
+                val cmdHex = "0x%02X".format(cmdCode)
+                NfcDiagStore.recordFrame(
+                    command = "$cmdHex Unknown",
+                    responded = false,
+                    rxHex = bytesToHex(commandPacket),
+                    note = "Unsupported"
+                )
+                Log.i("KonamikU-Event", "KM_EVENT:HCEF_RX cmd=$cmdHex responded=false")
+                null
+            }
         }
     }
 
@@ -198,7 +221,15 @@ class EmuCard : HostNfcFService() {
                 for (b in blockData) { b.copyInto(r, idx); idx += 16 }
             }
 
-            NfcDiagStore.recordFrame("0x06 Read", requestedBlocks, responded = true)
+            val serviceCodes = parseFelicaServiceCodes(cmd)
+            NfcDiagStore.recordFrame(
+                command = "0x06 Read",
+                blocks = requestedBlocks,
+                responded = true,
+                serviceCodes = serviceCodes,
+                rxHex = bytesToHex(cmd),
+                txHex = bytesToHex(response)
+            )
             Log.i("KonamikU-Event", "KM_EVENT:HCEF_RX cmd=0x06 blocks=${requestedBlocks.size} responded=true")
             scannedInCurrentField = true
             fireScanBroadcast()
@@ -209,12 +240,29 @@ class EmuCard : HostNfcFService() {
     private fun handleWrite(cmd: ByteArray): ByteArray? {
         if (cmd.size < 12) return null
         val card = felicaCard ?: return null
+        val serviceCodes = parseFelicaServiceCodes(cmd)
+        val serviceCount = cmd[10].toInt() and 0xFF
+        val blockPos = 11 + serviceCount * 2
+        val blocks = if (blockPos < cmd.size) {
+            val blockCount = cmd[blockPos].toInt() and 0xFF
+            parseFelicaBlockList(cmd, blockPos + 1, blockCount).orEmpty()
+        } else {
+            emptyList()
+        }
         val resp = ByteArray(1 + 1 + 8 + 2)  // len + 0x09 + IDm + 2 status flags
         resp[0] = resp.size.toByte()
         resp[1] = 0x09
         card.activeIdmBytes.copyInto(resp, 2)
-        NfcDiagStore.recordFrame("0x08 Write", emptyList(), responded = true)
+        NfcDiagStore.recordFrame(
+            command = "0x08 Write",
+            blocks = blocks,
+            responded = true,
+            serviceCodes = serviceCodes,
+            rxHex = bytesToHex(cmd),
+            txHex = bytesToHex(resp)
+        )
         Log.i("KonamikU-Event", "KM_EVENT:HCEF_RX cmd=0x08 responded=true")
+        scannedInCurrentField = true
         return resp
     }
 
@@ -226,6 +274,7 @@ class EmuCard : HostNfcFService() {
 
     override fun onDeactivated(reason: Int) {
         Log.d(TAG, "onDeactivated reason=$reason")
+        NfcDiagStore.recordDeactivated(reason)
         if (scannedInCurrentField) {
             scannedInCurrentField = false
             serviceScope.launch {

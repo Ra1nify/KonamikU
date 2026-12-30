@@ -1,5 +1,8 @@
 package org.cf0x.konamiku.ui.screens
 
+import android.content.ClipData
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import com.itos.coui.layout.CouiPageDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -27,6 +33,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import org.cf0x.konamiku.ui.components.DsItemPosition
@@ -55,6 +66,7 @@ import org.cf0x.konamiku.ui.theme.AppTokens
 import org.cf0x.konamiku.ui.theme.DsIcons
 import org.cf0x.konamiku.ui.theme.KonamikuSpacing
 import org.cf0x.konamiku.ui.theme.LocalDesignSystem
+import org.cf0x.konamiku.ui.theme.MonospaceNumericStyle
 import org.cf0x.konamiku.util.AimeAccessCodeConverter
 import org.cf0x.konamiku.util.CardIdConverter
 
@@ -193,18 +205,30 @@ fun ToolsScreen() {
 private fun ToolsDiagnosticsPanel(isCoui: Boolean) {
     val tlvSnapshot by NfcDiagStore.tlvSnapshot.collectAsState()
     val frames by NfcDiagStore.frames.collectAsState()
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    var expandedFrameId by remember { mutableStateOf<Long?>(null) }
 
     val formatFrameSummary: (org.cf0x.konamiku.nfc.FelicaFrameDiag) -> String = { frame ->
-        val blocksText = if (frame.blocks.isEmpty()) {
-            "—"
-        } else {
-            frame.blocks.joinToString(", ") { "0x%02X".format(it) }
+        val svcPart = if (frame.serviceCodes.isEmpty()) "" else
+            " svc[${frame.serviceCodes.joinToString(",") { "0x%04X".format(it) }}]"
+        val blkPart = if (frame.blocks.isEmpty()) "" else
+            " blk[${frame.blocks.joinToString(",") { "0x%02X".format(it) }}]"
+        "${frame.timestamp} · ${frame.command}$svcPart$blkPart"
+    }
+    val formatFrameStatus: (org.cf0x.konamiku.nfc.FelicaFrameDiag) -> String = { frame ->
+        frame.note ?: if (frame.responded) "0x07/0x09 OK" else "Pass-through"
+    }
+    val copyReport: () -> Unit = {
+        val text = NfcDiagStore.formatDiagnosticReport(tlvSnapshot, frames)
+        scope.launch {
+            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("KonamikU FeliCa Diag", text)))
         }
-        "${frame.timestamp} · ${frame.command} [$blocksText]"
     }
 
+    val hasContent = tlvSnapshot != null || frames.isNotEmpty()
+
     if (isCoui) {
-        val hasContentToClear = tlvSnapshot != null || frames.isNotEmpty()
         DsGroup(title = stringResource(R.string.tools_diag_title)) {
             CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.First) {
                 DsItem(
@@ -215,21 +239,35 @@ private fun ToolsDiagnosticsPanel(isCoui: Boolean) {
             DsDivider()
             if (frames.isEmpty()) {
                 CompositionLocalProvider(
-                    LocalDsItemPosition provides if (hasContentToClear) DsItemPosition.Middle else DsItemPosition.Last
+                    LocalDsItemPosition provides if (hasContent) DsItemPosition.Middle else DsItemPosition.Last
                 ) {
                     DsItem(title = stringResource(R.string.tools_diag_frames_empty))
                 }
             } else {
                 frames.forEachIndexed { index, frame ->
-                    val pos = if (!hasContentToClear && index == frames.lastIndex) {
+                    val isExpanded = expandedFrameId == frame.id
+                    val hasPayload = !frame.rxHex.isNullOrEmpty() || !frame.txHex.isNullOrEmpty()
+                    val pos = if (!hasContent && index == frames.lastIndex) {
                         DsItemPosition.Last
                     } else {
                         DsItemPosition.Middle
                     }
+                    val detailSummary = if (isExpanded && hasPayload) {
+                        buildString {
+                            append(formatFrameStatus(frame))
+                            if (!frame.rxHex.isNullOrEmpty()) append("\nRX: ${frame.rxHex}")
+                            if (!frame.txHex.isNullOrEmpty()) append("\nTX: ${frame.txHex}")
+                        }
+                    } else {
+                        formatFrameStatus(frame)
+                    }
                     CompositionLocalProvider(LocalDsItemPosition provides pos) {
                         DsItem(
                             title = formatFrameSummary(frame),
-                            summary = if (frame.responded) "0x07/0x09 OK" else "Pass-through"
+                            summary = detailSummary,
+                            onClick = if (hasPayload) {
+                                { expandedFrameId = if (isExpanded) null else frame.id }
+                            } else null
                         )
                     }
                     if (index < frames.lastIndex) {
@@ -237,7 +275,21 @@ private fun ToolsDiagnosticsPanel(isCoui: Boolean) {
                     }
                 }
             }
-            if (hasContentToClear) {
+            if (hasContent) {
+                DsDivider()
+                CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Middle) {
+                    DsItem(
+                        title = stringResource(R.string.action_copy),
+                        icon = {
+                            Icon(
+                                imageVector = DsIcons.copy(),
+                                contentDescription = null,
+                                tint = CouiTheme.colorScheme.accent
+                            )
+                        },
+                        onClick = copyReport
+                    )
+                }
                 DsDivider()
                 CompositionLocalProvider(LocalDsItemPosition provides DsItemPosition.Last) {
                     DsItem(
@@ -249,7 +301,10 @@ private fun ToolsDiagnosticsPanel(isCoui: Boolean) {
                                 tint = CouiTheme.colorScheme.accent
                             )
                         },
-                        onClick = { NfcDiagStore.clear() }
+                        onClick = {
+                            expandedFrameId = null
+                            NfcDiagStore.clear()
+                        }
                     )
                 }
             }
@@ -275,15 +330,23 @@ private fun ToolsDiagnosticsPanel(isCoui: Boolean) {
                         text = stringResource(R.string.tools_diag_title),
                         style = MaterialTheme.typography.titleMedium
                     )
-                    if (tlvSnapshot != null || frames.isNotEmpty()) {
-                        TextButton(onClick = { NfcDiagStore.clear() }) {
-                            Text(stringResource(R.string.tools_diag_clear))
+                    if (hasContent) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = copyReport) {
+                                Text(stringResource(R.string.action_copy))
+                            }
+                            TextButton(onClick = {
+                                expandedFrameId = null
+                                NfcDiagStore.clear()
+                            }) {
+                                Text(stringResource(R.string.tools_diag_clear))
+                            }
                         }
                     }
                 }
                 Text(
                     text = "${stringResource(R.string.tools_diag_tlv_label)}: ${tlvSnapshot ?: stringResource(R.string.tools_diag_tlv_empty)}",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.merge(MonospaceNumericStyle),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (frames.isEmpty()) {
@@ -294,11 +357,53 @@ private fun ToolsDiagnosticsPanel(isCoui: Boolean) {
                     )
                 } else {
                     frames.forEach { frame ->
-                        Text(
-                            text = "${formatFrameSummary(frame)} (${if (frame.responded) "OK" else "Pass-through"})",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        val isExpanded = expandedFrameId == frame.id
+                        val hasPayload = !frame.rxHex.isNullOrEmpty() || !frame.txHex.isNullOrEmpty()
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(MaterialTheme.shapes.small)
+                                .then(
+                                    if (hasPayload) {
+                                        Modifier.clickable {
+                                            expandedFrameId = if (isExpanded) null else frame.id
+                                        }
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .padding(vertical = KonamikuSpacing.xs),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "${formatFrameSummary(frame)} (${formatFrameStatus(frame)})",
+                                style = MaterialTheme.typography.bodySmall.merge(MonospaceNumericStyle),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            AnimatedVisibility(visible = isExpanded && hasPayload) {
+                                SelectionContainer {
+                                    Column(
+                                        modifier = Modifier.padding(top = 2.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        if (!frame.rxHex.isNullOrEmpty()) {
+                                            Text(
+                                                text = "RX: ${frame.rxHex}",
+                                                style = MaterialTheme.typography.labelSmall.merge(MonospaceNumericStyle),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        if (!frame.txHex.isNullOrEmpty()) {
+                                            Text(
+                                                text = "TX: ${frame.txHex}",
+                                                style = MaterialTheme.typography.labelSmall.merge(MonospaceNumericStyle),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
