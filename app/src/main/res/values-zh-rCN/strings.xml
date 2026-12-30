@@ -355,4 +355,12 @@
     <string name="update_err_install_incompatible">更新包与此设备不兼容。</string>
     <string name="update_saved">更新包已保存，可在文件管理器中安装。</string>
     <string name="update_save_failed">保存更新包失败。</string>
+    <string name="setting_scan_haptic_title">刷卡震动反馈</string>
+    <string name="setting_scan_haptic_desc">读卡器扫描卡片时的震动波形</string>
+    <string name="setting_scan_haptic_off">禁用</string>
+    <string name="setting_scan_haptic_double_tap">清脆双击</string>
+    <string name="setting_scan_haptic_arcade_triple">三连脉冲</string>
+    <string name="setting_scan_haptic_single_click">利落单响</string>
+    <string name="setting_auto_stop_scan_title">刷卡一次后自动停止</string>
+    <string name="setting_auto_stop_scan_desc">离开读卡器后自动停用模拟（仅 FeliCa 响应模式）</string>
 </resources>

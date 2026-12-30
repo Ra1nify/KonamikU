@@ -21,6 +21,7 @@ enum class ColorSource { MONET, PRESET, CUSTOM }
 enum class DesignSystem { MATERIAL_YOU_EXPRESSIVE, COUI }
 enum class CouiColorMode { NATIVE, ACCENT }
 enum class CouiMaterialStyle { SOLID, BLUR, GLASS }
+enum class ScanHapticStyle { OFF, DOUBLE_TAP, ARCADE_TRIPLE, SINGLE_CLICK }
 enum class UpdateInterval(val millis: Long) {
     OFF(0),
     MIN_30(30 * 60 * 1000L),
@@ -146,6 +147,8 @@ class AppDataStore(private val context: Context) {
         val APP_LOCALE         = stringPreferencesKey("app_locale")
         val DEV_OVERRIDE_012E_AVAILABLE = booleanPreferencesKey("dev_mode_override_012e_available")
         val PMM_ENABLED        = booleanPreferencesKey("pmm_enabled")
+        val SCAN_HAPTIC_STYLE  = stringPreferencesKey("scan_haptic_style")
+        val AUTO_STOP_AFTER_SCAN = booleanPreferencesKey("auto_stop_after_scan")
         val LOG_LEVEL          = intPreferencesKey("log_level")
         val PALETTE_STYLE      = stringPreferencesKey("palette_style")
         val PALETTE_SPEC_VERSION = stringPreferencesKey("palette_spec_version")
@@ -363,6 +366,21 @@ class AppDataStore(private val context: Context) {
     }
 
     val pmmEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.PMM_ENABLED] ?: true }
+
+    val scanHapticStyle: Flow<ScanHapticStyle> = context.dataStore.data.map { p ->
+        val raw = p[Keys.SCAN_HAPTIC_STYLE]
+        runCatching { ScanHapticStyle.valueOf(raw ?: "") }
+            .getOrDefault(ScanHapticStyle.DOUBLE_TAP)
+    }
+
+    val autoStopAfterScan: Flow<Boolean> =
+        context.dataStore.data.map { it[Keys.AUTO_STOP_AFTER_SCAN] ?: false }
+
+    suspend fun saveScanHapticStyle(style: ScanHapticStyle) =
+        context.dataStore.edit { it[Keys.SCAN_HAPTIC_STYLE] = style.name }
+
+    suspend fun saveAutoStopAfterScan(enabled: Boolean) =
+        context.dataStore.edit { it[Keys.AUTO_STOP_AFTER_SCAN] = enabled }
 
     suspend fun savePmmEnabled(v: Boolean) {
         context.dataStore.edit { it[Keys.PMM_ENABLED] = v }

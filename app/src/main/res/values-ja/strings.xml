@@ -350,4 +350,12 @@
     <string name="update_err_install_incompatible">アップデートパッケージはこのデバイスと互換性がありません。</string>
     <string name="update_saved">アップデートパッケージを保存しました。ファイルアプリからインストールできます。</string>
     <string name="update_save_failed">アップデートパッケージの保存に失敗しました。</string>
+    <string name="setting_scan_haptic_title">スキャン時の触覚フィードバック</string>
+    <string name="setting_scan_haptic_desc">リーダー読み取り時の振動パターン</string>
+    <string name="setting_scan_haptic_off">オフ</string>
+    <string name="setting_scan_haptic_double_tap">ダブルタップ</string>
+    <string name="setting_scan_haptic_arcade_triple">3連パルス</string>
+    <string name="setting_scan_haptic_single_click">シングルクリック</string>
+    <string name="setting_auto_stop_scan_title">1回スキャン後に自動停止</string>
+    <string name="setting_auto_stop_scan_desc">リーダーから離れた後にエミュレーションを自動停止（FeliCa 応答モード）</string>
 </resources>

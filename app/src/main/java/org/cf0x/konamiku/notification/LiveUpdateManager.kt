@@ -111,7 +111,10 @@ object LiveUpdateManager {
         val channelId = if (isA15Plus) CHANNEL_ID_LIVE else CHANNEL_ID_IMPORTANT
 
         val notifyKey = listOf(channelId, title, contentText, progress).hashCode()
-        if (lastNotifyKey == notifyKey) return
+        val stillVisible = runCatching {
+            nm.activeNotifications.any { it.id == NOTIF_ID }
+        }.getOrDefault(false)
+        if (lastNotifyKey == notifyKey && stillVisible) return
         lastNotifyKey = notifyKey
 
         val tapIntent = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

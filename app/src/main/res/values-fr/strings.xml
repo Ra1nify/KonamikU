@@ -350,4 +350,12 @@
     <string name="update_err_install_incompatible">Le paquet de mise à jour est incompatible avec cet appareil.</string>
     <string name="update_saved">Paquet de mise à jour enregistré. Vous pouvez l\'installer depuis Fichiers.</string>
     <string name="update_save_failed">Impossible d\'enregistrer le paquet de mise à jour.</string>
+    <string name="setting_scan_haptic_title">Retour haptique de lecture</string>
+    <string name="setting_scan_haptic_desc">Motif de vibration lors de la lecture par un terminal</string>
+    <string name="setting_scan_haptic_off">Désactivé</string>
+    <string name="setting_scan_haptic_double_tap">Double impulsion</string>
+    <string name="setting_scan_haptic_arcade_triple">Triple impulsion</string>
+    <string name="setting_scan_haptic_single_click">Impulsion unique</string>
+    <string name="setting_auto_stop_scan_title">Arrêt auto après une lecture</string>
+    <string name="setting_auto_stop_scan_desc">Arrêter l\'émulation en quittant le lecteur (mode réponse FeliCa)</string>
 </resources>

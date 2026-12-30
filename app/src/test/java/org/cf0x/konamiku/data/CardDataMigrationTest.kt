@@ -2,10 +2,13 @@ package org.cf0x.konamiku.data
 
 import kotlinx.serialization.json.Json
 import org.cf0x.konamiku.nfc.resolveActiveIdm
+import org.cf0x.konamiku.notification.ScanReceiver
 import org.cf0x.konamiku.system.CardShortcutManager
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class CardDataMigrationTest {
 
@@ -115,5 +118,14 @@ class CardDataMigrationTest {
         )
         val resolved = CardShortcutManager.resolveRecentCards(cards, recent)
         assertEquals(listOf("b", "c"), resolved.map { it.id })
+    }
+
+    @Test
+    fun `ScanReceiver debounce suppresses rapid multi-frame reads within window`() {
+        ScanReceiver.resetDebounceForTest()
+        assertTrue(ScanReceiver.tryAcquireFeedbackSlot(nowMs = 10_000L, windowMs = 1500L))
+        assertFalse(ScanReceiver.tryAcquireFeedbackSlot(nowMs = 10_500L, windowMs = 1500L))
+        assertFalse(ScanReceiver.tryAcquireFeedbackSlot(nowMs = 11_499L, windowMs = 1500L))
+        assertTrue(ScanReceiver.tryAcquireFeedbackSlot(nowMs = 11_500L, windowMs = 1500L))
     }
 }

@@ -61,6 +61,7 @@ import org.cf0x.konamiku.data.CouiColorMode
 import org.cf0x.konamiku.data.CouiMaterialStyle
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.data.NavigationMode
+import org.cf0x.konamiku.data.ScanHapticStyle
 import org.cf0x.konamiku.data.ThemeMode
 import org.cf0x.konamiku.data.validatedPalettePair
 import org.cf0x.konamiku.system.StatusDetector
@@ -74,6 +75,7 @@ import org.cf0x.konamiku.ui.components.dsClickable
 import org.cf0x.konamiku.ui.components.dsVerticalScroll
 import org.cf0x.konamiku.ui.screens.settings.SettingsActionRow
 import org.cf0x.konamiku.ui.screens.settings.SettingsAppearanceSection
+import org.cf0x.konamiku.ui.screens.settings.SettingsDropdownRow
 import org.cf0x.konamiku.ui.screens.settings.SettingsExportImportGroup
 import org.cf0x.konamiku.ui.screens.settings.SettingsExportLogZipItem
 import org.cf0x.konamiku.ui.screens.settings.SettingsGroup
@@ -91,6 +93,7 @@ import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import org.cf0x.konamiku.util.LogExporter
 import org.cf0x.konamiku.util.LogLevel
 import org.cf0x.konamiku.util.NfcRestart
+import org.cf0x.konamiku.util.ScanHaptics
 import org.cf0x.konamiku.util.restartApp
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -108,6 +111,8 @@ fun SettingScreen(dataStore: AppDataStore) {
     var savedColor by remember { mutableStateOf(Color(0xFF6750A4)) }
     val appLocale by dataStore.appLocale.collectAsState(initial = AppLocale.SYSTEM)
     var pmmEnabled by remember { mutableStateOf(true) }
+    var scanHapticStyle by remember { mutableStateOf(ScanHapticStyle.DOUBLE_TAP) }
+    var autoStopAfterScan by remember { mutableStateOf(false) }
     val logLevel by dataStore.logLevel.collectAsState(initial = LogLevel.NONE)
     var logLevelExpanded by remember { mutableStateOf(false) }
     val force012e by dataStore.devModeOverride012eAvailable.collectAsState(initial = false)
@@ -127,6 +132,8 @@ fun SettingScreen(dataStore: AppDataStore) {
         colorSource = dataStore.colorSource.first()
         savedColor = dataStore.presetColor.first()
         pmmEnabled = dataStore.pmmEnabled.first()
+        scanHapticStyle = dataStore.scanHapticStyle.first()
+        autoStopAfterScan = dataStore.autoStopAfterScan.first()
         paletteStyle = dataStore.paletteStyle.first()
         paletteSpecVersion = dataStore.paletteSpecVersion.first()
         designSystem = dataStore.designSystem.first()
@@ -274,6 +281,38 @@ fun SettingScreen(dataStore: AppDataStore) {
                                     pendingPmmValue = v
                                     showPmmRestartDialog = true
                                 }
+                            }
+                        )
+                    },
+                    {
+                        SettingsDropdownRow(
+                            icon = DsIcons.nfc(true),
+                            title = stringResource(R.string.setting_scan_haptic_title),
+                            subtitle = stringResource(R.string.setting_scan_haptic_desc),
+                            options = listOf(
+                                stringResource(R.string.setting_scan_haptic_off),
+                                stringResource(R.string.setting_scan_haptic_double_tap),
+                                stringResource(R.string.setting_scan_haptic_arcade_triple),
+                                stringResource(R.string.setting_scan_haptic_single_click)
+                            ),
+                            selectedIndex = scanHapticStyle.ordinal,
+                            onSelect = { idx ->
+                                val next = ScanHapticStyle.entries[idx]
+                                scanHapticStyle = next
+                                ScanHaptics.vibrate(context, next)
+                                scope.launch { dataStore.saveScanHapticStyle(next) }
+                            }
+                        )
+                    },
+                    {
+                        SettingsSwitchRow(
+                            icon = DsIcons.stop(),
+                            title = stringResource(R.string.setting_auto_stop_scan_title),
+                            subtitle = stringResource(R.string.setting_auto_stop_scan_desc),
+                            checked = autoStopAfterScan,
+                            onCheckedChange = { v ->
+                                autoStopAfterScan = v
+                                scope.launch { dataStore.saveAutoStopAfterScan(v) }
                             }
                         )
                     }

@@ -356,4 +356,12 @@
     <string name="update_err_install_incompatible">The update package is incompatible with this device.</string>
     <string name="update_saved">Update package saved. You can install it from Files.</string>
     <string name="update_save_failed">Failed to save the update package.</string>
+    <string name="setting_scan_haptic_title">Scan Haptic Feedback</string>
+    <string name="setting_scan_haptic_desc">Vibration pattern when a reader scans the card</string>
+    <string name="setting_scan_haptic_off">Off</string>
+    <string name="setting_scan_haptic_double_tap">Crisp Double-Tap</string>
+    <string name="setting_scan_haptic_arcade_triple">Arcade Triple Pulse</string>
+    <string name="setting_scan_haptic_single_click">Single Click</string>
+    <string name="setting_auto_stop_scan_title">Auto-Stop After Scan</string>
+    <string name="setting_auto_stop_scan_desc">Stop emulation after leaving the reader field (FeliCa response mode)</string>
 </resources>

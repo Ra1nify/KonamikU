@@ -350,4 +350,12 @@
     <string name="update_err_install_incompatible">업데이트 패키지가 이 기기와 호환되지 않습니다.</string>
     <string name="update_saved">업데이트 패키지를 저장했습니다. 파일 앱에서 설치할 수 있습니다.</string>
     <string name="update_save_failed">업데이트 패키지를 저장하지 못했습니다.</string>
+    <string name="setting_scan_haptic_title">스캔 진동 피드백</string>
+    <string name="setting_scan_haptic_desc">리더가 카드를 인식할 때의 진동 패턴</string>
+    <string name="setting_scan_haptic_off">끄기</string>
+    <string name="setting_scan_haptic_double_tap">더블 탭</string>
+    <string name="setting_scan_haptic_arcade_triple">트리플 펄스</string>
+    <string name="setting_scan_haptic_single_click">단일 클릭</string>
+    <string name="setting_auto_stop_scan_title">1회 스캔 후 자동 중지</string>
+    <string name="setting_auto_stop_scan_desc">리더에서 떨어지면 에뮬레이션을 자동 중지 (FeliCa 응답 모드)</string>
 </resources>

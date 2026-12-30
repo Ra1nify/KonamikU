@@ -10,11 +10,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.loadActiveCard
+import org.cf0x.konamiku.notification.LiveUpdateManager
+import org.cf0x.konamiku.notification.NfcActionActivity
 import org.cf0x.konamiku.notification.ScanReceiver
 
 class EmuCard : HostNfcFService() {
@@ -49,6 +53,10 @@ class EmuCard : HostNfcFService() {
     /** Generation the cached [felicaCard] was built from. */
     @Volatile
     private var loadedGeneration: Int = -1
+
+    /** Set when at least one FeliCa read/write succeeded in the current RF field. */
+    @Volatile
+    private var scannedInCurrentField: Boolean = false
 
     /**
      * Serialises reloads so a background prefetch cannot race the first
@@ -123,6 +131,7 @@ class EmuCard : HostNfcFService() {
         val card = tryInitCard()
         felicaCard = card
         loadedGeneration = generation
+        scannedInCurrentField = false
     }
 
     private suspend fun tryInitCard(): FelicaCard? = runCatching {
@@ -191,6 +200,7 @@ class EmuCard : HostNfcFService() {
 
             NfcDiagStore.recordFrame("0x06 Read", requestedBlocks, responded = true)
             Log.i("KonamikU-Event", "KM_EVENT:HCEF_RX cmd=0x06 blocks=${requestedBlocks.size} responded=true")
+            scannedInCurrentField = true
             fireScanBroadcast()
             response
         }.getOrNull()
@@ -216,5 +226,25 @@ class EmuCard : HostNfcFService() {
 
     override fun onDeactivated(reason: Int) {
         Log.d(TAG, "onDeactivated reason=$reason")
+        if (scannedInCurrentField) {
+            scannedInCurrentField = false
+            serviceScope.launch {
+                val autoStop = runCatching {
+                    AppDataStore(applicationContext).autoStopAfterScan.first()
+                }.getOrDefault(false)
+                if (autoStop) {
+                    Log.i(TAG, "Auto-stopping emulation after scan (onDeactivated reason=$reason)")
+                    runCatching {
+                        startActivity(
+                            Intent(applicationContext, NfcActionActivity::class.java)
+                                .setAction(LiveUpdateManager.ACTION_TOGGLE_ACTIVATE)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }.onFailure { e ->
+                        Log.w(TAG, "Auto-stop launch failed: ${e.message}")
+                    }
+                }
+            }
+        }
     }
 }
