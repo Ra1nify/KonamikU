@@ -22,12 +22,16 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.AppLocale
+import org.cf0x.konamiku.nfc.EmuCard
 import org.cf0x.konamiku.nfc.FelicaListenOnly
 import org.cf0x.konamiku.system.UpdateDownloadService
 import org.cf0x.konamiku.ui.layout.MainLayout
@@ -42,6 +46,15 @@ class MainActivity : ComponentActivity() {
     private var nfcForegroundFilters: Array<IntentFilter>? = null
     /** Serializes resume emulation handling so an old stop cannot land after a new start. */
     private var lifecycleJob: Job? = null
+
+    private val _autoActivateRequest = MutableStateFlow<Pair<String, Long>?>(null)
+    val autoActivateRequest: StateFlow<Pair<String, Long>?> = _autoActivateRequest.asStateFlow()
+
+    fun consumeAutoActivateRequest(nonce: Long) {
+        if (_autoActivateRequest.value?.second == nonce) {
+            _autoActivateRequest.value = null
+        }
+    }
 
     // API 37 deprecated ACTION_TAG_DISCOVERED in favor of TECH/NDEF_DISCOVERED.
     // Keep the legacy action for foreground wildcard dispatch and older platforms.
@@ -112,7 +125,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        handleNfcIntent(intent)
+        handleIncomingIntent(intent)
 
         // While a card is active, answer NFC-F only, so a reader polling A and F cannot pick
         // the phone's HCE ISO-DEP instead of the FeliCa card. See FelicaListenOnly.
@@ -126,6 +139,15 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        val autoCardId = intent?.getStringExtra(EmuCard.EXTRA_AUTO_ACTIVATE)
+        if (!autoCardId.isNullOrBlank()) {
+            intent.removeExtra(EmuCard.EXTRA_AUTO_ACTIVATE)
+            _autoActivateRequest.value = autoCardId to System.nanoTime()
+        }
         handleNfcIntent(intent)
     }
 

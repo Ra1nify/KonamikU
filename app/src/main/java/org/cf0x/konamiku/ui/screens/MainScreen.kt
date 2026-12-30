@@ -41,8 +41,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -69,17 +72,23 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -87,6 +96,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.cf0x.konamiku.MainActivity
 import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.CardEmuConfig
@@ -100,12 +110,14 @@ import org.cf0x.konamiku.data.NfcCard
 import org.cf0x.konamiku.data.ResponseFormat
 import org.cf0x.konamiku.data.SUPPORTED_ACTIVATE_ICONS
 import org.cf0x.konamiku.data.normalizeSpad0Hex
+import org.cf0x.konamiku.data.reorderCardsByIds
 import org.cf0x.konamiku.nfc.EmuCard
 import org.cf0x.konamiku.nfc.FelicaListenOnly
 import org.cf0x.konamiku.nfc.FelicaTagReader
 import org.cf0x.konamiku.nfc.registerSystemCodeWithFallback
 import org.cf0x.konamiku.nfc.resolveActiveIdm
 import org.cf0x.konamiku.notification.LiveUpdateManager
+import org.cf0x.konamiku.system.CardShortcutManager
 import com.itos.coui.effect.SpotlightPreset
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.shape.CouiShape
@@ -194,6 +206,7 @@ fun MainScreen(
     }
 
     val activeCardId by dataStore.activeCardId.collectAsState(initial = null)
+    val recentCardIds by dataStore.recentCardIds.collectAsState(initial = emptyList())
     val devModeOverride012eAvailable by dataStore.devModeOverride012eAvailable.collectAsState(initial = false)
     val allStatus by statusViewModel.status.collectAsState()
 
@@ -245,6 +258,17 @@ fun MainScreen(
         if (isLoading || activeCardId == null) return@LaunchedEffect
         val card = cards.find { it.id == activeCardId } ?: return@LaunchedEffect
         LiveUpdateManager.postActive(context, card.name, card.resolvedConfig())
+    }
+
+    LaunchedEffect(cards, recentCardIds, isLoading) {
+        if (isLoading) return@LaunchedEffect
+        val validIds = cards.mapTo(HashSet(cards.size)) { it.id }
+        val effectiveRecent = if (recentCardIds.any { it !in validIds }) {
+            dataStore.pruneRecentCardIds(validIds)
+        } else {
+            recentCardIds
+        }
+        CardShortcutManager.sync(context, cards, effectiveRecent)
     }
 
     fun activateCard(card: NfcCard) {
@@ -304,6 +328,7 @@ fun MainScreen(
                 return@launch
             }
             dataStore.saveActiveCardId(card.id)
+            dataStore.recordRecentCardId(card.id)
             EmuCard.invalidateCard()
             Log.i("KonamikU-Event", "KM_EVENT:CARD_ACTIVATED head=${config.idmHeadOverride} format=${config.responseFormat}")
             LiveUpdateManager.postActive(context, card.name, config)
@@ -324,17 +349,16 @@ fun MainScreen(
         }
     }
 
-    val activity = context as? ComponentActivity
-    var lastIntentId by remember { mutableStateOf<String?>(null) }
-    val currentIntentId = activity?.intent?.getStringExtra(EmuCard.EXTRA_AUTO_ACTIVATE)
-    LaunchedEffect(currentIntentId, cards, isLoading) {
-        if (currentIntentId != null && currentIntentId != lastIntentId && !isLoading) {
-            lastIntentId = currentIntentId
-            val card = cards.find { it.id == currentIntentId } ?: return@LaunchedEffect
-            @Suppress("UNNECESSARY_SAFE_CALL")
-            activity?.intent?.removeExtra(EmuCard.EXTRA_AUTO_ACTIVATE)
-            activateCard(card)
-        }
+    val mainActivity = context as? MainActivity
+    val autoActivateRequest by (mainActivity?.autoActivateRequest?.collectAsState()
+        ?: remember { mutableStateOf(null) })
+    LaunchedEffect(autoActivateRequest, cards, isLoading) {
+        val request = autoActivateRequest ?: return@LaunchedEffect
+        if (isLoading) return@LaunchedEffect
+        val (targetId, nonce) = request
+        mainActivity?.consumeAutoActivateRequest(nonce)
+        val card = cards.find { it.id == targetId } ?: return@LaunchedEffect
+        activateCard(card)
     }
 
     val isCoui = LocalDesignSystem.current == DesignSystem.COUI
@@ -562,8 +586,101 @@ fun MainScreen(
                         }
                     }
                     else -> {
+                        val lazyListState = rememberLazyListState()
+                        val haptics = LocalHapticFeedback.current
+                        val reorderEnabled = normalizedQuery.isEmpty() && filteredCards.size > 1
+                        var draggedCardId by remember { mutableStateOf<String?>(null) }
+                        var dragOffsetY by remember { mutableFloatStateOf(0f) }
+                        var dragMoved by remember { mutableStateOf(false) }
+                        val currentCards by rememberUpdatedState(cards)
+
+                        fun finishDrag() {
+                            val shouldSave = dragMoved
+                            val orderedIds = currentCards.map { it.id }
+                            draggedCardId = null
+                            dragOffsetY = 0f
+                            dragMoved = false
+                            if (shouldSave) {
+                                scope.launch(Dispatchers.IO) {
+                                    jsonManager.updateCards { existing ->
+                                        reorderCardsByIds(existing, orderedIds)
+                                    }
+                                }
+                            }
+                        }
+
                         LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
+                            state = lazyListState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .pointerInput(reorderEnabled) {
+                                    if (!reorderEnabled) return@pointerInput
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { offset ->
+                                            val layoutInfo = lazyListState.layoutInfo
+                                            val touchY = offset.y.toInt() - layoutInfo.beforeContentPadding
+                                            val hit = layoutInfo.visibleItemsInfo
+                                                .firstOrNull { item ->
+                                                    touchY in item.offset..(item.offset + item.size)
+                                                }
+                                            val hitId = hit?.key as? String ?: return@detectDragGesturesAfterLongPress
+                                            expandedId = null
+                                            draggedCardId = hitId
+                                            dragOffsetY = 0f
+                                            dragMoved = false
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        },
+                                        onDragEnd = { finishDrag() },
+                                        onDragCancel = { finishDrag() },
+                                        onDrag = { change, dragAmount ->
+                                            val activeId = draggedCardId ?: return@detectDragGesturesAfterLongPress
+                                            change.consume()
+                                            dragOffsetY += dragAmount.y
+
+                                            val layoutInfo = lazyListState.layoutInfo
+                                            val draggedInfo = layoutInfo.visibleItemsInfo
+                                                .firstOrNull { it.key == activeId }
+                                                ?: return@detectDragGesturesAfterLongPress
+                                            val draggedCenter = draggedInfo.offset + dragOffsetY + draggedInfo.size / 2f
+
+                                            val targetInfo = layoutInfo.visibleItemsInfo.firstOrNull { item ->
+                                                item.key != activeId &&
+                                                    draggedCenter >= item.offset &&
+                                                    draggedCenter <= item.offset + item.size
+                                            }
+                                            if (targetInfo != null) {
+                                                val list = currentCards
+                                                val fromIdx = list.indexOfFirst { it.id == activeId }
+                                                val toIdx = list.indexOfFirst { it.id == targetInfo.key }
+                                                if (fromIdx >= 0 && toIdx >= 0 && fromIdx != toIdx) {
+                                                    val mutable = list.toMutableList()
+                                                    val moved = mutable.removeAt(fromIdx)
+                                                    mutable.add(toIdx, moved)
+                                                    cards = mutable
+                                                    dragOffsetY -= (targetInfo.offset - draggedInfo.offset)
+                                                    dragMoved = true
+                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                            }
+
+                                            val viewportStart = layoutInfo.viewportStartOffset
+                                            val viewportEnd = layoutInfo.viewportEndOffset
+                                            val edgeThreshold = 96f
+                                            val topEdge = draggedInfo.offset + dragOffsetY
+                                            val bottomEdge = topEdge + draggedInfo.size
+                                            val overscroll = when {
+                                                bottomEdge > viewportEnd - edgeThreshold ->
+                                                    ((bottomEdge - (viewportEnd - edgeThreshold)) * 0.25f).coerceAtMost(32f)
+                                                topEdge < viewportStart + edgeThreshold ->
+                                                    ((topEdge - (viewportStart + edgeThreshold)) * 0.25f).coerceAtLeast(-32f)
+                                                else -> 0f
+                                            }
+                                            if (overscroll != 0f) {
+                                                scope.launch { lazyListState.scrollBy(overscroll) }
+                                            }
+                                        }
+                                    )
+                                },
                             contentPadding = PaddingValues(
                                 start = if (isCoui) 0.dp else KonamikuSpacing.lg,
                                 end = if (isCoui) 0.dp else KonamikuSpacing.lg,
@@ -577,16 +694,33 @@ fun MainScreen(
                             items(filteredCards, key = { it.id }) { card ->
                                 val isExpanded = card.id == expandedId
                                 val isActive = card.id == activeCardId
+                                val isDragging = card.id == draggedCardId
+                                val itemModifier = if (isDragging) {
+                                    Modifier
+                                        .zIndex(1f)
+                                        .graphicsLayer {
+                                            translationY = dragOffsetY
+                                            scaleX = 1.02f
+                                            scaleY = 1.02f
+                                            shadowElevation = 12f
+                                        }
+                                } else {
+                                    Modifier.animateItem()
+                                }
                                 NfcCardItem(
                                     card = card,
                                     isExpanded = isExpanded,
                                     isActive = isActive,
-                                    modifier = Modifier.animateItem(),
+                                    modifier = itemModifier,
                                     onExpandClick = {
-                                        expandedId = if (isExpanded) null else card.id
+                                        if (draggedCardId == null) {
+                                            expandedId = if (isExpanded) null else card.id
+                                        }
                                     },
                                     onActivateClick = {
-                                        if (isActive) deactivateCard() else activateCard(card)
+                                        if (draggedCardId == null) {
+                                            if (isActive) deactivateCard() else activateCard(card)
+                                        }
                                     },
                                     onEditClick = { editingCard = card },
                                     onDeleteConfirmed = {

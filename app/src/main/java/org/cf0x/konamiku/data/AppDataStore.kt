@@ -116,6 +116,26 @@ internal fun validatedPalettePair(
         style to spec
 }
 
+internal const val MAX_RECENT_CARDS = 3
+
+internal fun parseRecentCardIds(raw: String?): List<String> =
+    raw.orEmpty()
+        .split(',')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+        .take(MAX_RECENT_CARDS)
+
+internal fun pushRecentCardId(
+    current: List<String>,
+    cardId: String,
+    maxCount: Int = MAX_RECENT_CARDS
+): List<String> {
+    val clean = cardId.trim()
+    if (clean.isEmpty()) return current.take(maxCount)
+    return (listOf(clean) + current.filterNot { it == clean }).take(maxCount)
+}
+
 class AppDataStore(private val context: Context) {
 
     private object Keys {
@@ -124,6 +144,7 @@ class AppDataStore(private val context: Context) {
         val COLOR_SOURCE       = stringPreferencesKey("color_source")
         val PRESET_COLOR       = intPreferencesKey("preset_color")
         val ACTIVE_CARD_ID     = stringPreferencesKey("active_card_id")
+        val RECENT_CARD_IDS    = stringPreferencesKey("recent_card_ids")
         val EMU_MODE           = stringPreferencesKey("emu_mode")
         val APP_LOCALE         = stringPreferencesKey("app_locale")
         val DEV_FORCE_EMU      = booleanPreferencesKey("dev_mode_force_emu")
@@ -157,6 +178,10 @@ class AppDataStore(private val context: Context) {
     val presetColor: Flow<Color> = context.dataStore.data.map { it.presetColor() }
 
     val activeCardId: Flow<String?> = context.dataStore.data.map { it[Keys.ACTIVE_CARD_ID] }
+
+    val recentCardIds: Flow<List<String>> = context.dataStore.data.map { p ->
+        parseRecentCardIds(p[Keys.RECENT_CARD_IDS])
+    }
 
     @Deprecated("Use per-card CardEmuConfig atomic flags instead")
     @Suppress("DEPRECATION")
@@ -302,6 +327,30 @@ class AppDataStore(private val context: Context) {
 
     suspend fun saveActiveCardId(id: String?) = context.dataStore.edit { p ->
         if (id == null) p.remove(Keys.ACTIVE_CARD_ID) else p[Keys.ACTIVE_CARD_ID] = id
+    }
+
+    /** Records [cardId] as the most recently used card (deduplicated, capped at [maxCount]). */
+    suspend fun recordRecentCardId(cardId: String, maxCount: Int = MAX_RECENT_CARDS): List<String> {
+        var updated: List<String> = emptyList()
+        context.dataStore.edit { p ->
+            updated = pushRecentCardId(parseRecentCardIds(p[Keys.RECENT_CARD_IDS]), cardId, maxCount)
+            p[Keys.RECENT_CARD_IDS] = updated.joinToString(",")
+        }
+        return updated
+    }
+
+    /** Removes any recent card IDs that no longer exist in [validIds]. */
+    suspend fun pruneRecentCardIds(validIds: Set<String>): List<String> {
+        var updated: List<String> = emptyList()
+        context.dataStore.edit { p ->
+            val current = parseRecentCardIds(p[Keys.RECENT_CARD_IDS])
+            updated = current.filter { it in validIds }
+            if (updated != current) {
+                if (updated.isEmpty()) p.remove(Keys.RECENT_CARD_IDS)
+                else p[Keys.RECENT_CARD_IDS] = updated.joinToString(",")
+            }
+        }
+        return updated
     }
 
     @Deprecated("Use per-card CardEmuConfig atomic flags instead")

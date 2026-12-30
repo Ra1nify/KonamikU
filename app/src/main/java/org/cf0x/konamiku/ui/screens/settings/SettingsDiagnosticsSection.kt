@@ -42,6 +42,7 @@ import org.cf0x.konamiku.data.CardListRefreshEvent
 import org.cf0x.konamiku.data.DesignSystem
 import org.cf0x.konamiku.data.JsonManager
 import org.cf0x.konamiku.data.NfcCard
+import org.cf0x.konamiku.data.mergeImportedCards
 import org.cf0x.konamiku.ui.components.DsAlertDialog
 import org.cf0x.konamiku.ui.components.DsBottomSheet
 import org.cf0x.konamiku.ui.components.DsDivider
@@ -58,7 +59,6 @@ import org.cf0x.konamiku.ui.theme.LocalDesignSystem
 import org.cf0x.konamiku.util.LogExporter
 import org.cf0x.konamiku.util.LogLevel
 import org.cf0x.konamiku.util.applyLocale
-import java.util.UUID
 
 @Composable
 fun SettingsExportImportGroup(context: Context, title: String? = null) {
@@ -128,16 +128,15 @@ fun SettingsExportImportGroup(context: Context, title: String? = null) {
                 }
 
                 var newCards: List<NfcCard> = emptyList()
+                var duplicateCount = 0
                 withContext(Dispatchers.IO) {
                     jsonManager.updateCards { existing ->
-                        val existingIdms = existing.map { it.idm.uppercase() }.toSet()
-                        newCards = validCards
-                            .filter { it.idm.uppercase() !in existingIdms }
-                            .map { it.copy(id = UUID.randomUUID().toString()) }
-                        existing + newCards
+                        val result = mergeImportedCards(existing, validCards)
+                        newCards = result.added
+                        duplicateCount = result.duplicateCount
+                        result.merged
                     }
                 }
-                val duplicateCount = validCards.size - newCards.size
                 if (newCards.isEmpty()) {
                     val msg = buildString {
                         if (invalidCount > 0) append(context.getString(R.string.toast_import_fail_validation, invalidCount))

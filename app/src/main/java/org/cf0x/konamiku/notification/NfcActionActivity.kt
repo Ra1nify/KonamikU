@@ -12,10 +12,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.cf0x.konamiku.data.AppDataStore
-import org.cf0x.konamiku.data.IdmHeadOverride
 import org.cf0x.konamiku.data.JsonManager
 import org.cf0x.konamiku.nfc.EmuCard
 import org.cf0x.konamiku.nfc.updateHceRegistration
+import org.cf0x.konamiku.system.CardShortcutManager
 
 /**
  * Transparent host for actions that change HCE-F registration, and for
@@ -62,8 +62,6 @@ class NfcActionActivity : ComponentActivity() {
             try {
                 when (action.action) {
                     LiveUpdateManager.ACTION_TOGGLE_ACTIVATE -> deactivate()
-                    LiveUpdateManager.ACTION_TOGGLE_MODE -> toggleMode()
-                    LiveUpdateManager.ACTION_NEXT_CARD -> nextCard()
                     ACTION_RESTORE_REGISTRATION -> restoreRegistration()
                     ACTION_DEACTIVATE_FROM_DISMISS -> deactivate(cancelNotification = false)
                     ACTION_ACTIVATE_CARD -> activateCardById(action.getStringExtra(EXTRA_CARD_ID))
@@ -109,9 +107,8 @@ class NfcActionActivity : ComponentActivity() {
     private suspend fun activateCardById(cardId: String?) {
         if (cardId.isNullOrBlank()) return
         val dataStore = AppDataStore(this)
-        val card = withContext(Dispatchers.IO) {
-            JsonManager(this@NfcActionActivity).loadCards().find { it.id == cardId }
-        } ?: return
+        val cards = withContext(Dispatchers.IO) { JsonManager(this@NfcActionActivity).loadCards() }
+        val card = cards.find { it.id == cardId } ?: return
         val previousId = withContext(Dispatchers.IO) { dataStore.activeCardId.first() }
         dataStore.saveActiveCardId(card.id)
         val ok = updateHceRegistration(this, card.idm, card.resolvedConfig(), this)
@@ -122,66 +119,9 @@ class NfcActionActivity : ComponentActivity() {
             return
         }
         val cfg = card.resolvedConfig()
+        val recentIds = dataStore.recordRecentCardId(card.id)
+        CardShortcutManager.sync(this, cards, recentIds)
         LiveUpdateManager.postActive(this, card.name, cfg)
         Log.i("KonamikU-Event", "KM_EVENT:CARD_ACTIVATED head=${cfg.idmHeadOverride} format=${cfg.responseFormat}")
-    }
-
-    private suspend fun toggleMode() {
-        val dataStore = AppDataStore(this)
-        val jsonManager = JsonManager(this)
-        val activeId = dataStore.activeCardId.first() ?: return
-        val active = withContext(Dispatchers.IO) { jsonManager.loadCards() }
-            .find { it.id == activeId } ?: return
-        val previousConfig = active.resolvedConfig()
-        val nextHead = if (previousConfig.is02feOverride) {
-            IdmHeadOverride.IDM_012E
-        } else {
-            IdmHeadOverride.IDM_02FE
-        }
-        val nextConfig = previousConfig.copy(idmHeadOverride = nextHead)
-        val nextCard = active.withAtomicConfig(nextConfig)
-
-        withContext(Dispatchers.IO) {
-            jsonManager.updateCards { list ->
-                list.map { if (it.id == active.id) nextCard else it }
-            }
-        }
-        val ok = updateHceRegistration(this, active.idm, nextConfig, this)
-        Log.i(TAG, "toggleHeadOverride -> ${nextConfig.idmHeadOverride}, registration=$ok")
-        if (!ok) {
-            withContext(Dispatchers.IO) {
-                jsonManager.updateCards { list ->
-                    list.map { if (it.id == active.id) active.withAtomicConfig(previousConfig) else it }
-                }
-            }
-            EmuCard.invalidateCard()
-            LiveUpdateManager.cancel(this)
-            return
-        }
-        LiveUpdateManager.postActive(this, active.name, nextConfig)
-        Log.i("KonamikU-Event", "KM_EVENT:CARD_ACTIVATED head=${nextConfig.idmHeadOverride} format=${nextConfig.responseFormat}")
-    }
-
-    private suspend fun nextCard() {
-        val dataStore = AppDataStore(this)
-        val jsonManager = JsonManager(this)
-        val cards = withContext(Dispatchers.IO) { jsonManager.loadCards() }
-        if (cards.isEmpty()) return
-        val previousId = dataStore.activeCardId.first()
-        val currentIndex = cards.indexOfFirst { it.id == previousId }
-        val next = cards[(currentIndex + 1) % cards.size]
-
-        dataStore.saveActiveCardId(next.id)
-        val ok = updateHceRegistration(this, next.idm, next.resolvedConfig(), this)
-        Log.i(TAG, "nextCard -> ${next.name}, registration=$ok")
-        if (!ok) {
-            dataStore.saveActiveCardId(previousId)
-            EmuCard.invalidateCard()
-            LiveUpdateManager.cancel(this)
-            return
-        }
-        val nextCfg = next.resolvedConfig()
-        LiveUpdateManager.postActive(this, next.name, nextCfg)
-        Log.i("KonamikU-Event", "KM_EVENT:CARD_ACTIVATED head=${nextCfg.idmHeadOverride} format=${nextCfg.responseFormat}")
     }
 }

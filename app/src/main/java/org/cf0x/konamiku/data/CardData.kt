@@ -12,6 +12,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.util.UUID
 
 val CardListRefreshEvent = MutableStateFlow(0L)
 
@@ -108,7 +109,7 @@ data class ActiveCard(val card: NfcCard, val config: CardEmuConfig)
 @Suppress("DEPRECATION")
 @Serializable
 data class NfcCard(
-    val id: String,
+    val id: String = "",
     val name: String,
     val idm: String,
     @Deprecated("Legacy preset kept only for JSON migration; use resolvedConfig()")
@@ -155,6 +156,65 @@ data class NfcCard(
         issuerDfc = config.issuerDfc,
         spad0Hex = normalizeSpad0Hex(config.spad0Hex)
     )
+}
+
+data class CardImportMergeResult(
+    val merged: List<NfcCard>,
+    val added: List<NfcCard>,
+    val duplicateCount: Int
+)
+
+/**
+ * Merges [imported] cards into [existing], deduplicating strictly by internal [NfcCard.id].
+ *
+ * Cards with the same IDm but distinct internal IDs coexist (e.g. different emulation configs).
+ * Blank IDs from legacy/hand-crafted exports receive a fresh UUID.
+ */
+fun mergeImportedCards(
+    existing: List<NfcCard>,
+    imported: List<NfcCard>,
+    idGenerator: () -> String = { UUID.randomUUID().toString() }
+): CardImportMergeResult {
+    val seenIds = existing.mapTo(mutableSetOf()) { it.id }
+    val added = mutableListOf<NfcCard>()
+    var duplicateCount = 0
+    for (raw in imported) {
+        val normalizedId = raw.id.trim().ifEmpty { idGenerator() }
+        if (!seenIds.add(normalizedId)) {
+            duplicateCount++
+            continue
+        }
+        val normalizedCard = raw.copy(id = normalizedId)
+            .withAtomicConfig(raw.resolvedConfig())
+        added += normalizedCard
+    }
+    return CardImportMergeResult(
+        merged = existing + added,
+        added = added,
+        duplicateCount = duplicateCount
+    )
+}
+
+/**
+ * Reorders [cards] according to [orderedIds], appending any cards not listed in [orderedIds]
+ * in their original relative order so concurrent additions are never dropped.
+ */
+fun reorderCardsByIds(cards: List<NfcCard>, orderedIds: List<String>): List<NfcCard> {
+    if (cards.size <= 1 || orderedIds.isEmpty()) return cards
+    val byId = cards.associateBy { it.id }
+    val seen = HashSet<String>(orderedIds.size)
+    val reordered = ArrayList<NfcCard>(cards.size)
+    for (id in orderedIds) {
+        if (seen.add(id)) {
+            byId[id]?.let { reordered += it }
+        }
+    }
+    for (card in cards) {
+        if (card.id !in seen) {
+            reordered += card
+        }
+    }
+    return reordered
 }
 
 /** Loads the currently active card with its resolved atomic config, or null if none is selected. */
@@ -224,14 +284,32 @@ class JsonManager(private val context: Context) {
             }
             runCatching {
                 val decoded = jsonConfig.decodeFromString<List<NfcCard>>(jsonFile.readText())
-                val needsMigration = decoded.any { it.idmHeadOverride == null || it.responseFormat == null }
-                if (needsMigration) {
-                    val migrated = decoded.map { it.withAtomicConfig(it.resolvedConfig()) }
-                    saveCardsInternal(migrated)
-                    migrated
-                } else {
-                    decoded
+                val seenIds = mutableSetOf<String>()
+                var needsMigration = false
+                val migrated = decoded.map { card ->
+                    var next = card
+                    val trimmedId = next.id.trim()
+                    if (trimmedId.isEmpty() || !seenIds.add(trimmedId)) {
+                        var freshId = UUID.randomUUID().toString()
+                        while (!seenIds.add(freshId)) {
+                            freshId = UUID.randomUUID().toString()
+                        }
+                        next = next.copy(id = freshId)
+                        needsMigration = true
+                    } else if (trimmedId != next.id) {
+                        next = next.copy(id = trimmedId)
+                        needsMigration = true
+                    }
+                    if (next.idmHeadOverride == null || next.responseFormat == null) {
+                        next = next.withAtomicConfig(next.resolvedConfig())
+                        needsMigration = true
+                    }
+                    next
                 }
+                if (needsMigration) {
+                    saveCardsInternal(migrated)
+                }
+                migrated
             }.onFailure { e ->
                 // Keep the damaged file intact so the user (or a future build
                 // with a compatible parser) can still recover the data.
