@@ -29,8 +29,6 @@ object LiveUpdateManager {
     private const val CHANNEL_ID_IMPORTANT  = "konamiku_live_important"
     const val NOTIF_ID               = 1001
     const val ACTION_TOGGLE_ACTIVATE = "org.cf0x.konamiku.ACTION_TOGGLE_ACTIVATE"
-    const val ACTION_TOGGLE_MODE     = "org.cf0x.konamiku.ACTION_TOGGLE_MODE"
-    const val ACTION_NEXT_CARD       = "org.cf0x.konamiku.ACTION_NEXT_CARD"
     const val ACTION_DISMISSED       = "org.cf0x.konamiku.ACTION_NOTIF_DISMISSED"
 
     private var pulseJob: Job? = null

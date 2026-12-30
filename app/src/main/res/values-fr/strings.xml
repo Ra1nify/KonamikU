@@ -36,8 +36,6 @@
     <string name="notif_channel_desc">Statut d\'émulation NFC KonamikU</string>
     <string name="notif_progress_simulated">Simulé</string>
     <string name="notif_action_stop">Arrêter</string>
-    <string name="notif_action_switch_mode">Changer de mode</string>
-    <string name="notif_action_next_card">Carte suivante</string>
 
     <string name="status_nfc_rf">Radio NFC</string>
     <string name="status_lsposed">LSPosed</string>

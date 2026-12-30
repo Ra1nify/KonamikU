@@ -7,17 +7,15 @@ import org.cf0x.konamiku.util.ignore
 
 /**
  * Notification actions with no direct HCE-F work are handled here. Actions
- * that change registration (stop / next card / mode / swipe-dismiss) must run
- * from an Activity because NfcFCardEmulation.enableService()/disableService()
- * require a foreground Activity; they are forwarded to [NfcActionActivity].
+ * that change registration (stop / swipe-dismiss) must run from an Activity
+ * because NfcFCardEmulation.disableService() requires a foreground Activity;
+ * they are forwarded to [NfcActionActivity].
  */
 class NotificationActionReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
-            LiveUpdateManager.ACTION_TOGGLE_ACTIVATE,
-            LiveUpdateManager.ACTION_TOGGLE_MODE,
-            LiveUpdateManager.ACTION_NEXT_CARD -> {
+            LiveUpdateManager.ACTION_TOGGLE_ACTIVATE -> {
                 // Legacy PendingIntents from an older notification can still
                 // arrive here; route them through the Activity as well.
                 context.startActivity(

@@ -36,8 +36,6 @@
     <string name="notif_channel_desc">KonamikU NFC 卡片模擬狀態</string>
     <string name="notif_progress_simulated">已模擬</string>
     <string name="notif_action_stop">停止</string>
-    <string name="notif_action_switch_mode">切換模式</string>
-    <string name="notif_action_next_card">下一張卡</string>
 
     <string name="status_nfc_rf">NFC 射頻</string>
     <string name="status_lsposed">LSPosed</string>

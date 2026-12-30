@@ -22,7 +22,6 @@ class EmuCard : HostNfcFService() {
     companion object {
         private const val TAG = "KonamikU-EmuCard"
         const val EXTRA_AUTO_ACTIVATE = "org.cf0x.konamiku.EXTRA_AUTO_ACTIVATE"
-        const val EXTRA_AUTO_MODE     = "org.cf0x.konamiku.EXTRA_AUTO_MODE"
 
         /**
          * Bumped whenever the active card or emulation mode changes.

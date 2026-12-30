@@ -40,8 +40,6 @@
     <string name="notif_channel_desc">KonamikU NFC card emulation status</string>
     <string name="notif_progress_simulated">Simulated</string>
     <string name="notif_action_stop">Stop</string>
-    <string name="notif_action_switch_mode">Switch Mode</string>
-    <string name="notif_action_next_card">Next Card</string>
 
     <string name="status_nfc">NFC</string>
     <string name="status_nfc_status">Status</string>
