@@ -21,8 +21,6 @@ enum class ColorSource { MONET, PRESET, CUSTOM }
 enum class DesignSystem { MATERIAL_YOU_EXPRESSIVE, COUI }
 enum class CouiColorMode { NATIVE, ACCENT }
 enum class CouiMaterialStyle { SOLID, BLUR, GLASS }
-@Deprecated("Use per-card CardEmuConfig atomic flags instead")
-enum class EmuMode { NORMAL, COMPAT, NATIVE }
 enum class UpdateInterval(val millis: Long) {
     OFF(0),
     MIN_30(30 * 60 * 1000L),
@@ -145,9 +143,7 @@ class AppDataStore(private val context: Context) {
         val PRESET_COLOR       = intPreferencesKey("preset_color")
         val ACTIVE_CARD_ID     = stringPreferencesKey("active_card_id")
         val RECENT_CARD_IDS    = stringPreferencesKey("recent_card_ids")
-        val EMU_MODE           = stringPreferencesKey("emu_mode")
         val APP_LOCALE         = stringPreferencesKey("app_locale")
-        val DEV_FORCE_EMU      = booleanPreferencesKey("dev_mode_force_emu")
         val DEV_OVERRIDE_012E_AVAILABLE = booleanPreferencesKey("dev_mode_override_012e_available")
         val PMM_ENABLED        = booleanPreferencesKey("pmm_enabled")
         val LOG_LEVEL          = intPreferencesKey("log_level")
@@ -183,14 +179,6 @@ class AppDataStore(private val context: Context) {
         parseRecentCardIds(p[Keys.RECENT_CARD_IDS])
     }
 
-    @Deprecated("Use per-card CardEmuConfig atomic flags instead")
-    @Suppress("DEPRECATION")
-    val emuMode: Flow<EmuMode> = context.dataStore.data.map { p ->
-        runCatching { EmuMode.valueOf(p[Keys.EMU_MODE] ?: "") }
-            .getOrDefault(EmuMode.NORMAL)
-            .also { if (it == EmuMode.NORMAL && p[Keys.EMU_MODE] != null && p[Keys.EMU_MODE] != EmuMode.NORMAL.name) Log.w("AppDataStore", "Unknown EMU_MODE: ${p[Keys.EMU_MODE]}") }
-    }
-
     val appLocale: Flow<AppLocale> = context.dataStore.data.map { p ->
         val tag = p[Keys.APP_LOCALE] ?: ""
         AppLocale.entries.find { it.tag == tag } ?: detectSystemLocale()
@@ -208,8 +196,6 @@ class AppDataStore(private val context: Context) {
         }
     }
 
-    @Deprecated("Auto-detected via HiddenApiNfcChecker")
-    val devModeForceEmu: Flow<Boolean> = context.dataStore.data.map { it[Keys.DEV_FORCE_EMU] ?: false }
     val devModeOverride012eAvailable: Flow<Boolean> = context.dataStore.data.map { it[Keys.DEV_OVERRIDE_012E_AVAILABLE] ?: false }
 
     val designSystem: Flow<DesignSystem> = context.dataStore.data.map { it.designSystem() }
@@ -353,9 +339,6 @@ class AppDataStore(private val context: Context) {
         return updated
     }
 
-    @Deprecated("Use per-card CardEmuConfig atomic flags instead")
-    @Suppress("DEPRECATION")
-    suspend fun saveEmuMode(m: EmuMode) = context.dataStore.edit { it[Keys.EMU_MODE] = m.name }
     suspend fun saveAppLocale(l: AppLocale) = context.dataStore.edit { it[Keys.APP_LOCALE] = l.tag }
 
     val logLevel: Flow<org.cf0x.konamiku.util.LogLevel> =
@@ -400,10 +383,6 @@ class AppDataStore(private val context: Context) {
             )
         }.ignore()
     }
-
-    @Deprecated("Auto-detected via HiddenApiNfcChecker")
-    suspend fun saveDevModeForceEmu(v: Boolean) =
-        context.dataStore.edit { it[Keys.DEV_FORCE_EMU] = v }
 
     suspend fun saveDevModeOverride012eAvailable(v: Boolean) =
         context.dataStore.edit { it[Keys.DEV_OVERRIDE_012E_AVAILABLE] = v }

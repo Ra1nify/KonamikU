@@ -45,33 +45,6 @@ data class CardEmuConfig(
 ) {
     val is02feOverride: Boolean get() = idmHeadOverride == IdmHeadOverride.IDM_02FE
     val isFelicaResponse: Boolean get() = responseFormat == ResponseFormat.FELICA
-
-    @Deprecated("Legacy preset inference; prefer atomic flags")
-    @Suppress("DEPRECATION")
-    fun inferredPresetOrNull(): EmuMode? = when {
-        !is02feOverride && isFelicaResponse -> EmuMode.NORMAL
-        is02feOverride && isFelicaResponse -> EmuMode.COMPAT
-        is02feOverride && !isFelicaResponse -> EmuMode.NATIVE
-        else -> null
-    }
-
-    companion object {
-        @Deprecated("Legacy preset adapter; construct CardEmuConfig directly")
-        @Suppress("DEPRECATION")
-        fun fromPreset(mode: EmuMode, issuerDfc: IssuerDfc = IssuerDfc.NONE, spad0Hex: String? = null): CardEmuConfig {
-            val (head, format) = when (mode) {
-                EmuMode.NORMAL -> IdmHeadOverride.IDM_012E to ResponseFormat.FELICA
-                EmuMode.COMPAT -> IdmHeadOverride.IDM_02FE to ResponseFormat.FELICA
-                EmuMode.NATIVE -> IdmHeadOverride.IDM_02FE to ResponseFormat.NATIVE
-            }
-            return CardEmuConfig(
-                idmHeadOverride = head,
-                responseFormat = format,
-                issuerDfc = issuerDfc,
-                spad0Hex = normalizeSpad0Hex(spad0Hex)
-            )
-        }
-    }
 }
 
 fun normalizeSpad0Hex(raw: String?): String? {
@@ -106,51 +79,27 @@ val SUPPORTED_ACTIVATE_ICONS = listOf(
 
 data class ActiveCard(val card: NfcCard, val config: CardEmuConfig)
 
-@Suppress("DEPRECATION")
 @Serializable
 data class NfcCard(
     val id: String = "",
     val name: String,
     val idm: String,
-    @Deprecated("Legacy preset kept only for JSON migration; use resolvedConfig()")
-    @Suppress("DEPRECATION")
-    val emuMode: EmuMode = EmuMode.NORMAL,
     val idmHeadOverride: IdmHeadOverride? = null,
     val responseFormat: ResponseFormat? = null,
     val issuerDfc: IssuerDfc? = null,
     val spad0Hex: String? = null,
     val activateIcon: String = DEFAULT_ACTIVATE_ICON
 ) {
-    /** Resolves atomic emulation specs, falling back to [defaultIdmHead] or legacy [emuMode] when absent. */
-    @Suppress("DEPRECATION")
-    fun resolvedConfig(defaultIdmHead: IdmHeadOverride? = null): CardEmuConfig {
-        val legacy = CardEmuConfig.fromPreset(emuMode)
-        return CardEmuConfig(
-            idmHeadOverride = idmHeadOverride ?: defaultIdmHead ?: legacy.idmHeadOverride,
-            responseFormat = responseFormat ?: legacy.responseFormat,
+    /** Resolves atomic emulation specs, falling back to [defaultIdmHead] or defaults when absent. */
+    fun resolvedConfig(defaultIdmHead: IdmHeadOverride? = null): CardEmuConfig =
+        CardEmuConfig(
+            idmHeadOverride = idmHeadOverride ?: defaultIdmHead ?: IdmHeadOverride.IDM_012E,
+            responseFormat = responseFormat ?: ResponseFormat.FELICA,
             issuerDfc = issuerDfc ?: IssuerDfc.NONE,
             spad0Hex = normalizeSpad0Hex(spad0Hex)
         )
-    }
 
-    @Deprecated("Legacy preset inference; prefer resolvedConfig()")
-    @Suppress("DEPRECATION")
-    fun inferredPresetOrNull(): EmuMode? = resolvedConfig().inferredPresetOrNull()
-
-    @Deprecated("Legacy preset setter; use withAtomicConfig()")
-    @Suppress("DEPRECATION")
-    fun withPreset(preset: EmuMode): NfcCard {
-        val next = CardEmuConfig.fromPreset(
-            mode = preset,
-            issuerDfc = issuerDfc ?: IssuerDfc.NONE,
-            spad0Hex = spad0Hex
-        )
-        return withAtomicConfig(next)
-    }
-
-    @Suppress("DEPRECATION")
     fun withAtomicConfig(config: CardEmuConfig): NfcCard = copy(
-        emuMode = config.inferredPresetOrNull() ?: emuMode,
         idmHeadOverride = config.idmHeadOverride,
         responseFormat = config.responseFormat,
         issuerDfc = config.issuerDfc,

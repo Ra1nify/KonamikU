@@ -3,7 +3,6 @@ package org.cf0x.konamiku.nfc
 import android.content.Context
 import org.cf0x.konamiku.util.KonamikuLog as Log
 import org.cf0x.konamiku.data.CardEmuConfig
-import org.cf0x.konamiku.data.EmuMode
 import org.cf0x.konamiku.data.IssuerDfc
 import org.cf0x.konamiku.data.normalizeSpad0Hex
 import org.json.JSONObject
@@ -21,15 +20,6 @@ class FelicaCard(
     val realIdm: String,
     val config: CardEmuConfig
 ) {
-    @Deprecated("Use CardEmuConfig constructor instead")
-    @Suppress("DEPRECATION")
-    constructor(
-        context: Context,
-        activeIdm: String,
-        realIdm: String,
-        emuMode: EmuMode
-    ) : this(context, activeIdm, realIdm, CardEmuConfig.fromPreset(emuMode))
-
     companion object {
         private const val TAG = "KonamikU-FelicaCard"
         private const val BLOCK_SIZE = 16
@@ -157,9 +147,3 @@ fun resolveActiveIdm(idm: String, config: CardEmuConfig): String {
     val real = idm.uppercase()
     return if (config.is02feOverride) real.toCompatIdm() else real
 }
-
-/** Resolves the active IDm bytes to register based on legacy emulation mode. */
-@Deprecated("Use resolveActiveIdm(idm, CardEmuConfig) instead")
-@Suppress("DEPRECATION")
-fun resolveActiveIdm(idm: String, mode: EmuMode): String =
-    resolveActiveIdm(idm, CardEmuConfig.fromPreset(mode))

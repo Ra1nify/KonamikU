@@ -18,7 +18,6 @@ import org.cf0x.konamiku.MainActivity
 import org.cf0x.konamiku.R
 import org.cf0x.konamiku.data.AppDataStore
 import org.cf0x.konamiku.data.CardEmuConfig
-import org.cf0x.konamiku.data.EmuMode
 import org.cf0x.konamiku.data.JsonManager
 import org.cf0x.konamiku.notification.NotificationActionReceiver
 import java.lang.reflect.Method
@@ -58,11 +57,6 @@ object LiveUpdateManager {
         nm.createNotificationChannel(liveChannel)
         nm.createNotificationChannel(importantChannel)
     }
-
-    @Deprecated("Use postActive(context, cardName, CardEmuConfig) instead")
-    @Suppress("DEPRECATION")
-    fun postActive(context: Context, cardName: String, emuMode: EmuMode) =
-        postActive(context, cardName, CardEmuConfig.fromPreset(emuMode))
 
     fun postActive(context: Context, cardName: String, config: CardEmuConfig) {
         val parts = listOf(
