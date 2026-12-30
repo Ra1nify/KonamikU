@@ -80,8 +80,8 @@ jobs:
               mv "/tmp/_info/changelog-${PREV}.tmp" "/tmp/_info/changelog-${PREV}.json"
             fi
 
-            # NUL-delimited commit extraction
-            git log "$RANGE" --reverse --format='%H%x00%s%x00%b%x00' 2>/dev/null > "/tmp/raw_${TAG}.txt"
+            # NUL-delimited commit extraction (skip merge commits to reduce noise)
+            git log "$RANGE" --reverse --no-merges --format='%H%x00%s%x00%b%x00' 2>/dev/null > "/tmp/raw_${TAG}.txt"
             jq -Rs '
               def nwise(n):
                 . as $in
