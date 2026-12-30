@@ -384,7 +384,6 @@ private fun paletteStyleLabel(style: PaletteStyle): String = when (style) {
     PaletteStyle.Fidelity -> stringResource(R.string.setting_palette_style_fidelity)
     PaletteStyle.Content -> stringResource(R.string.setting_palette_style_content)
     is PaletteStyle.Cmf -> stringResource(R.string.setting_palette_style_cmf)
-    else -> style.name
 }
 
 @Composable

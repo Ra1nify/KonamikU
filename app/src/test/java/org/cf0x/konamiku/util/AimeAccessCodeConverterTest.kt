@@ -12,14 +12,14 @@ class AimeAccessCodeConverterTest {
     fun `idmToAccessCode converts standard IDm`() {
         val result = AimeAccessCodeConverter.idmToAccessCode("012E000000114514")
         assertTrue(result is AimeAccessCodeConverter.Result.Single)
-        assertEquals("00085005442967749908", (result as AimeAccessCodeConverter.Result.Single).value)
+        assertEquals("00085005442967749908", result.value)
     }
 
     @Test
     fun `idmToAccessCode pads short IDm`() {
         val result = AimeAccessCodeConverter.idmToAccessCode("E004123456789ABC")
         assertTrue(result is AimeAccessCodeConverter.Result.Single)
-        val v = (result as AimeAccessCodeConverter.Result.Single).value
+        val v = result.value
         assertEquals(20, v.length)
         assertTrue(v.all { it.isDigit() })
     }
@@ -48,14 +48,14 @@ class AimeAccessCodeConverterTest {
     fun `accessCodeToIdm converts standard code`() {
         val result = AimeAccessCodeConverter.accessCodeToIdm("00085005442967749908")
         assertTrue(result is AimeAccessCodeConverter.Result.Ambiguous)
-        assertEquals("012E000000114514", (result as AimeAccessCodeConverter.Result.Ambiguous).positive)
+        assertEquals("012E000000114514", result.positive)
     }
 
     @Test
     fun `accessCodeToIdm handles formatted input with dashes`() {
         val result = AimeAccessCodeConverter.accessCodeToIdm("0008-5005-4429-6774-9908")
         assertTrue(result is AimeAccessCodeConverter.Result.Ambiguous)
-        assertEquals("012E000000114514", (result as AimeAccessCodeConverter.Result.Ambiguous).positive)
+        assertEquals("012E000000114514", result.positive)
     }
 
     @Test

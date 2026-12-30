@@ -12,7 +12,7 @@ class CardIdConverterTest {
     fun `toKonamiId converts E004-prefix card`() {
         val result = CardIdConverter.toKonamiId("E004123456789ABC")
         assertTrue(result is CardIdConverter.Result.Success)
-        val kid = (result as CardIdConverter.Result.Success).value
+        val kid = result.value
         assertEquals(16, kid.length)
         assertTrue(kid.all { it in CardIdConverter.ALPHABET })
     }
@@ -21,7 +21,7 @@ class CardIdConverterTest {
     fun `toKonamiId converts 0-prefix card`() {
         val result = CardIdConverter.toKonamiId("012E000000114514")
         assertTrue(result is CardIdConverter.Result.Success)
-        val kid = (result as CardIdConverter.Result.Success).value
+        val kid = result.value
         assertEquals(16, kid.length)
     }
 
@@ -51,9 +51,9 @@ class CardIdConverterTest {
         val kidResult = CardIdConverter.toKonamiId(originalIdm)
         assertTrue(kidResult is CardIdConverter.Result.Success)
 
-        val uidResult = CardIdConverter.toUid((kidResult as CardIdConverter.Result.Success).value)
+        val uidResult = CardIdConverter.toUid(kidResult.value)
         assertTrue(uidResult is CardIdConverter.Result.Success)
-        assertEquals(originalIdm, (uidResult as CardIdConverter.Result.Success).value)
+        assertEquals(originalIdm, uidResult.value)
     }
 
     @Test
@@ -62,9 +62,9 @@ class CardIdConverterTest {
         val kidResult = CardIdConverter.toKonamiId(originalIdm)
         assertTrue(kidResult is CardIdConverter.Result.Success)
 
-        val uidResult = CardIdConverter.toUid((kidResult as CardIdConverter.Result.Success).value)
+        val uidResult = CardIdConverter.toUid(kidResult.value)
         assertTrue(uidResult is CardIdConverter.Result.Success)
-        assertEquals(originalIdm, (uidResult as CardIdConverter.Result.Success).value)
+        assertEquals(originalIdm, uidResult.value)
     }
 
     @Test
