@@ -10,6 +10,7 @@
 #include <shadowhook.h>
 
 #include "elf_lookup.h"
+#include "wildcard_route.h"
 
 #define TAG     "KonamikU_pmm"
 
@@ -99,7 +100,32 @@ static struct hook_target g_pmm_hook = {
 static struct hook_target g_discover_hook = {
     DISCOVER_SYMBOL, (void *) hooked_nci_snd_discover_cmd, NULL, HOOK_STATE_NOT_ATTEMPTED
 };
-static struct hook_target *const g_targets[] = { &g_pmm_hook, &g_discover_hook };
+typedef uint8_t (*set_routing_t)(bool, uint8_t, uint8_t, uint8_t *);
+static atomic_bool g_felica_active = false;
+static uint8_t hooked_set_routing(bool more, uint8_t count, uint8_t length, uint8_t *tlvs);
+static struct hook_target g_routing_hook = {
+    "_Z23nci_snd_set_routing_cmdbhhPh", (void *) hooked_set_routing, NULL, HOOK_STATE_NOT_ATTEMPTED
+};
+
+static uint8_t hooked_set_routing(bool more, uint8_t count, uint8_t length, uint8_t *tlvs) {
+    set_routing_t original = __atomic_load_n(&g_routing_hook.orig, __ATOMIC_ACQUIRE);
+    if (!original) return NCI_STATUS_FAILED;
+
+    // NCI serializes table fragments. Always pass an entire multipart update through.
+    static bool previous_more;
+    bool fragmented = previous_more || more;
+    previous_more = more;
+    uint8_t isolated[UINT8_MAX], isolated_length, isolated_count;
+    if (!fragmented && atomic_load(&g_felica_active) &&
+        isolate_felica_route(tlvs, length, count, isolated, &isolated_length, &isolated_count)) {
+        LOGI("RF_SET_LISTEN_MODE_ROUTING: routing NFC-F to host for 88B4 (%u -> %u entries)",
+             count, isolated_count);
+        return original(false, isolated_count, isolated_length, isolated);
+    }
+    return original(more, count, length, tlvs);
+}
+
+static struct hook_target *const g_targets[] = { &g_pmm_hook, &g_discover_hook, &g_routing_hook };
 #define TARGET_COUNT (sizeof(g_targets) / sizeof(g_targets[0]))
 
 /*
@@ -397,13 +423,13 @@ Java_org_cf0x_konamiku_xposed_KonamikuModule_nativeSetPmmEnabled(
     LOGI("PMm runtime enabled=%d", enabled == JNI_TRUE);
 }
 
-JNIEXPORT void JNICALL
-Java_org_cf0x_konamiku_xposed_KonamikuModule_nativeSetListenFOnly(
-        JNIEnv *env, jobject thiz, jboolean enabled) {
+static jint native_set_felica_state(JNIEnv *env, jobject thiz, jboolean active, jboolean listen_only) {
     (void) env;
     (void) thiz;
-    atomic_store(&g_listen_f_only, enabled == JNI_TRUE ? 1 : 0);
-    LOGI("listen NFC-F only=%d", enabled == JNI_TRUE);
+    atomic_store(&g_felica_active, active == JNI_TRUE);
+    atomic_store(&g_listen_f_only, listen_only == JNI_TRUE);
+    if (active) try_install_hooks();
+    return atomic_load(&g_routing_hook.state);
 }
 
 JNIEXPORT jint JNICALL
@@ -446,8 +472,7 @@ static JNINativeMethod g_native_methods[] = {
       (void *) Java_org_cf0x_konamiku_xposed_KonamikuModule_nativeSetPmmEnabled },
     { "nativeSetLogLevel", "(I)V",
       (void *) Java_org_cf0x_konamiku_xposed_KonamikuModule_nativeSetLogLevel },
-    { "nativeSetListenFOnly", "(Z)V",
-      (void *) Java_org_cf0x_konamiku_xposed_KonamikuModule_nativeSetListenFOnly },
+    { "nativeSetFelicaState", "(ZZ)I", (void *) native_set_felica_state },
     { "nativeDiscoverHooked", "()I",
       (void *) Java_org_cf0x_konamiku_xposed_KonamikuModule_nativeDiscoverHooked },
     { "nativeGetLastPmmSnapshot", "()Ljava/lang/String;",
