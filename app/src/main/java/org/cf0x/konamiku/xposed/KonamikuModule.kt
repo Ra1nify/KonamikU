@@ -279,9 +279,8 @@ class KonamikuModule : XposedModule() {
                     val service = chain.args.firstOrNull { it is ComponentName } as ComponentName?
                     val enabled = service?.packageName == KONAMIKU_PKG
                     konamikuFServiceEnabled = enabled
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                        setListenFOnly(enabled)
-                    }
+                    // Publish before the cache commits the new routing table.
+                    updateNativeFelicaState(enabled)
                     chain.proceed()
                 }
             }
@@ -320,14 +319,16 @@ class KonamikuModule : XposedModule() {
     }
 
     @Synchronized
-    private fun setListenFOnly(on: Boolean) {
+    private fun updateNativeFelicaState(on: Boolean) {
         if (!on && !pmmInjected) return
         if (!ensureNativeLoaded(pmmUserEnabled ?: isPmmEnabled())) return
         runCatching {
-            nativeSetListenFOnly(on)
-            Log.i("KonamikU", "Listen NFC-F only=$on, discover hook ${PmmState.fromCode(nativeDiscoverHooked())}")
+            val listenOnly = on && Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM
+            val routing = PmmState.fromCode(nativeSetFelicaState(on, listenOnly))
+            val discover = PmmState.fromCode(nativeDiscoverHooked())
+            Log.i("KonamikU", "HCE-F active=$on, routing hook $routing, discover hook $discover")
         }.onFailure { e ->
-            Log.w("KonamikU", "nativeSetListenFOnly failed: ${e.message}")
+            Log.w("KonamikU", "nativeSetFelicaState failed: ${e.message}")
         }
     }
 
@@ -463,7 +464,7 @@ class KonamikuModule : XposedModule() {
     }
 
     /**
-     * Loads libpmm once, for the PMm hook or the listen-F hook. JNI_OnLoad already installs the PMm
+     * Loads libpmm once, for PMm, discovery and routing hooks. JNI_OnLoad already installs the PMm
      * hook with patching on, so the user's PMm setting is applied right after loading.
      */
     private fun ensureNativeLoaded(pmmEnabled: Boolean): Boolean {
@@ -507,7 +508,7 @@ class KonamikuModule : XposedModule() {
     private external fun nativePmmHooked(): Int
     private external fun nativeSetPmmEnabled(enabled: Boolean)
     private external fun nativeSetLogLevel(level: Int)
-    private external fun nativeSetListenFOnly(enabled: Boolean)
+    private external fun nativeSetFelicaState(active: Boolean, listenOnly: Boolean): Int
     private external fun nativeDiscoverHooked(): Int
     private external fun nativeGetLastPmmSnapshot(): String?
 }
